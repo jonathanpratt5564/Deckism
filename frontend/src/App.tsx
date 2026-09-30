@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation} from "react-router-dom";
+
 import Login from "./screens/Login";
 import Home from "./screens/Home";
 import Lobbies from "./screens/Lobbies";
@@ -8,11 +9,16 @@ import Community from "./screens/Community"
 import Account from "./screens/Account"
 import Store from "./screens/Store"
 import Settings from "./screens/Settings"
+import Registration from "./screens/Registration";
 
 function App() {
   const [loggedIn, setLoggedIn] = useState(false);
+  const location = useLocation();
 
   if (!loggedIn) {
+    if (location.pathname === "/register") {
+        return <Registration />;
+    }
     return <Login onLogin={() => setLoggedIn(true)} />;
   }
   return (
@@ -25,6 +31,7 @@ function App() {
       <Route path="/store" element={<Store />} />
       <Route path="/settings" element={<Settings />} />
       <Route path="*" element={<Navigate to="/"/>} />
+      <Route path="/register" element={<Registration />} />
     </Routes>
   )
 }
