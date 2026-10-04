@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "types": ["node"],
+
+    "rootDir": ".",
+    "outDir": "./dist",
+
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "sourceMap": true
+  },
+
+  "include": [
+    "shared/src/**/*.ts",
+    "engine/src/**/*.ts",
+    "server/src/**/*.ts"
+  ],
+
+  "exclude": [
+    "node_modules",
+    "client"
+  ]
+}
