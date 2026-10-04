@@ -10,6 +10,7 @@ import Account from "./screens/Account"
 import Store from "./screens/Store"
 import Settings from "./screens/Settings"
 import Registration from "./screens/Registration";
+import Match from "./screens/Match";
 
 function App() {
   const [loggedIn, setLoggedIn] = useState(false);
@@ -26,6 +27,7 @@ function App() {
       <Route path="/" element={<Home onLogout={() => setLoggedIn(false)} />} />
       <Route path="/lobbies" element={<Lobbies />} />
       <Route path="/decks" element={<Decks />} />
+      <Route path ="/match" element={<Match />} />
       <Route path="/community" element={<Community />} />
       <Route path="/account" element={<Account />} />
       <Route path="/store" element={<Store />} />

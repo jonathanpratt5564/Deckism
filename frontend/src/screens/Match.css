@@ -1,0 +1,143 @@
+.match {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 1 rem 1.5rem;
+    background:
+        radial-gradient(ellipse at 50% 0%, rgba(225, 29, 42, 0.1), transparent 55%),
+        var(--bg-0);
+    color: var(--text-1);
+    font-family: var(--font-body);
+    font-size: 0.8rem;
+    box-sizing: border-box;
+}
+
+.player-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.player-head.bottom { margin-top: 0.4rem; }
+
+.who { display: flex; align-items: center; gap: 0.6rem; }
+
+.avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--bg-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--red);
+  font-size: 0.75rem;
+  font-family: var(--font-display);
+}
+
+.name { font-size: 0.9rem; }
+.sub { font-size: 0.65rem; color: var(--text-2); }
+
+/* --- Life pips --- */
+.life { display: flex; align-items: center; gap: 0.5rem; }
+.pips { display: flex; gap: 3px; }
+.pip { width: 9px; height: 15px; border-radius: 2px; }
+.pip.op { background: var(--red); }
+.pip.you { background: #5dcaa5; }
+.pip.off { background: transparent; border: 1px solid var(--border); }
+
+/* --- Fields (energy / front line rows) --- */
+.field {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.6rem;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.row-label {
+  font-size: 0.6rem;
+  color: var(--text-2);
+  text-transform: uppercase;
+  letter-spacing: 0.05rem;
+  margin-bottom: 0.3rem;
+}
+/* space above the second row-label in each field */
+.row-label + .cards + .row-label { margin-top: 0.5rem; }
+
+.cards { display: flex; gap: 0.4rem; justify-content: center; }
+
+.slot { width: 46px; height: 62px; border-radius: 5px; }
+.slot.front { background: #2a1013; border: 1px solid var(--red); }
+.slot.energy { background: var(--bg-2); border: 1px solid var(--border); }
+.slot.empty { border: 1px dashed var(--border); }
+
+/* --- Phase rail (rename container to .phase-rail in JSX) --- */
+.phase-rail {
+  display: flex;
+  gap: 0.3rem;
+  justify-content: center;
+  margin: 0.5rem 0;
+}
+
+.phase {
+  font-size: 0.65rem;
+  color: var(--text-3);
+  background: var(--bg-1);
+  border-radius: 4px;
+  padding: 0.3rem 0.7rem;
+  text-transform: uppercase;
+  font-family: var(--font-display);
+  letter-spacing: 0.05rem;
+}
+.phase.on { color: #fff; background: var(--red); }
+.phase.turn { color: #ff8a93; background: transparent; border: 1px solid var(--border); }
+
+/* --- Resources --- */
+.resources { display: flex; gap: 0.4rem; }
+.chip {
+  background: var(--bg-2);
+  border-radius: 5px;
+  padding: 0.3rem 0.7rem;
+  color: #ff8a93;
+  font-size: 0.75rem;
+}
+
+/* --- Hand --- */
+.hand {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: center;
+  margin: 0.5rem 0;
+}
+.card {
+  width: 50px;
+  height: 68px;
+  border-radius: 5px;
+  background: #2a1013;
+  border: 1px solid var(--border);
+}
+
+/* --- Controls --- */
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.control-button {
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.05rem;
+  text-transform: uppercase;
+  padding: 0.55rem 1.3rem;
+  border-radius: 6px;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  outline: none;
+  transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+.control-button:hover {
+  color: #fff;
+  border-color: var(--red);
+}
