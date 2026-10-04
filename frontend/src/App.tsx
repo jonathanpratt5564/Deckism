@@ -23,7 +23,7 @@ function App() {
   }
   return (
     <Routes>
-      <Route path="/" element={<Home />} />
+      <Route path="/" element={<Home onLogout={() => setLoggedIn(false)} />} />
       <Route path="/lobbies" element={<Lobbies />} />
       <Route path="/decks" element={<Decks />} />
       <Route path="/community" element={<Community />} />

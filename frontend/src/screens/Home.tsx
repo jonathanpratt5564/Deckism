@@ -8,10 +8,11 @@ const menuItems = [
     { label: "COMMUNITY", path: "/community" },
     { label: "PROFILE", path: "/account" },
     { label: "STORE", path: "/store" },
-    { label: "SETTINGS", path: "/settings" }
+    { label: "SETTINGS", path: "/settings" },
+    { label: "LOG OUT", path: "/logout" }
 ];
 
-function Home() {
+function Home({ onLogout } : {onLogout: () => void}) {
     const navigate = useNavigate();
     const [showSplash, setShowSplash] = useState(true);
     const [activeItem, setActiveItem] = useState(0);
@@ -42,11 +43,16 @@ function Home() {
                             key={item.path}
                             className="nav-button"
                             onMouseEnter={() => setActiveItem(index)}
-                            onClick={() => navigate(item.path)}
-                        >
-                            {item.label}
+                            onClick={() => {
+                                if (item.label ==="LOG OUT") {
+                                    onLogout();
+                                    return;
+                                }
+                                navigate(item.path);
+                                }
+                            }> {item.label}
                         </button>
-                    ))}
+                        ))}
                 </div>
         </div>
     );

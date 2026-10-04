@@ -38,3 +38,65 @@
   background: var(--red-hover);
   transform: scale(1.05);
 }
+
+.login input {
+  width: 250px;
+  padding: 10px;
+  margin: 6px 0;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  outline: none;
+  color: #fff;
+  background:
+    linear-gradient(rgba(112, 10, 20, 0.78), rgba(112, 10, 20, 0.78)) padding-box,
+    linear-gradient(135deg, #fff, var(--red), #fff) border-box;
+  border: 1px solid transparent;
+  box-shadow: 0 0 10px rgba(225, 29, 42, 0.28);
+  transition: box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.login input::placeholder {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.login form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.login input:focus {
+  background:
+    linear-gradient(rgba(132, 12, 25, 0.88), rgba(132, 12, 25, 0.88)) padding-box,
+    linear-gradient(135deg, #fff, var(--red), #fff) border-box;
+  box-shadow: 0 0 14px rgba(225, 29, 42, 0.52);
+}
+
+.error,
+.success {
+  width: 250px;
+  margin: 0.25rem 0;
+  padding: 0.75rem 0.9rem;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 0.9rem;
+  text-align: center;
+  line-height: 1.35;
+}
+
+.error {
+  background:
+          linear-gradient(rgba(112, 10, 20, 0.9), rgba(112, 10, 20, 0.9)) padding-box,
+          linear-gradient(135deg, #fff, var(--red), #fff) border-box;
+  box-shadow: 0 0 10px rgba(225, 29, 42, 0.3);
+}
+
+.success {
+  background:
+          linear-gradient(rgba(25, 95, 50, 0.9), rgba(25, 95, 50, 0.9)) padding-box,
+          linear-gradient(135deg, #fff, #4ade80, #fff) border-box;
+  box-shadow: 0 0 10px rgba(74, 222, 128, 0.28);
+}
