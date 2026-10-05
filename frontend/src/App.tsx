@@ -52,7 +52,6 @@ function App() {
       <Route path="/store" element={<Store />} />
       <Route path="/settings" element={<Settings />} />
       <Route path="*" element={<Navigate to="/"/>} />
-      <Route path="/register" element={<Registration />} />
     </Routes>
   )
 }
