@@ -1,3 +1,5 @@
+// Authors: Michael Bowerman and Jonathan Pratt
+
 export type CardType = "Character" | "Event" | "Field" | "AP"; // all cards are of these 4 types
 
 export type CardColor =  // don't need all these but for the sake of wholeness
@@ -144,4 +146,110 @@ export interface CardEffects {
 
    shrine?: boolean; // unique field
    jujutsuHigh?: boolean; // unique field
+}
+
+export type CardEffectTiming =
+  | "onPlay"
+  | "whenAttacking"
+  | "whenReturnedToHand"
+  | "whenSidelined"
+  | "main"
+  | "continuous"
+  | "whenBlocking"
+  | "trigger"
+  | "startOfAttackPhase"
+  | "endOfTurn"
+  | "endOfMain"
+  | "startOfTurn"
+  | "whenBlocked"
+  | "afterBattle"
+  | "whenUnblocked"
+  | "winsBattle"
+  | "allyWinsBattle"
+  | "endOfAttack"
+  | "allyRetired"
+  | "allyLeaves"
+  | "enemyRetired"
+  | "lifeToOutside"
+  | "allyPlayed"
+  | "opponentPlays"
+  | "enemyAttacks"
+  | "bpReduced"
+  | "leftByOwnEffect"
+  | "drewByEffect"
+  | "allyRestedByEffect"
+  | "revealedSelf"
+  | "allyBlocks"
+  | "becameActive"
+  | "recoveredSelf"
+  | "allyBounced"
+  | "chosenInOutside"
+  | "allyAttacks"
+  | "leftByEffect"
+  | "leftAny"
+  | "revealedInHand"
+  | "addedFromUnder"
+  | "opponentMain"
+  | "allyMoved"
+  | "restedByAnyEffect"
+  | "underToHand"
+  | "activatedByEffect"
+  | "allyUnblocked"
+  | "startOfOpponentTurn"
+  | "endOfOpponentTurn"
+  | "endOfAttackPhase"
+  | "endOfOpponentAttackPhase"
+  | "startOfOpponentAttackPhase"
+  | "onBounce"
+  | "onRemoved"
+  | "startOfMain"
+  | "allyAttackEnds"
+  | "cardDiscarded"
+  | "allyWouldRetire"
+  | "bpIncreased"
+  | "selfDiscarded"
+  | "raidedOn"
+  | "milledSelf"
+  | "chosen"
+  | "selfMoved"
+  | "wouldBounce"
+  | "delayed";
+
+export interface CardEffect {
+  requiresRaid?: boolean;
+  effectId: string; // needs to be mapped to effect IDs
+  timing: CardEffectTiming;
+  ability?: number; // should index into some collection of abilities for effectId script
+  abilities?: number[]; //[Main] abilities offered together
+  lifeTrigger?: boolean; // unsure if needed
+  snipe?: boolean; //unsure if this is needed 
+  granted?: string; // presumably some timed id (calling TimedBuff for now) of a granted triggered ability
+}
+
+export interface TimedBuff {
+  id?: string; // granted abilities are referenced by id from effect entries
+  ability?: string; // should one day map to Ability not string, a granted triggered ability
+  bp?: number;
+  //keyword?: ModifiableCardEffect; placeholder, i think needed one day
+  value?: number | boolean;
+  //mods?: ContinuousMod[]; revisit if need to deal with this idk if its in jjk
+  expiresAtTurn: number; // removed once the game reaches this turn
+  spent?: boolean; // a one-shot granted ability (delayed effect) that already fired
+  sel?: string[]; // cards the delayed ability refers to as "the chosen character"
+  fromContinuous?: boolean; // granted by a continuous effect; recomputed on every refresh
+  whileSource?: string; // lasts only while this card stays on its owner's area
+}
+
+//this is very basic, i cant think of every rule ever but we will need this at somepoint maybe? idk for blue jjk scope
+export interface CardRuleFlags {
+  unblockableBpMax?: number;
+  unblockableBpMin?: number;
+  unblockable?: boolean;
+  mustAttack?: boolean;
+  untargetable?: ("any" | "trigger" | "event" | "character")[];
+  cannotBlock?: boolean;
+  cannotAttack?: boolean;
+  frontLineEnergy?: boolean;
+  energyGen?: number;
+  noBpReduction?: boolean;
 }
