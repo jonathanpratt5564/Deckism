@@ -1,5 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Routes, Route, Navigate, useLocation} from "react-router-dom";
+import type { Session } from "@supabase/supabase-js";
+import { supabase } from "./lib/supabase";
+import { signOut } from "./lib/auth";
 
 import Login from "./screens/Login";
 import Home from "./screens/Home";
@@ -13,18 +16,34 @@ import Registration from "./screens/Registration";
 import Match from "./screens/Match";
 
 function App() {
-  const [loggedIn, setLoggedIn] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const [loading, setLoading] = useState(true);
   const location = useLocation();
 
-  if (!loggedIn) {
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setLoading(false);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+    });
+
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  if (loading) return null;
+
+  if (!session) {
     if (location.pathname === "/register") {
-        return <Registration />;
+      return <Registration />;
     }
-    return <Login onLogin={() => setLoggedIn(true)} />;
+    return <Login />;
   }
   return (
     <Routes>
-      <Route path="/" element={<Home onLogout={() => setLoggedIn(false)} />} />
+      <Route path="/" element={<Home onLogout={() => signOut()} />} />
       <Route path="/lobbies" element={<Lobbies />} />
       <Route path="/decks" element={<Decks />} />
       <Route path ="/match" element={<Match />} />

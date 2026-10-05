@@ -3,7 +3,7 @@ import { signIn } from "../lib/auth";
 import { Link } from "react-router-dom";
 import {useState, type SubmitEventHandler} from "react";
 
-function Login({ onLogin}: { onLogin: () => void}) {
+function Login() {
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -55,7 +55,6 @@ function Login({ onLogin}: { onLogin: () => void}) {
         }
 
         setSuccess("Signed in successfully");
-        window.setTimeout(onLogin, 2000);
     }
     return (
         <div className="login">
