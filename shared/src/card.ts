@@ -18,21 +18,32 @@ export type CardTrigger =
   | "special"
   | "final";
 
-export type NumericCardEffect = "impact" | "damage";
-export type BooleanCardEffect = "snipe" | "nullifyImpact" | "doubleBlock" | "step" | "doubleAttack";
-export type ModifiableCardEffect = NumericCardEffect | BooleanCardEffect;
+export enum Modifier {
+  Impact = "impact",
+  Damage = "damage",
+  Snipe = "snipe",
+  NullifyImpact = "nullifyImpact",
+  DoubleBlock = "doubleBlock",
+  Step = "step",
+  DoubleAttack = "doubleAttack"
+}
+
+export type NumericModifier =
+  | Modifier.Impact
+  | Modifier.Damage;
+
+export type BooleanModifier =
+  | Modifier.Snipe
+  | Modifier.NullifyImpact
+  | Modifier.DoubleBlock
+  | Modifier.Step
+  | Modifier.DoubleAttack;
+
+
 
 export interface Card {
-  instanceID: string; // instance ID, as in which version of the many that could exist is THIS one
   id: string; // card ID
   name: string; // name for display
-
-  // card state
-  active: boolean;
-  faceUp: boolean;
-  frozen: boolean;
-  // freezeCounter?: number;
-  // feezer?: string; // the ID of the card that froze this one
 
   // card classification
   type: CardType;
@@ -47,38 +58,47 @@ export interface Card {
   traits?: string[];
 
   // basic stats
-  bp?: number;
+  baseBp?: number;
   baseAp?: number;
-  apCost: number;
   baseEnergyRequired?: number;
-  energyRequired: number;
   baseEnergyGeneration?: number;
-  energyGeneration: number;
-
 
   // raid 
   raid?: boolean; // is this card a raid card
   raidTarget?: string; // normalized character name; Sukuna raids Yuji Itadori
-  raided?: boolean; // has this card been raided
-  
-  // card stack
-  cardStack?: Card[]; // the stack of cards this card is part of, if any
 
-
-
-  // modifier
-  impact?: number; // 0 is none, 1 is impact, 2 is impact + 1, etc
-  damage?: number; // 0 is none, 1 is damage, 2 is damage + 1, etc
-  snipe?: boolean;
-  nullifyImpact?: boolean;
-  doubleBlock?: boolean;
-  step?: boolean;
-  doubleAttack?: boolean;
+  // modifiers
+  numericModifiers: Map<NumericModifier, number>;
+  booleanModifiers: Set<BooleanModifier>; 
   
   effects?: CardEffects;
-  
-
 }
+
+
+export interface CardInstance {
+  instanceID: string; // instance ID, as in which version of the many that could exist is THIS one
+  Card: Card; // the base card definition for this instance
+  
+  // card state
+  active: boolean;
+  faceUp: boolean;
+  frozen: boolean;
+  // freezeCounter?: number;
+  // feezer?: string; // the ID of the card that froze this one
+
+  // raid
+  raided?: boolean; // has this card been raided
+
+  // basic stats
+  bp: number;
+  apCost: number;
+  energyRequired: number;
+  energyGeneration: number;
+
+  // card stack
+  cardStack?: Card[]; // the stack of cards this card is part of, if any
+}
+
 
 
 // TODO: I would like to try to narrow these down a little in the future,
