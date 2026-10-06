@@ -18,36 +18,62 @@ export type CardTrigger =
   | "special"
   | "final";
 
+export type NumericCardEffect = "impact" | "damage";
+export type BooleanCardEffect = "snipe" | "nullifyImpact" | "doubleBlock" | "step" | "doubleAttack";
+export type ModifiableCardEffect = NumericCardEffect | BooleanCardEffect;
+
 export interface Card {
+  instanceID: string; // instance ID, as in which version of the many that could exist is THIS one
   id: string; // card ID
   name: string; // name for display
-  character: string; // just the name to track for cards, like if a nanami, sukuna, gojo, yuji, is present, etc.
 
-  //might need a field for like which 1/4 cards it is but that might be a separate interface for CardInstance
+  // card state
+  active: boolean;
+  faceUp: boolean;
+  frozen: boolean;
+  // freezeCounter?: number;
+  // feezer?: string; // the ID of the card that froze this one
 
+  // card classification
   type: CardType;
-  color: CardColor;
+  color: CardColor | null; // AP is null
   trigger?: CardTrigger;
 
+  // card description and metadata
   effectText?: string;
   triggerText?: string;
   imageUrl?: string;
   rarity?: string;
   traits?: string[];
 
-
+  // basic stats
   bp?: number;
+  baseAp?: number;
   apCost: number;
+  baseEnergyRequired?: number;
   energyRequired: number;
+  baseEnergyGeneration?: number;
   energyGeneration: number;
 
-  raid?: boolean;
-  raidTarget?: string; // normalized character name; Sukuna raids Yuji Itadori
 
+  // raid 
+  raid?: boolean; // is this card a raid card
+  raidTarget?: string; // normalized character name; Sukuna raids Yuji Itadori
+  raided?: boolean; // has this card been raided
+  
+  // card stack
+  cardStack?: Card[]; // the stack of cards this card is part of, if any
+
+
+
+  // modifier
   impact?: number; // 0 is none, 1 is impact, 2 is impact + 1, etc
+  damage?: number; // 0 is none, 1 is damage, 2 is damage + 1, etc
   snipe?: boolean;
   nullifyImpact?: boolean;
   doubleBlock?: boolean;
+  step?: boolean;
+  doubleAttack?: boolean;
   
   effects?: CardEffects;
   
@@ -149,71 +175,71 @@ export interface CardEffects {
 }
 
 export type CardEffectTiming =
-  | "onPlay"
-  | "whenAttacking"
-  | "whenReturnedToHand"
-  | "whenSidelined"
-  | "main"
-  | "continuous"
-  | "whenBlocking"
-  | "trigger"
-  | "startOfAttackPhase"
-  | "endOfTurn"
-  | "endOfMain"
-  | "startOfTurn"
-  | "whenBlocked"
-  | "afterBattle"
-  | "whenUnblocked"
-  | "winsBattle"
-  | "allyWinsBattle"
-  | "endOfAttack"
-  | "allyRetired"
-  | "allyLeaves"
-  | "enemyRetired"
-  | "lifeToOutside"
-  | "allyPlayed"
-  | "opponentPlays"
-  | "enemyAttacks"
-  | "bpReduced"
-  | "leftByOwnEffect"
-  | "drewByEffect"
-  | "allyRestedByEffect"
-  | "revealedSelf"
-  | "allyBlocks"
-  | "becameActive"
-  | "recoveredSelf"
-  | "allyBounced"
-  | "chosenInOutside"
-  | "allyAttacks"
-  | "leftByEffect"
-  | "leftAny"
-  | "revealedInHand"
-  | "addedFromUnder"
-  | "opponentMain"
-  | "allyMoved"
-  | "restedByAnyEffect"
-  | "underToHand"
-  | "activatedByEffect"
-  | "allyUnblocked"
-  | "startOfOpponentTurn"
-  | "endOfOpponentTurn"
-  | "endOfAttackPhase"
-  | "endOfOpponentAttackPhase"
-  | "startOfOpponentAttackPhase"
-  | "onBounce"
-  | "onRemoved"
-  | "startOfMain"
-  | "allyAttackEnds"
-  | "cardDiscarded"
-  | "allyWouldRetire"
-  | "bpIncreased"
-  | "selfDiscarded"
-  | "raidedOn"
-  | "milledSelf"
-  | "chosen"
-  | "selfMoved"
-  | "wouldBounce"
-  | "delayed";
+  | "continuous"  // base
+  | "onPlay"  // plays
+  | "allyPlayed"  // plays
+  | "opponentPlays"  // plays
+  | "onBounce"  // bounces
+  | "whenBounced"  // bounces
+  | "allyBounced"  // bounces
+  | "wouldBounce"  // bounces
+  | "whenSidelined"  // sidelines
+  | "allyRetired"  // sidelines
+  | "allyWouldRetire"  // sidelines
+  | "milledSelf"  // sidelines
+  | "allyLeaves"  // sidelines
+  | "enemyRetired"  // sidelines
+  | "onRemoved"   // discards
+  | "selfDiscarded"  // discards
+  | "cardDiscarded"  // discards
+  | "startOfTurn"   // turn phases
+  | "startOfMain"// turn phases
+  | "main"// turn phases
+  | "endOfMain"// turn phases
+  | "startOfAttackPhase"// turn phases
+  | "endOfAttackPhase"// turn phases
+  | "endOfTurn"// turn phases
+  | "startOfOpponentTurn"  // opponent turn phases
+  | "opponentMain"// opponent turn phases
+  | "startOfOpponentAttackPhase"// opponent turn phases
+  | "endOfOpponentAttackPhase"// opponent turn phases
+  | "endOfOpponentTurn"// opponent turn phases
+  | "selfMoved"     // movement
+  | "allyMoved"// movement
+  | "allyAttacks"   // attacks
+  | "whenAttacking"// attacks
+  | "enemyAttacks"// attacks
+  | "endOfAttack"// attacks
+  | "allyAttackEnds"// attacks
+  | "whenBlocking"// attacks
+  | "allyBlocks"// attacks
+  | "afterBattle"// attacks
+  | "whenBlocked"// attacks
+  | "whenUnblocked"// attacks
+  | "allyUnblocked"// attacks
+  | "winsBattle"// attacks
+  | "allyWinsBattle"// attacks
+  | "leftAny"       // other effects
+  | "leftByOwnEffect"// other effects
+  | "drewByEffect"// other effects
+  | "restedByEffect"// other effects
+  | "allyRestedByEffect"// other effects
+  | "activatedByEffect"// other effects
+  | "becameActive"// other effects
+  | "leftByEffect"// other effects
+  | "bpReduced"     // bp changes
+  | "bpIncreased"// bp changes
+  | "lifeToOutside" // life changes
+  | "trigger"// life changes
+  | "chosenInOutside"// life changes
+  | "addedFromUnder"// under effects
+  | "underToHand"// under effects
+  | "revealedSelf"  // revealed effects
+  | "revealedInHand"// revealed effects
+  | "recoveredSelf" // recovered effects
+  | "raidedOn"      // raided effects
+  | "chosen"        // chosen effects
+  | "delayed";      // delayed effects
 
 export interface CardEffect {
   requiresRaid?: boolean;
