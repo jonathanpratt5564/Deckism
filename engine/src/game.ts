@@ -2,10 +2,12 @@
 
 import { 
     GameState, 
-    PlayerState, 
-    CardInstance 
+    PlayerState
 } from "../../shared/src/gameTypes.js"
 
+import { CardInstance } from "../../shared/src/card.js"
+
+import { shuffle, draw, mulligan } from "./gameActions.js";
 
 export function createGame(
     player1Deck: CardInstance[],
@@ -13,7 +15,7 @@ export function createGame(
 ): GameState {
 
     
-    const startingPlayer: "player1" | "player2" =
+    const decidingPlayer: "player1" | "player2" =
         Math.random() < 0.5 ? "player1" : "player2";
 
     const player1: PlayerState = {
@@ -43,10 +45,85 @@ export function createGame(
     return {
         player1,
         player2,
-        activePlayer: startingPlayer,
-        firstPlayer: startingPlayer,
-        secondPlayer: startingPlayer === "player1" ? "player2" : "player1",
-        gamePhase: "setup",
-        turn: 0
+        activePlayer: decidingPlayer,
+        firstPlayer: decidingPlayer,
+        secondPlayer: decidingPlayer === "player1" ? "player2" : "player1",
+        turn: 0,
+        round: 0,
+        gamePhase: "setup"
     };
+}
+
+export function startGame(
+    game: GameState
+): GameState { // This will perform the initial setup of the game
+
+    const firstPlayer = game.firstPlayer === "player1" ? game.player1 : game.player2;
+    const secondPlayer = game.secondPlayer === "player1" ? game.player1 : game.player2;
+    
+    shuffle(firstPlayer.deck);
+    shuffle(secondPlayer.deck);
+
+    draw(firstPlayer, 7); // Draw 7 cards for the first player
+    draw(secondPlayer, 7); // Draw 7 cards for the second player
+
+    game.gamePhase = "decideFirstPlayer";
+
+    return game;
+}
+
+export function resolveFirstPlayer(
+    game: GameState,
+    wantsFirst: boolean
+): GameState {
+
+    if (!wantsFirst) { 
+        game.activePlayer = game.secondPlayer;
+        game.secondPlayer = game.firstPlayer
+        game.firstPlayer = game.activePlayer;
+    }
+        
+    const firstPlayer = game.firstPlayer === "player1" ? game.player1 : game.player2;
+    const secondPlayer = game.secondPlayer === "player1" ? game.player1 : game.player2;
+
+    firstPlayer.ap[0].faceUp = true;
+    firstPlayer.ap[0].active = true;
+    firstPlayer.ap[1].faceUp = false;
+    firstPlayer.ap[1].active = false;
+    firstPlayer.ap[2].faceUp = false;
+    firstPlayer.ap[2].active = false;
+
+    secondPlayer.ap[0].faceUp = true;
+    secondPlayer.ap[0].active = true;
+    secondPlayer.ap[1].faceUp = true;
+    secondPlayer.ap[1].active = true;
+    secondPlayer.ap[2].faceUp = false;
+    secondPlayer.ap[2].active = false;
+
+    game.gamePhase = "mulliganFirstPlayer";
+
+    return game;
+}
+
+export function resolveMulligan(
+    game: GameState,
+    wantsMulligan: boolean
+): GameState {
+    const firstPlayer = game.firstPlayer === "player1" ? game.player1 : game.player2;
+    const secondPlayer = game.secondPlayer === "player1" ? game.player1 : game.player2;
+
+    if (game.activePlayer === game.firstPlayer) {     // If the active player is the first player, resolve their mulligan decision
+        mulligan(firstPlayer, wantsMulligan);         // Mulligan
+
+        game.activePlayer = game.secondPlayer;        // Change the active player to second player
+        game.gamePhase = "mulliganSecondPlayer";      // Change the game phase to second player's mulligan phase
+
+    } else {                                          // If the active player is the second player, resolve their mulligan decision
+        mulligan(secondPlayer, wantsMulligan);        // Mulligan
+
+        game.activePlayer = game.firstPlayer;         // Change the active player to first player
+        game.gamePhase = "drawLifeFirstPlayer";       // Change the game phase to first player's draw life phase
+    }
+
+    return game;
 }
