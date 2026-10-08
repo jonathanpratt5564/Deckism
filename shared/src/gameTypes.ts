@@ -1,12 +1,6 @@
 // this folder gonna be for shared goodies like our game states!! and cards!!
 
-export interface CardInstance { // The instance of a card from card.ts that is in a player's deck, hand, field, etc.
-    instanceId: string;   // Instance ID
-    cardId: string;       // Card ID
-    active: boolean;      // Is the card active
-    faceUp: boolean;      // Is the card face up
-    stuckResting: boolean; // Can the card be activated
-};
+import type { CardInstance } from "./card";
 
 export interface PlayerState {      // The state of a player in the game
     deck: CardInstance[];           // 50 cards brought in to the game, shuffled and drawn from
@@ -26,10 +20,11 @@ export interface GameState { // The state of the game, the conditions of the ent
     player2: PlayerState;
 
     turn: number;
+    round: number;
 
     activePlayer: 
         | "player1" 
-        | "player2"; // TODO: will need to implement a coin flip or something in the future
+        | "player2"; 
 
     firstPlayer:
         | "player1"
@@ -40,8 +35,8 @@ export interface GameState { // The state of the game, the conditions of the ent
         | "player2";
 
     gamePhase:
-        | "decideFirstPlayer"
         | "setup"
+        | "decideFirstPlayer"
         | "mulliganFirstPlayer"
         | "mulliganSecondPlayer"
         | "drawLifeFirstPlayer"

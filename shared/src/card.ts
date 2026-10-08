@@ -76,8 +76,8 @@ export interface Card {
 
 
 export interface CardInstance {
-  instanceID: string; // instance ID, as in which version of the many that could exist is THIS one
-  Card: Card; // the base card definition for this instance
+  instanceId: string; // instance ID, as in which version of the many that could exist is THIS one
+  card: Card; // the base card definition for this instance
   
   // card state
   active: boolean;

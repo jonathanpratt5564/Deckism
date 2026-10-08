@@ -2,9 +2,18 @@
 
 import { 
     GameState, 
-    PlayerState,        
-    CardInstance 
+    PlayerState
 } from "../../shared/src/gameTypes.js"
+
+import { CardInstance, Modifier } from "../../shared/src/card.js"
+
+import {
+    startTurn,
+    move,
+    play,
+    attack,
+    endTurn
+} from "./gameActions.js"
 
 /*
 drawFirstPlayer
@@ -17,8 +26,22 @@ attackFirstPlayer
 attackSecondPlayer
 endFirstPlayer
 endSecondPlayer
-gameOver
  */
+
+export function canMove(
+    player: PlayerState
+): boolean { // Can the player move
+    const fromEnergy = player.energyLine.some(card => card.card.type === "Character");
+    const fromFront = player.frontLine.some(card => card.card.type === "Character" && card.card.booleanModifiers.has(Modifier.Step));
+    return fromEnergy || fromFront;
+}
+
+export function canAttack(
+    player: PlayerState
+): boolean { // Can the player attack
+    return player.frontLine.some(card => card.card.type === "Character" && card.active);
+}
+
 
 export function nextPhase(
     game: GameState
@@ -27,85 +50,98 @@ export function nextPhase(
     const secondPlayer = game.secondPlayer === "player1" ? game.player1 : game.player2;
     switch (game.gamePhase) {
         case "drawFirstPlayer":
-            if (firstPlayer.energyLine.length === 0) {
-                game.gamePhase = "mainFirstPlayer";
-            } else {
-                game.gamePhase = "moveFirstPlayer";
-            }
-            break;
+            // Handle the draw phase to move or main phase for the first player
+            game.gamePhase = canMove(firstPlayer) 
+                ? "moveFirstPlayer" 
+                : "mainFirstPlayer";
+            return;
         case "drawSecondPlayer":
-            if (secondPlayer.energyLine.length === 0) {
-                game.gamePhase = "mainSecondPlayer";
-            } else {
-                game.gamePhase = "moveSecondPlayer";
-            }
-            break;
+            // Handle the draw phase to move or main phase for the second player
+            game.gamePhase = canMove(secondPlayer) 
+                ? "moveSecondPlayer" 
+                : "mainSecondPlayer";
+            return;
         case "moveFirstPlayer":
+            // Handle the move phase to main phase for the first player
             game.gamePhase = "mainFirstPlayer";
-            break;
+            return;
         case "moveSecondPlayer":
+            // Handle the move phase to main phase for the second player
             game.gamePhase = "mainSecondPlayer";
-            break;
+            return;
         case "mainFirstPlayer":
-            if (firstPlayer.frontLine.length === 0) {
-                game.gamePhase = "endFirstPlayer";
-            } else {
-                game.gamePhase = "attackFirstPlayer";
-            }
-            break;
+            // Handle the main phase to attack or end phase for the first player
+            game.gamePhase = canAttack(firstPlayer) 
+                ? "attackFirstPlayer" 
+                : "endFirstPlayer";
+            return;
         case "mainSecondPlayer":
-            if (secondPlayer.frontLine.length === 0) {
-                game.gamePhase = "endSecondPlayer";
-            } else {
-                game.gamePhase = "attackSecondPlayer";
-            }
-            break;
+            // Handle the main phase to attack or end phase for the second player
+            game.gamePhase = canAttack(secondPlayer) 
+                ? "attackSecondPlayer" 
+                : "endSecondPlayer";
+            return;
         case "attackFirstPlayer":
+            // Handle the attack phase to end phase for the first player
             game.gamePhase = "endFirstPlayer";
-            break;
+            return;
         case "attackSecondPlayer":
+            // Handle the attack phase to end phase for the second player
             game.gamePhase = "endSecondPlayer";
-            break;
+            return;
         case "endFirstPlayer":
+            // Handle the end phase to draw phase for the first player
             game.gamePhase = "drawSecondPlayer";
-            break;
-        case "endSecondPlayer":
-            game.gamePhase = "drawFirstPlayer";
+            game.activePlayer = game.secondPlayer;
             game.turn++;
-            break;
+            return;
+        case "endSecondPlayer":
+            // Handle the end phase to draw phase for the second player
+            game.gamePhase = "drawFirstPlayer";
+            game.activePlayer = game.firstPlayer;
+            game.turn++;
+            game.round++;
+            return;
     }
 }
 
+/*
 export function phases(
     game: GameState,
     player: PlayerState,
-    card: CardInstance,
-    target: String
-): GameState {
+    card?: CardInstance,
+    target?: string
+): void {
     if (
         game.gamePhase === "drawFirstPlayer" || 
         game.gamePhase === "drawSecondPlayer"
     ) {
-        drawCard(player);
-        if (game.turn <= 3) {
-            flipAP(game, game.activePlayer);
-        }
+        startTurn(game, player);
         nextPhase(game);
 
     } else if (
         game.gamePhase === "moveFirstPlayer" || 
         game.gamePhase === "moveSecondPlayer"
     ) {
-        moveCard(player, card);
+        if (!card) {
+            return;
+        }
+        move(player, card);
     } else if (
         game.gamePhase === "mainFirstPlayer" ||
         game.gamePhase === "mainSecondPlayer"
     ) {
+        if (!card || !target) {
+            return;
+        }
         play(player, card, target);
     } else if (
         game.gamePhase === "attackFirstPlayer" ||
         game.gamePhase === "attackSecondPlayer"
     ) {
+        if (!card || !target) {
+            return;
+        }
         let skip: boolean = true;
         attack(card, target);
         for ( const card of player.frontLine) {
@@ -124,115 +160,6 @@ export function phases(
         nextPhase(game);
     }
 
-    return game;
-}
-
-export function drawCard(
-player: PlayerState
-): void { 
-    const card = player.deck.pop(); // Take card from top of deck
-    if (card) {
-        player.hand.push(card); // Place card in hand
-    }
-}
-
-export function flipAP(
-    game: GameState,
-    player: string
-): void {
-
-    const firstPlayer = game.firstPlayer === "player1" ? game.player1 : game.player2;
-    const secondPlayer = game.secondPlayer === "player1" ? game.player1 : game.player2;
-
-    if (player === game.firstPlayer && game.turn === 2) {
-        firstPlayer.ap[1].faceUp = true;
-    } else if (player === game.firstPlayer && game.turn === 3) {
-        firstPlayer.ap[2].faceUp = true;
-    } else if (player === game.secondPlayer && game.turn === 3) {
-        secondPlayer.ap[2].faceUp = true;
-    }
-
     return;
 }
-
-export function moveCard(
-    player: PlayerState,
-    card: CardInstance
-): void { 
-    
-    const cardIndex = player.energyLine.findIndex(
-        c => c.instanceId === card.instanceId
-    );
-
-    if (cardIndex === -1) {
-        return; // Card isn't in the energy line
-    }
-
-    const [movedCard] = player.energyLine.splice(cardIndex, 1);
-
-    player.frontLine.push(movedCard);
-
-    return;
-}
-
-export function play(
-    player: PlayerState,
-    card: CardInstance,
-    target: String
-): void { // This will handle the main phase of the game, where the active player can perform actions like attacking or using cards
-    // do something
-    if (target === "energyLine") {
-        player.energyLine.push(card);
-    } else if (target === "frontLine") {
-        player.frontLine.push(card);
-    } else if (target === "event") {
-        player.event.push(card);
-    }
-}
-
-export function attack(
-    card: CardInstance,
-    target: String
-): void {
-    // do something
-    card.active = false;
-}
-
-export function endTurn(
-    player: PlayerState
-): void {
-
-    // Check if player has cards in energy lane
-    // Check if player has rested card in energy lane
-    // Check if card can be activated
-    // Activate card
-
-    for (const card of player.energyLine) {
-    if (!card.active && !card.stuckResting) {
-        card.active = true;
-    }
-}
-    
-    // Check if player has cards in front line
-    // Check if player has rested card in front line
-    // Check if card can be activated
-    // Activate card
-
-    for (const card of player.frontLine) {
-        if (!card.active && !card.stuckResting) {
-            card.active = true;
-        }
-    }
-
-    // Check if an AP card is resting
-    // Activate
-    for (const card of player.ap) {
-        if (!card.active) {
-            card.active = true;
-        }
-    }   
-}
-
-export function gameOver(): void {
-
-}
+    */
