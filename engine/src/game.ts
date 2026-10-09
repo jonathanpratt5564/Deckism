@@ -7,7 +7,7 @@ import {
 
 import { CardInstance } from "../../shared/src/card.js"
 
-import { shuffle, draw, mulligan } from "./gameActions.js";
+import { shuffle, draw, mulligan, state } from "./gameActions.js";
 
 export function createGame(
     player1Deck: CardInstance[],
@@ -64,7 +64,7 @@ export function startGame(
     shuffle(firstPlayer.deck);
     shuffle(secondPlayer.deck);
 
-    draw(firstPlayer, 7); // Draw 7 cards for the first player
+    draw(firstPlayer, 7);  // Draw 7 cards for the first player
     draw(secondPlayer, 7); // Draw 7 cards for the second player
 
     game.gamePhase = "decideFirstPlayer";
@@ -86,19 +86,19 @@ export function resolveFirstPlayer(
     const firstPlayer = game.firstPlayer === "player1" ? game.player1 : game.player2;
     const secondPlayer = game.secondPlayer === "player1" ? game.player1 : game.player2;
 
-    firstPlayer.ap[0].faceUp = true;
-    firstPlayer.ap[0].active = true;
-    firstPlayer.ap[1].faceUp = false;
-    firstPlayer.ap[1].active = false;
-    firstPlayer.ap[2].faceUp = false;
-    firstPlayer.ap[2].active = false;
+    state(firstPlayer.ap[0], "faceUp");
+    state(firstPlayer.ap[0], "active");
+    state(firstPlayer.ap[1], "faceDown");
+    state(firstPlayer.ap[1], "resting");
+    state(firstPlayer.ap[2], "faceDown");
+    state(firstPlayer.ap[2], "resting");
 
-    secondPlayer.ap[0].faceUp = true;
-    secondPlayer.ap[0].active = true;
-    secondPlayer.ap[1].faceUp = true;
-    secondPlayer.ap[1].active = true;
-    secondPlayer.ap[2].faceUp = false;
-    secondPlayer.ap[2].active = false;
+    state(secondPlayer.ap[0], "faceUp");
+    state(secondPlayer.ap[0], "active");
+    state(secondPlayer.ap[1], "faceUp");
+    state(secondPlayer.ap[1], "active");
+    state(secondPlayer.ap[2], "faceDown");
+    state(secondPlayer.ap[2], "resting");
 
     game.gamePhase = "mulliganFirstPlayer";
 

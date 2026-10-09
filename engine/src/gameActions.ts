@@ -3,7 +3,12 @@ import {
     PlayerState
 } from "../../shared/src/gameTypes.js"
 
-import { CardInstance } from "../../shared/src/card.js"
+import { 
+    CardInstance,
+    ModifierDuration 
+} from "../../shared/src/card.js"
+
+// Shuffle
 
 export function shuffle(deck: CardInstance[]): void { // Self explanatory, randomly swap each card with another card in the deck
     for (let i = deck.length - 1; i > 0; i--) {
@@ -12,19 +17,23 @@ export function shuffle(deck: CardInstance[]): void { // Self explanatory, rando
     }
 }
 
-    export function draw(
-        player: PlayerState, 
-        amount: number
-    ): void { // Self explanatory, draw a certain amount of cards from the player's deck to their hand
-        for (let i = 0; i < amount; i++) {
-            const card = player.deck.pop();
-            if (card) {
-                player.hand.push(card);
-            } else {
-                // Game Over
-            }
+// Draw
+
+export function draw(
+    player: PlayerState, 
+    amount: number
+): void { // Self explanatory, draw a certain amount of cards from the player's deck to their hand
+    for (let i = 0; i < amount; i++) {
+        const card = player.deck.pop();
+        if (card) {
+            player.hand.push(card);
+        } else {
+            // TODO: Game Over
         }
     }
+}
+
+// Mulligan 
 
 export function mulligan(
     player: PlayerState,
@@ -38,6 +47,8 @@ export function mulligan(
     }
 }
 
+// Draw Life
+
 export function drawLife(
     player: PlayerState,
     amount: number
@@ -46,29 +57,29 @@ export function drawLife(
         const card = player.deck.pop();                        // Take card from top of deck
         if (card) {
             player.life.push(card);                            // Place card in life pile
+        } else {
+            // TODO: Game Over
         }
     }
 }
 
-
 // Move
 
 export function move(
-    player: PlayerState,
-    card: CardInstance
+    card: CardInstance,
+    from: CardInstance[],
+    to: CardInstance[],
+    position: "top" | "bottom"
 ): void { 
     
-    const cardIndex = player.energyLine.findIndex(
+    // Find where in "from" the card is
+    const cardIndex = from.findIndex(
         c => c.instanceId === card.instanceId
     );
-
-    if (cardIndex === -1) {
-        return; // Card isn't in the energy line
-    }
-
-    const [movedCard] = player.energyLine.splice(cardIndex, 1);
-
-    player.frontLine.push(movedCard);
+    // Remove card from "from"
+    const [movedCard] = from.splice(cardIndex, 1);
+    // Move card to either top or bottom of "to"
+    (position === "top") ? to.push(movedCard) : to.unshift(movedCard);
 
     return;
 }
@@ -76,29 +87,124 @@ export function move(
 // Play
 
 export function play(
-    player: PlayerState,
     card: CardInstance,
-    target: String
+    from: CardInstance[],
+    to: CardInstance[]
 ): void { // This will handle the main phase of the game, where the active player can perform actions like attacking or using cards
-    // do something
-    if (target === "energyLine") {
-        player.energyLine.push(card);
-    } else if (target === "frontLine") {
-        player.frontLine.push(card);
-    } else if (target === "event") {
-        player.event.push(card);
-    }
+    
+    // Find where in "from" the card is
+    const cardIndex = from.findIndex(
+        c => c.instanceId === card.instanceId
+    );
+    // Remove card from "from"
+    const [playedCard] = from.splice(cardIndex, 1);
+    // Play card to top of "to"
+    to.push(playedCard);
+
+    return;
 }
+
+// Raid
+
+export function raid(
+
+): void {
+
+}
+
+// Scry
+
+export function scry(
+
+): void {
+
+}
+
+// ModifyAp, Bp, EnergyCost, EnergyGen
+
+export function modify(
+    card: CardInstance,
+    stat: "ap" | "bp" | "cost" | "gen",
+    amount: number,
+    duration: ModifierDuration
+) {
+    card.statModifiers.push({ stat, value: amount, duration });
+}
+
 
 // Attack
 
 export function attack(
     card: CardInstance,
-    target: String
 ): void {
     // do something
     card.active = false;
+    return;
 }
+
+
+// Block
+
+export function block(
+    player: PlayerState,
+    blocker: CardInstance,
+    attacker: CardInstance
+): void {
+
+    // TODO: blocking twice or maybe "next time set to resting, stay active" or something
+
+     (blocker.bp <= attacker.bp) 
+     ? move(blocker, blocker.location, player.sideline, "top") // Losing
+     : state(blocker, "resting");                              // Winning         
+}
+
+// State: active, frozen, faceUp
+
+export function state(
+    card: CardInstance,
+    newState: "active" | "resting" | "frozen" | "unfrozen" | "faceUp" | "faceDown"
+
+): void {
+    switch (newState) {
+        case "active":
+            card.active = true;
+            return;
+        case "resting":
+            card.active = false;
+            return;
+        case "frozen":
+            card.frozen = true;
+            return;
+        case "unfrozen":
+            card.frozen = false;
+            return;
+        case "faceUp":
+            card.faceUp = true;
+            return;
+        case "faceDown":
+            card.faceUp = false;
+            return;
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 // End Turn
 
@@ -177,3 +283,42 @@ export function flipAp(
 export function gameOver(): void {
 
 }
+
+
+
+
+
+
+
+/* 
+
+Just gonna start listing out what all 57 cards and their abilities would do here:
+
+
+
+1. 
+
+    Main ability, rest this card, once per turn, increase the energy generated by this character by an additional [blue]
+    for the rest of the turn. At the end of main, retire
+
+    1. we need some way to know it's main and activate this ability
+    2. state(card, "resting")
+    3. modify(card, "gen", 1, "thisTurn")
+    4. when nextphase is called on main we need to run move(card, card.location, player.sideline, "top")
+
+2.
+
+    Get trigger
+
+    1. move(card, card.location, player.hand, "top")
+
+3.
+
+    Draw trigger
+
+    1. move(card, card.location, player.hand, "top")
+
+
+
+
+*/

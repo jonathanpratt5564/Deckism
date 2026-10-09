@@ -40,6 +40,18 @@ export type BooleanModifier =
   | Modifier.DoubleAttack;
 
 
+export type ModifierDuration =
+  | "permanent"
+  | "yourTurn"
+  | "opponentTurn"
+  | "thisTurn"
+  | "whileActive";
+
+export interface StatModifier {
+  stat: "bp" | "ap" | "cost" | "gen";
+  value: number;
+  duration: ModifierDuration;
+}
 
 export interface Card {
   id: string; // card ID
@@ -95,8 +107,13 @@ export interface CardInstance {
   energyRequired: number;
   energyGeneration: number;
 
+  statModifiers: StatModifier[];
+
   // card stack
   cardStack?: Card[]; // the stack of cards this card is part of, if any
+
+  // tracking info
+  location: CardInstance[]; // e.g., "hand", "frontLine", "energyLine", "sideline"
 }
 
 
