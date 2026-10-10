@@ -11,7 +11,9 @@ export interface PlayerState {      // The state of a player in the game
     energyLine: CardInstance[];     // 0-4 cards that generate energy for the player
     removal: CardInstance[];        // cards removed fromk play permanently
     event: CardInstance[],          // place for event card to exist
-    ap: CardInstance[];             // action points, used to play cards
+    ap: CardInstance[],             // action points, used to play cards
+
+    opponent: PlayerState;          // stores the opponent
 
 };
 
