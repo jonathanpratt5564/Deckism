@@ -144,3 +144,59 @@
   color: #fff;
   border-color: var(--red);
 }
+.join-lobby {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 0.25rem;
+}
+
+.join-lobby label {
+    color: var(--text-2);
+    font-size: 0.85rem;
+    letter-spacing: 0.08rem;
+}
+
+.join-lobby input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.8rem 0.9rem;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    outline: none;
+    color: #fff;
+    background:
+            linear-gradient(rgba(112, 10, 20, 0.78), rgba(112, 10, 20, 0.78)) padding-box,
+            linear-gradient(135deg, #fff, var(--red), #fff) border-box;
+    box-shadow: 0 0 10px rgba(225, 29, 42, 0.28);
+    font: inherit;
+    letter-spacing: 0.12rem;
+    text-transform: uppercase;
+}
+
+.join-lobby input::placeholder {
+    color: rgba(255, 255, 255, 0.72);
+}
+
+.join-lobby input:focus {
+    box-shadow: 0 0 14px rgba(225, 29, 42, 0.52);
+}
+
+.lobby-code button {
+    margin-left: 1rem;
+    padding: 0.55rem 0.9rem;
+    border: 1px solid var(--red);
+    border-radius: 6px;
+    color: #fff;
+    background: var(--red);
+    font-family: var(--font-display);
+    font-size: 0.8rem;
+    letter-spacing: 0.06rem;
+    cursor: pointer;
+    transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.lobby-code button:hover {
+    background: var(--red-hover);
+    transform: translateY(-1px);
+}

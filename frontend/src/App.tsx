@@ -14,6 +14,7 @@ import Store from "./screens/Store"
 import Settings from "./screens/Settings"
 import Registration from "./screens/Registration";
 import Match from "./screens/Match";
+import Lobby from "./screens/Lobby";
 
 function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -45,6 +46,7 @@ function App() {
     <Routes>
       <Route path="/" element={<Home onLogout={() => signOut()} />} />
       <Route path="/lobbies" element={<Lobbies />} />
+      <Route path="/lobby/:code" element={<Lobby />} />
       <Route path="/decks" element={<Decks />} />
       <Route path ="/match" element={<Match />} />
       <Route path="/community" element={<Community />} />
