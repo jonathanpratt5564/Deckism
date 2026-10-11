@@ -93,6 +93,55 @@ function effectEnabled(source: CardInstance, effect: CardEffect): boolean {
     return !effect.requiresRaid || source.raided === true;
 }
 
+export function nameMatches(cardName: string, expectedName: string): boolean {
+    return cardName.toLowerCase().includes(expectedName.toLowerCase());
+}
+
+export function hasCharacter(player: PlayerState, name: string): boolean {
+    return [...player.frontLine, ...player.energyLine].some((card) =>
+        card.card.type === "Character" &&
+        nameMatches(card.card.name, name)
+    );
+}
+
+function areaCards(player: PlayerState): CardInstance[] {
+    return [...player.frontLine, ...player.energyLine, ...player.event];
+}
+
+function characterCards(cards: CardInstance[]): CardInstance[] {
+    return cards.filter((card) => card.card.type === "Character");
+}
+
+function charactersWithMaxBp(cards: CardInstance[], maxBp: number): CardInstance[] {
+    return characterCards(cards).filter((card) => card.bp <= maxBp);
+}
+
+function charactersWithMinBp(cards: CardInstance[], minBp: number): CardInstance[] {
+    return characterCards(cards).filter((card) => card.bp >= minBp);
+}
+
+function moveTargets(
+    targets: CardInstance[],
+    to: CardInstance[],
+    position: "top" | "bottom"
+): void {
+    for (const target of targets) {
+        move(target, target.location, to, position);
+    }
+}
+
+function sidelineTopDeck(player: PlayerState): void {
+    const card = player.deck[player.deck.length - 1];
+    if (card) move(card, card.location, player.sideline, "top");
+}
+
+function fingerCount(player: PlayerState): number {
+    return player.sideline.filter((card) =>
+        card.card.effects?.some((effect) => effect.effectId === "sukunaFinger") ||
+        nameMatches(card.card.name, "Sukuna's Finger")
+    ).length;
+}
+
 function chooseTargets(
     context: EffectContext,
     candidates: CardInstance[],
@@ -145,22 +194,6 @@ function chooseTargets(
     return resolved(context);
 }
 
-const drawOne: EffectHandler = (context) => {
-    draw(context.controller, 1);
-    return resolved(context);
-};
-
-const activateOneAp: EffectHandler = (context) => {
-    ap(context.controller, 1);
-    return resolved(context);
-};
-
-const sidelineTopDeck: EffectHandler = (context) => {
-    const card = context.controller.deck[context.controller.deck.length - 1];
-    if (card) move(card, card.location, context.controller.sideline, "top");
-    return resolved(context);
-};
-
 const optionalDrawOne: EffectHandler = (context) => {
     if (context.choice.option === undefined) {
         return {
@@ -186,49 +219,226 @@ const optionalDrawOne: EffectHandler = (context) => {
     };
 };
 
-const minus1000BPOnPlay: EffectHandler = (context) => chooseTargets(
-    context,
-    [...context.opponent.frontLine, ...context.opponent.energyLine].filter(
-        (card) => card.card.type === "Character" && card.bp >= 1500
-    ),
-    0,
-    1,
-    "Choose up to 1 opposing character with at least 1500 BP to give -1000 BP.",
-    (targets) => {
-        for (const target of targets) modify(target, "bp", -1000, "thisTurn");
-    }
-);
+/*
+    The updated vision for effect handlers is that each ID in here has a script, that runs
+    through a series of the smaller building block functions, like draw, move, modify, etc.
+    I don't think all the common building block functions are consolidated into one place, will need
+    to sort later - Jonathan
 
-const drawAndSideline: EffectHandler = (context) => {
-    if (context.choice.targetInstanceIds === undefined) {
+*/
+export const effectHandlers: Partial<Record<CardEffectId, EffectHandler>> = {
+    drawOnPlay: (context) => {
         draw(context.controller, 1);
-    }
+        return resolved(context);
+    },
+    drawOnSideline: (context) => {
+        draw(context.controller, 1);
+        return resolved(context);
+    },
+    drawOnAttack: (context) => {
+        draw(context.controller, 1);
+        return resolved(context);
+    },
+    drawTwoAndSidelineOnPlay: (context) => {
+        if (context.choice.targetInstanceIds === undefined) {
+            draw(context.controller, 2);
+        }
 
-    return chooseTargets(
+        return chooseTargets(
+            context,
+            context.controller.hand,
+            1,
+            1,
+            "Choose 1 card from your hand to place in the Outside Area.",
+            (targets) => moveTargets(targets, context.controller.sideline, "top")
+        );
+    },
+    playSetToActive: (context) => {
+        state(context.source, "active");
+        return resolved(context);
+    },
+    domainExpansion: (context) => {
+        ap(context.controller, 2);
+        return resolved(context);
+    },
+    sidelineTopDeckOnPlay: (context) => {
+        sidelineTopDeck(context.controller);
+        return resolved(context);
+    },
+    optionalSidelineTopDeckOnAttack: (context) => {
+        sidelineTopDeck(context.controller);
+        return resolved(context);
+    },
+    drawOnPlayIfNanami: (context) => {
+        if (hasCharacter(context.controller, "Nanami")) {
+            draw(context.controller, 1);
+        }
+
+        return resolved(context);
+    },
+    drawAndSidelineOnPlay: (context) => {
+        if (context.choice.targetInstanceIds === undefined) {
+            draw(context.controller, 1);
+        }
+
+        return chooseTargets(
+            context,
+            context.controller.hand,
+            1,
+            1,
+            "Choose 1 card from your hand to place in the Outside Area.",
+            (targets) => moveTargets(targets, context.controller.sideline, "top")
+        );
+    },
+    drawAndSidelineOnAttack: (context) => {
+        if (context.choice.targetInstanceIds === undefined) {
+            draw(context.controller, 1);
+        }
+
+        return chooseTargets(
+            context,
+            context.controller.hand,
+            1,
+            1,
+            "Choose 1 card from your hand to place in the Outside Area.",
+            (targets) => moveTargets(targets, context.controller.sideline, "top")
+        );
+    },
+    minus1000BPOnPlay: (context) => chooseTargets(
         context,
-        context.controller.hand,
+        charactersWithMinBp(areaCards(context.opponent), 1500),
+        0,
         1,
-        1,
-        "Choose 1 card from your hand to place in the Outside Area.",
+        "Choose up to 1 opposing character with at least 1500 BP to give -1000 BP.",
         (targets) => {
             for (const target of targets) {
-                move(target, target.location, context.controller.sideline, "top");
+                modify(target, "bp", -1000, "thisTurn");
             }
         }
-    );
-};
+    ),
+    bounceOnPlay: (context) => {
+        const candidates = areaCards(context.controller).filter(
+            (card) =>
+                card.instanceId !== context.source.instanceId &&
+                card.card.type === "Character" &&
+                card.energyRequired <= 1
+        );
 
-export const effectHandlers: Partial<Record<CardEffectId, EffectHandler>> = {
-    drawOnPlay: drawOne,
-    drawOnSideline: drawOne,
-    drawOnAttack: drawOne,
-    domainExpansion: activateOneAp,
-    sidelineTopDeckOnPlay: sidelineTopDeck,
-    optionalSidelineTopDeckOnAttack: sidelineTopDeck,
-    drawOnPlayIfNanami: optionalDrawOne,
-    drawAndSidelineOnPlay: drawAndSideline,
-    drawAndSidelineOnAttack: drawAndSideline,
-    minus1000BPOnPlay
+        if (context.choice.targetInstanceIds === undefined && candidates.length === 0) {
+            move(context.source, context.source.location, context.controller.hand, "top");
+            return resolved(context);
+        }
+
+        return chooseTargets(
+            context,
+            candidates,
+            0,
+            1,
+            "Choose up to 1 other character on your area with required energy 1 or less to return to hand.",
+            (targets) => {
+                if (targets.length === 0) {
+                    move(context.source, context.source.location, context.controller.hand, "top");
+                } else {
+                    moveTargets(targets, context.controller.hand, "top");
+                }
+            }
+        );
+    },
+    bounce4000BPOnPlay: (context) => chooseTargets(
+        context,
+        charactersWithMaxBp(context.opponent.frontLine, 4000),
+        0,
+        1,
+        "Choose up to 1 opposing Front Line character with 4000 BP or less to return to hand.",
+        (targets) => moveTargets(targets, context.opponent.hand, "top")
+    ),
+    bounce3500BPOrSidelineOnPlay: (context) => {
+        const fingers = fingerCount(context.controller);
+        if (fingers === 0) return resolved(context);
+
+        return chooseTargets(
+            context,
+            charactersWithMaxBp(context.opponent.frontLine, 3500),
+            0,
+            1,
+            "Choose up to 1 opposing Front Line character with 3500 BP or less.",
+            (targets) => moveTargets(
+                targets,
+                fingers >= 3 ? context.opponent.sideline : context.opponent.hand,
+                "top"
+            )
+        );
+    },
+    bounce3000BPOnPlay: (context) => chooseTargets(
+        context,
+        charactersWithMaxBp(areaCards(context.opponent), 3000),
+        0,
+        1,
+        "Choose up to 1 opposing character with 3000 BP or less to return to hand.",
+        (targets) => moveTargets(targets, context.opponent.hand, "top")
+    ),
+    freezeOnPlay: (context) => chooseTargets(
+        context,
+        characterCards(context.opponent.frontLine),
+        1,
+        1,
+        "Choose 1 opposing Front Line character to rest and freeze.",
+        (targets) => {
+            for (const target of targets) {
+                state(target, "resting");
+                state(target, "frozen");
+            }
+        }
+    ),
+    sukunaBounceCards: (context) => {
+        const fingers = fingerCount(context.controller);
+        if (fingers === 0) return resolved(context);
+
+        return chooseTargets(
+            context,
+            charactersWithMaxBp(context.opponent.frontLine, 3500),
+            0,
+            1,
+            "Choose up to 1 opposing Front Line character with 3500 BP or less.",
+            (targets) => moveTargets(
+                targets,
+                fingers >= 3 ? context.opponent.sideline : context.opponent.hand,
+                "top"
+            )
+        );
+    },
+    bottomDeckFieldOnPlay: (context) => chooseTargets(
+        context,
+        areaCards(context.opponent).filter((card) => card.card.type === "Field"),
+        0,
+        1,
+        "Choose up to 1 opposing Field card to place on the bottom of its owner's deck.",
+        (targets) => moveTargets(targets, context.opponent.deck, "bottom")
+    ),
+    discardSevenSidelinedCardsOnPlay: (context) => chooseTargets(
+        context,
+        context.controller.sideline,
+        7,
+        7,
+        "Choose 7 cards from your Outside Area to remove from the game.",
+        (targets) => {
+            moveTargets(targets, context.controller.removal, "top");
+            draw(context.controller, 3);
+        }
+    ),
+    recoverNonFinalOrSpecialEventOnPlay: (context) => chooseTargets(
+        context,
+        context.controller.sideline.filter(
+            (card) =>
+                card.card.type === "Event" &&
+                card.card.trigger !== "final" &&
+                card.card.trigger !== "special"
+        ),
+        0,
+        1,
+        "Choose up to 1 non-Special, non-Final Event from your Outside Area to add to hand.",
+        (targets) => moveTargets(targets, context.controller.hand, "top")
+    )
 };
 
 function describeEffect(effect: CardEffect, index: number): { id: string; label: string } {

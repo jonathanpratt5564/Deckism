@@ -5,8 +5,22 @@ import {
 
 import { 
     CardInstance,
+    CardEffectTiming,
     ModifierDuration 
 } from "../../shared/src/card.js"
+
+import {
+    EffectChoice,
+    EffectResolution,
+    PlayerId,
+    resolveCardEffects
+} from "./effectResolver.js";
+
+export interface EffectHandlingContext {
+    game: GameState;
+    controllerId: PlayerId;
+    choice?: EffectChoice;
+}
 
 // Shuffle
 
@@ -101,12 +115,27 @@ export function move(
 
 // Play
 
+export function handleCardEffects(
+    source: CardInstance,
+    timing: CardEffectTiming,
+    context: EffectHandlingContext
+): EffectResolution[] {
+    return resolveCardEffects(
+        context.game,
+        context.controllerId,
+        source,
+        timing,
+        context.choice
+    );
+}
+
 export function play(
     card: CardInstance,
     from: CardInstance[],
     to: CardInstance[],
-    active: boolean
-): void { // This will handle the main phase of the game, where the active player can perform actions like attacking or using cards
+    active: boolean,
+    effectContext?: EffectHandlingContext
+): EffectResolution[] { // This will handle the main phase of the game, where the active player can perform actions like attacking or using cards
     
     // Find where in "from" the card is
     const cardIndex = from.findIndex(
@@ -126,7 +155,9 @@ export function play(
     ? state(card, "active") 
     : state(card, "resting");
 
-    return;
+    return effectContext
+        ? handleCardEffects(card, "onPlay", effectContext)
+        : [];
 }
 
 // Raid
