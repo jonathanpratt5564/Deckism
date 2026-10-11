@@ -18,38 +18,50 @@ function Lobby() {
   useEffect(() => {
     if (!code) return;
 
+    const normalizedCode = code.toUpperCase();
+    setError("");
+    setLobby(null);
+
     const onUpdated = (state: LobbyState) => {
-      if (state.code === code) setLobby(state);
+      if (state.code === normalizedCode) {
+        setLobby(state);
+        setError("");
+      }
     };
 
-    // Joining a lobby you're already in is safe, so this also covers refreshes and shared links
+    // Joining a lobby you're already in is safe, so this also covers refreshes and shared links.
     const joinLobby = () =>
-      socket.emit("lobby:join", code, (res: LobbyReply) => {
-        if (res.ok && res.lobby) setLobby(res.lobby);
-        else setError(res.error ?? "Could not join lobby.");
+      socket.emit("lobby:join", normalizedCode, (res: LobbyReply) => {
+        if (res.ok && res.lobby) {
+          setLobby(res.lobby);
+          setError("");
+        } else {
+          setError(res.error ?? "Could not join lobby.");
+        }
       });
 
     const onConnectError = (err: Error) => {
-        setError(
+      setError(
         err.message === "unauthorized"
-            ? "You need to be logged in to join a lobby."
-            : "Could not reach the server."
-        );
+          ? "You need to be logged in to join a lobby."
+          : "Could not reach the server."
+      );
     };
 
     socket.on("lobby:updated", onUpdated);
-    socket.on("connect", joinLobby); // re-join after a reconnect
+    socket.on("connect", joinLobby); // Re-join after a reconnect.
     socket.on("connect_error", onConnectError);
 
     (async () => {
-        const { data } = await supabase.auth.getSession();
-        if (!data.session) {
-            setError("Log in to join this lobby.");
-            return;
-        }
-        if (socket.connected) joinLobby();
-        else socket.connect();
-        })();
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) {
+        setError("Log in to join this lobby.");
+        return;
+      }
+
+      if (socket.connected) joinLobby();
+      else socket.connect();
+    })();
 
     return () => {
       socket.off("lobby:updated", onUpdated);
