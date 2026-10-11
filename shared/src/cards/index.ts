@@ -1,5 +1,5 @@
 // index of all our cards that can easily be grabbed/read
-// Author: Jonathan Pratt
+// Author: Jonathan Pratt, Codex
 
 import type { Card } from "../card.js";
 import { JJK_1_105 } from "./JJK_1_105.js";
