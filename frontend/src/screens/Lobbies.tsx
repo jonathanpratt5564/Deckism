@@ -1,16 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { socket, type LobbyReply } from "../lib/socket";
 import { useNavigate } from "react-router-dom";
 import "./Lobbies.css"
-
-function createLobbyCode(length = 4) {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-    let code = '';
-    for (let i = 0; i < length; i++) {
-        const randomIndex = Math.floor(Math.random() * chars.length);
-        code += chars[randomIndex];
-    }
-    return code;
-}
 
 function Lobbies() {
     const navigate = useNavigate();
@@ -18,9 +9,16 @@ function Lobbies() {
     const [joinCode, setJoinCode] = useState("");
     const [joinErr, setJoinErr] = useState("");
 
+    useEffect(() => {
+        socket.emit("lobby:leave");
+    }, []);
+
     function handleCreateLobby() {
-        const code = createLobbyCode(6);
-        navigate(`/lobby/${code}`)
+        setJoinErr("");
+        socket.emit("lobby:create", (res: LobbyReply) => {
+            if (res.ok && res.lobby) navigate(`/lobby/${res.lobby.code}`);
+            else setJoinErr(res.error ?? "Could not create lobby.");
+        });
     }
 
     function handleJoinLobby() {
@@ -31,7 +29,10 @@ function Lobbies() {
             return;
         }
 
-        navigate(`/lobby/${code}`)
+        socket.emit("lobby:join", code, (res: LobbyReply) => {
+            if (res.ok) navigate(`/lobby/${code}`);
+            else setJoinErr(res.error ?? "Could not join lobby.");
+        });
     }
 
     return (
