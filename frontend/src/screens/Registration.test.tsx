@@ -1,5 +1,7 @@
 // run from frontend: npm test
 // Author: Jonathan Pratt
+// Current suite-load failure: Vite cannot resolve @supabase/supabase-js imported by src/lib/supabase.ts.
+// Restore frontend dependencies with `npm install` from frontend; this package is declared in package.json.
 
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
