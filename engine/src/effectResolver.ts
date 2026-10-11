@@ -1,3 +1,6 @@
+import {
+    Modifier
+} from "../../shared/src/card.js";
 import type {
     CardEffect,
     CardEffectId,
@@ -227,6 +230,20 @@ const optionalDrawOne: EffectHandler = (context) => {
 
 */
 export const effectHandlers: Partial<Record<CardEffectId, EffectHandler>> = {
+    gain1000BPIfSukunaFingerOnYourTurn: (context) => {
+        if (context.game.activePlayer === context.controllerId && fingerCount(context.controller) >= 1) {
+            modify(context.source, "bp", 1000, "yourTurn");
+        }
+
+        return resolved(context);
+    },
+    impactIfTwoSukunaFingersOnYourTurn: (context) => {
+        if (context.game.activePlayer === context.controllerId && fingerCount(context.controller) >= 2) {
+            context.source.card.numericModifiers.set(Modifier.Impact, 1);
+        }
+
+        return resolved(context);
+    },
     drawOnPlay: (context) => {
         draw(context.controller, 1);
         return resolved(context);

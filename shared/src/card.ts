@@ -19,6 +19,10 @@ export type CardTrigger =
   | "final";
 
 export type CardEffectId =
+  | "impact"
+  | "nullifyImpact"
+  | "doubleBlock"
+  | "playActive"
   | "impactOnFifteenOrFewerCards"
   | "damageTwoOnFifteenOrFewerCards"
   | "gain1000BPOnOpponentTurnWithFifteenOrFewerCards"
@@ -29,9 +33,13 @@ export type CardEffectId =
   | "playSetToActive"
   | "standingEnergyGeneration"
   | "doubleEnergy"
+  | "energyGenerationIfActive"
   | "fingerEnergyGeneration"
+  | "mainRestSelfGainEnergy"
+  | "sidelineSelfAtEndOfMain"
   | "drawOnPlay"
   | "drawOnSideline"
+  | "drawOnSidelineIfNanami"
   | "drawOnAttack"
   | "drawAndSidelineOnPlay"
   | "drawAndSidelineOnAttack"
@@ -50,6 +58,7 @@ export type CardEffectId =
   | "sidelineTopDeckAndMinus1000BPOnAttack"
   | "sidelineTopDeckOnPlay"
   | "discardSevenSidelinedCardsOnPlay"
+  | "sidelineTopTwoOnSidelineRestOpponent"
   | "sidelineTwoTopDeckOnSideline"
   | "sidelineTopDeckOnSidelinePlus1000BP"
   | "forceCannotAttackOnPlay"
@@ -64,7 +73,16 @@ export type CardEffectId =
   | "fingerStackingMinus1000BP"
   | "recoverNonFinalOrSpecialEventOnPlay"
   | "sukunaAbilitySelect"
+  | "sukunaSelectDrawAndOpponentSideline"
+  | "sukunaSelectMinus2000AllOpposingFrontLine"
+  | "sukunaSelectSideline3500BP"
   | "sukunaEnergyCostReduction"
+  | "sukunaFingerApRefresh"
+  | "sukunaMultiMinus1000BPOnAttack"
+  | "mainFrontLineMinus500BP"
+  | "jujutsuHighTeamBpOnMain"
+  | "shrineGrantSukunaAbilities"
+  | "youWereStrongEnergyReduction"
   | "scryFiveSukunaFinger"
   | "scryFiveSukunaFingerOrShrine"
   | "scryTwo"
@@ -191,6 +209,10 @@ export interface CardInstance {
 // so we can have a more organized way to handle them
 
 export interface CardEffects { 
+  impact?: boolean;
+  nullifyImpact?: boolean;
+  doubleBlock?: boolean;
+  playActive?: boolean;
   impactOnFifteenOrFewerCards?: boolean; // 15 or fewer cards remaining in your deck
   damageTwoOnFifteenOrFewerCards?: boolean;
   gain1000BPOnOpponentTurnWithFifteenOrFewerCards?: boolean;
@@ -203,9 +225,13 @@ export interface CardEffects {
   playSetToActive?: boolean;
   standingEnergyGeneration?: boolean;
   doubleEnergy?: boolean;
+  energyGenerationIfActive?: boolean;
   fingerEnergyGeneration?: boolean; // if one finger +1 energy gen
+  mainRestSelfGainEnergy?: boolean;
+  sidelineSelfAtEndOfMain?: boolean;
   drawOnPlay?: boolean;
   drawOnSideline?: boolean;
+  drawOnSidelineIfNanami?: boolean;
   drawOnAttack?: boolean;
   drawAndSidelineOnAttack?: boolean;
   drawAndSidelineOnPlay?: boolean;
@@ -226,6 +252,7 @@ export interface CardEffects {
   sidelineTopDeckAndMinus1000BPOnAttack?: boolean; // nanami stuff
   sidelineTopDeckOnPlay?: boolean; // nanami stuff
   discardSevenSidelinedCardsOnPlay?: boolean; // nanami stuff
+  sidelineTopTwoOnSidelineRestOpponent?: boolean;
   sidelineTwoTopDeckOnSideline?: boolean; // nanami stuff
   sidelineTopDeckOnSidelinePlus1000BP?: boolean; // nanami stuff
   forceCannotAttackOnPlay?: boolean; // nanami stuff
@@ -245,7 +272,16 @@ export interface CardEffects {
 
    
    sukunaAbilitySelect?: boolean; // will prompt user to select from his 3 abilities based on finger count, the vol 2 7 costkuna
+   sukunaSelectDrawAndOpponentSideline?: boolean;
+   sukunaSelectMinus2000AllOpposingFrontLine?: boolean;
+   sukunaSelectSideline3500BP?: boolean;
    sukunaEnergyCostReduction?: boolean; // 1 finger reduce 1, 4 finger reduce 2
+   sukunaFingerApRefresh?: boolean;
+   sukunaMultiMinus1000BPOnAttack?: boolean;
+   mainFrontLineMinus500BP?: boolean;
+   jujutsuHighTeamBpOnMain?: boolean;
+   shrineGrantSukunaAbilities?: boolean;
+   youWereStrongEnergyReduction?: boolean;
 
   // scry abilities
    scryFiveSukunaFinger?: boolean; // yuji
