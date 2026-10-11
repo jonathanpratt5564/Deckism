@@ -1,5 +1,4 @@
 import { useNavigate, useParams } from "react-router-dom";
-import "./Lobby.css";
 import "./Lobbies.css";
 
 const fakePlayers = [
