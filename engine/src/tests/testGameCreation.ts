@@ -1,32 +1,63 @@
-import { CardInstance } from "../../../shared/src/gameTypes.js";
+import { CardInstance, Card, Modifier } from "../../../shared/src/card.js";
 import { createGame } from "../../src/game.js";
 import { 
     startGame,
+    resolveFirstPlayer,
     resolveMulligan,
-    life
-} from "../../src/setup.js";
+} from "../../src/game.js";
+import { drawLife } from "../../src/gameActions.js";
+
+const baseCard: Card = {
+    id: "test-card",
+    name: "Test Card",
+    type: "Character",
+    color: "Blue",
+    baseBp: 1000,
+    baseAp: 1,
+    baseEnergyRequired: 1,
+    baseEnergyGeneration: 1,
+    numericModifiers: new Map(),
+    booleanModifiers: new Set()
+};
 
 const deck1: CardInstance[] = Array.from({length: 53 }, (_, i) => ({
     instanceId: `p1-card-${i}`,
-    cardId: `card-${i}`,
+    card: i >= 50 ? { ...baseCard, id: `p1-ap-${i}`, type: "AP", color: null } : { ...baseCard, id: `p1-card-${i}` },
     active: false,
     faceUp: false,
-    stuckResting: false
+    frozen: false,
+    bp: baseCard.baseBp ?? 0,
+    apCost: baseCard.baseAp ?? 0,
+    energyRequired: baseCard.baseEnergyRequired ?? 0,
+    energyGeneration: baseCard.baseEnergyGeneration ?? 0,
+    statModifiers: [],
+    location: []
 }))
 
 const deck2: CardInstance[] = Array.from({length: 53 }, (_, i) => ({
     instanceId: `p2-card-${i}`,
-    cardId: `card-${i}`,
+    card: i >= 50 ? { ...baseCard, id: `p2-ap-${i}`, type: "AP", color: null } : { ...baseCard, id: `p2-card-${i}` },
     active: false,
     faceUp: false,
-    stuckResting: false
+    frozen: false,
+    bp: baseCard.baseBp ?? 0,
+    apCost: baseCard.baseAp ?? 0,
+    energyRequired: baseCard.baseEnergyRequired ?? 0,
+    energyGeneration: baseCard.baseEnergyGeneration ?? 0,
+    statModifiers: [],
+    location: []
 }))
+
+for (const card of deck1) card.location = deck1;
+for (const card of deck2) card.location = deck2;
     
 const game = createGame(deck1, deck2);
 const startedGame = startGame(game);
 
 console.log("Starting player:", startedGame.activePlayer);
 console.log("Phase:", startedGame.gamePhase);
+
+resolveFirstPlayer(startedGame, true);
 
 // Fake first player's mulligan decision
 resolveMulligan(startedGame, true);
@@ -36,8 +67,8 @@ resolveMulligan(startedGame, true);
 
 // At this point both players have decided.
 // Now perform the life setup.
-life(startedGame, startedGame.player1);
-life(startedGame, startedGame.player2);
+drawLife(startedGame.player1, 7);
+drawLife(startedGame.player2, 7);
 
 console.log("Game created:", startedGame);
 console.log("Phase:", startedGame.gamePhase);

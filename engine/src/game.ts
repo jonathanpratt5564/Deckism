@@ -27,7 +27,8 @@ export function createGame(
         energyLine: [],
         removal: [],
         event: [],
-        ap: player1Deck.slice(50)       // Remaining cards are action points
+        ap: player1Deck.slice(50),      // Remaining cards are action points
+        opponent: undefined as unknown as PlayerState
     };
 
     const player2: PlayerState = {
@@ -39,8 +40,12 @@ export function createGame(
         energyLine: [],
         removal: [],
         event: [],
-        ap: player2Deck.slice(50)       // Remaining cards are action points
+        ap: player2Deck.slice(50),      // Remaining cards are action points
+        opponent: player1
     };
+
+    player1.opponent = player2;
+    player2.opponent = player1;
 
     return {
         player1,

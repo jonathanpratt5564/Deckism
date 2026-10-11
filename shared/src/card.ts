@@ -18,6 +18,74 @@ export type CardTrigger =
   | "special"
   | "final";
 
+export type CardEffectId =
+  | "impactOnFifteenOrFewerCards"
+  | "damageTwoOnFifteenOrFewerCards"
+  | "gain1000BPOnOpponentTurnWithFifteenOrFewerCards"
+  | "nullifyImpactOnOpponentTurnWithFifteenOrFewerCards"
+  | "impactIfTwoSukunaFingersOnYourTurn"
+  | "drawTwoAndSidelineOnPlay"
+  | "sidelineTopDeckOnAttackAndLowDeckBonus"
+  | "playSetToActive"
+  | "standingEnergyGeneration"
+  | "doubleEnergy"
+  | "fingerEnergyGeneration"
+  | "drawOnPlay"
+  | "drawOnSideline"
+  | "drawOnAttack"
+  | "drawAndSidelineOnPlay"
+  | "drawAndSidelineOnAttack"
+  | "minus1000BPOnPlay"
+  | "bounceOnPlay"
+  | "bounce4000BPOnPlay"
+  | "bounce3500BPOrSidelineOnPlay"
+  | "bounce3000BPOnPlay"
+  | "gain500BPOnTurn"
+  | "swapOnAttack"
+  | "returnOneEnergyCardToHand"
+  | "freezeOnPlay"
+  | "sukunaBounceCards"
+  | "bottomDeckFieldOnPlay"
+  | "drawOnPlayIfNanami"
+  | "sidelineTopDeckAndMinus1000BPOnAttack"
+  | "sidelineTopDeckOnPlay"
+  | "discardSevenSidelinedCardsOnPlay"
+  | "sidelineTwoTopDeckOnSideline"
+  | "sidelineTopDeckOnSidelinePlus1000BP"
+  | "forceCannotAttackOnPlay"
+  | "optionalSidelineTopDeckOnAttack"
+  | "gain1000BPOnFifteenCards"
+  | "purpleYellowEnergyReduction"
+  | "gain1000BPIfToolOrEvent"
+  | "gain1500BPIfToolOrEvent"
+  | "gain1000BPIfSukunaFingerOnOpponentTurn"
+  | "gain1000BPIfSukunaFingerOnYourTurn"
+  | "gain500BPOnYourTurn"
+  | "fingerStackingMinus1000BP"
+  | "recoverNonFinalOrSpecialEventOnPlay"
+  | "sukunaAbilitySelect"
+  | "sukunaEnergyCostReduction"
+  | "scryFiveSukunaFinger"
+  | "scryFiveSukunaFingerOrShrine"
+  | "scryTwo"
+  | "naobitoScryTwo"
+  | "mainSidelineForEnergy"
+  | "mainRemove500BP"
+  | "mainRestFor1000BP"
+  | "mainSidelineToRecoverNanami"
+  | "gain500BPIfAnySidelined"
+  | "sukunaFinger"
+  | "tool"
+  | "domainExpansion"
+  | "slaughterDemon"
+  | "playfulCloud"
+  | "collapse"
+  | "firstYears"
+  | "youWereStrong"
+  | "divergentFist"
+  | "shrine"
+  | "jujutsuHigh";
+
 export enum Modifier {
   Impact = "impact",
   Damage = "damage",
@@ -83,7 +151,7 @@ export interface Card {
   numericModifiers: Map<NumericModifier, number>;
   booleanModifiers: Set<BooleanModifier>; 
   
-  effects?: CardEffects;
+  effects?: CardEffect[];
 }
 
 
@@ -280,8 +348,9 @@ export type CardEffectTiming =
 
 export interface CardEffect {
   requiresRaid?: boolean;
-  effectId: string; // needs to be mapped to effect IDs
+  effectId: CardEffectId; // needs to be mapped to effect IDs
   timing: CardEffectTiming;
+  optional?: boolean;
   ability?: number; // should index into some collection of abilities for effectId script
   abilities?: number[]; //[Main] abilities offered together
   lifeTrigger?: boolean; // unsure if needed
