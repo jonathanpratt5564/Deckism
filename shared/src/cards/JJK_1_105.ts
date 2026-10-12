@@ -11,10 +11,10 @@ export const JJK_1_105: Card = {
   "baseEnergyGeneration": 1,
   "raid": true,
   "raidTarget": "Yuji Itadori",
-  "effects": [{"effectId":"drawTwoAndSidelineOnPlay","timing":"onPlay"}],
+  "effects": [{"effectId":"impact","timing":"continuous"},{"effectId":"gain1000BPIfSukunaFingerOnYourTurn","timing":"continuous"},{"effectId":"drawTwoAndSidelineOnPlay","timing":"onPlay"}],
   "trigger": "raid",
-  "effectText": "[Raid] <Itadori Yuji> \n[Your Turn] If there is 1 or more <Sukuna's Finger> in your Outside Area, this character gets +1000 BP. If there are 2 or more, this character gets [Impact (1) ]. \n[On Play] Draw 2 cards and place 1 card from your hand to the Outside Area.",
-  "triggerText": "Add this card to your hand or Raid it if you have the required energy.",
+  "effectText": "[Raid] <Yuji Itadori> Switch to active. May move to the front line. [During Your Turn] If one or more copies of <Sukuna's Finger> are in your sideline, this character gains 1000 BP. If two or more copies are in your sideline, this character gains [Impact (1)] (When this character attacks and wins a battle, deal 1 damage to your opponent.) [When Played] Draw two cards, then place one card from your hand into your sideline.",
+  "triggerText": "[Raid] Add this card to your hand, or if you have the required energy, perform Raid with it.",
   "imageUrl": "https://www.unionarena-tcg.com/na/images/cardlist/card/UE03ST_JJK-1-105.png?v3",
   "rarity": "SR",
 
