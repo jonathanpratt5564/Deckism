@@ -670,6 +670,10 @@ Just gonna start listing out what all 57 cards and their abilities would do here
     3. modify(card, "cost", -1, "") TODO: this duration thing
 
 
+    
+
+
+
 26.
 
     [On Play] Choose up to 1 character on your opponent's Front Line with BP 3500 or less. 
