@@ -1,0 +1,74 @@
+.account-screen {
+  position: relative;
+  box-sizing: border-box;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 2rem 2rem 6rem;
+  background: radial-gradient(ellipse at 50% 20%, rgba(225, 29, 42, 0.12), transparent 60%), var(--bg-0);
+}
+.account-card {
+  width: min(760px, 100%);
+  display: grid;
+  grid-template-columns: 210px 1fr;
+  gap: 2rem;
+  padding: 2rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-1);
+}
+
+.account-profile-aside { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+.account-avatar { width: 180px; aspect-ratio: 1; overflow: hidden; border: 2px solid var(--red); border-radius: 10px; background: var(--bg-2); }
+.account-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.account-avatar-button { padding: 0.55rem 0.85rem; border: 1px solid var(--border); border-radius: 6px; color: var(--text-2); background: transparent; font: 0.75rem var(--font-display); letter-spacing: 0.06rem; cursor: pointer; }
+.account-avatar-button:hover { color: #fff; border-color: var(--red); }
+.avatar-picker { width: 100%; max-width: 360px; }
+.avatar-options { display: flex; gap: 0.7rem; overflow-x: auto; padding: 0.25rem 0.2rem 0.65rem; scrollbar-color: var(--red) var(--bg-2); }
+.avatar-option { flex: 0 0 76px; height: 76px; overflow: hidden; padding: 0; border: 2px solid transparent; border-radius: 8px; background: var(--bg-2); cursor: pointer; }
+.avatar-option:hover, .avatar-option.selected { border-color: var(--red); }
+.avatar-option img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.account-email { max-width: 180px; margin: -0.35rem 0 0; overflow-wrap: anywhere; color: var(--text-2); font-size: 0.8rem; opacity: 0.65; text-align: center; }
+.account-details { align-self: center; }
+.account-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.account-card h1 { font-family: var(--font-display); letter-spacing: 0.14rem; }
+.account-subtitle { color: var(--text-2); }
+.account-edit-button, .account-save, .account-cancel { padding: 0.55rem 0.85rem; border: 1px solid var(--border); border-radius: 6px; color: var(--text-2); background: transparent; font: 0.75rem var(--font-display); letter-spacing: 0.06rem; cursor: pointer; white-space: nowrap; }
+.account-edit-button:hover, .account-cancel:hover { color: #fff; border-color: var(--red); }
+.account-form { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 1.5rem; }
+.account-form label { color: var(--text-2); font-size: 0.8rem; letter-spacing: 0.08rem; }
+.account-form input, .account-form textarea { box-sizing: border-box; width: 100%; padding: 0.8rem 0.9rem; border: 1px solid var(--border); border-radius: 6px; color: var(--text-1); background: var(--bg-2); font: inherit; }
+.account-form textarea { resize: vertical; }
+.account-form input:focus, .account-form textarea:focus { outline: 1px solid var(--red); }
+.account-form-actions { display: flex; gap: 0.75rem; }
+.account-save { color: #fff; border-color: var(--red); background: var(--red); }
+.account-save:hover { background: var(--red-hover); }
+
+
+.account-home {
+  position: absolute;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%);
+
+  padding: 0.6rem 1.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-2);
+  background: transparent;
+  font-family: var(--font-display);
+  cursor: pointer;
+}
+
+.account-home:hover {
+  color: #fff;
+  border-color: var(--red);
+}
+
+@media (max-width: 600px) {
+  .account-card { grid-template-columns: 1fr; text-align: center; }
+  .account-avatar { width: 140px; }
+  .account-heading { align-items: center; flex-direction: column; }
+  .account-form-actions { justify-content: center; }
+}
+

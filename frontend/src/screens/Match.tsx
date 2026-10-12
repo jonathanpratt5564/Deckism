@@ -1,8 +1,25 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./Match.css"
 
 function Match() {
     const navigate = useNavigate();
+    const [showConcedeDialog, setShowConcedeDialog] = useState(false);
+    const [matchEnded, setMatchEnded] = useState(false);
+
+    if (matchEnded) {
+        return (
+            <main className="match-end-screen">
+                <section className="match-end-card">
+                    <p className="match-end-label">MATCH ENDED</p>
+                    <h1>YOU CONCEDED</h1>
+                    <p>The opponent wins this match.</p>
+                    <button className="end-primary" onClick={() => navigate("/lobbies")}>RETURN TO LOBBIES</button>
+                    <button className="back-button" onClick={() => setMatchEnded(false)}>VIEW BOARD</button>
+                </section>
+            </main>
+        );
+    }
 
     return (
         <div className="match">
@@ -79,10 +96,23 @@ function Match() {
             </div>
             {/* Controls */}
             <div className="controls">
-                <button className="control-button" onClick={() => navigate("/")}>CONCEDE</button>
+                <button className="control-button concede-button" onClick={() => setShowConcedeDialog(true)}>CONCEDE</button>
                 <button className="control-button">Next Phase</button>
                 <button className="control-button">Match Log</button>
             </div>
+            {showConcedeDialog && (
+                <div className="concede-overlay" role="dialog" aria-modal="true" aria-labelledby="concede-title">
+                    <section className="concede-dialog">
+                        <p className="match-end-label">CONFIRM CONCEDE</p>
+                        <h2 id="concede-title">Concede this match?</h2>
+                        <p>You will lose the match and return to the lobby menu.</p>
+                        <div className="concede-actions">
+                            <button className="concede-confirm" onClick={() => setMatchEnded(true)}>CONCEDE MATCH</button>
+                            <button className="control-button" onClick={() => setShowConcedeDialog(false)}>CANCEL</button>
+                        </div>
+                    </section>
+                </div>
+            )}
         </div>
     );
 }
