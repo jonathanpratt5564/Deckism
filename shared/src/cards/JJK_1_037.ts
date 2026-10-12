@@ -10,6 +10,7 @@ export const JJK_1_037: Card = {
   "baseEnergyRequired": 0,
   "baseEnergyGeneration": 1,
   "trigger": "get",
+  "abilityText": "-",
   "triggerText": "[Get] Add this card to your hand.",
   "imageUrl": "https://www.unionarena-tcg.com/na/images/cardlist/card/UE03BT_JJK-1-037.png?v3",
   "rarity": "C",
