@@ -1,87 +1,445 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import "./Match.css"
+import { cardsById } from "../../../shared/src/cards/index";
+import { placeholderMatch, type MatchChoice, type MatchView, type SideView, type SlotView } from "../game/matchView";
+import {
+    abilityPrompt,
+    apAvailable,
+    legalDestinations,
+    nextPhase,
+    playCard,
+    submitChoice,
+    type EngineResult,
+    type Line,
+    type PendingEffect,
+    canMoveToFront,
+    moveToFront,
+} from "../game/localEngine";
+import "./Match.css";
+
+interface Highlights {
+    selectedId: string | null;
+    targeting: boolean;     
+    targetIds: string[];   
+    pickedIds: string[];    
+    dropLines: Line[];   
+    movableIds: string[];
+}
+
+type Hover = (id: string | null) => void;
+
+
+function CardArt({ cardId, className }: { cardId: string; className: string }) {
+    const card = cardsById[cardId];
+    const [broken, setBroken] = useState(false);
+
+    if (!card?.imageUrl || broken) {
+        return <span className="cname">{card?.name ?? cardId}</span>;
+    }
+    return (
+        <img
+            className={className}
+            src={card.imageUrl}
+            alt={card.name}
+            referrerPolicy="no-referrer"
+            draggable={false}
+            onError={() => setBroken(true)}
+        />
+    );
+}
+
+function CardSlot({ slot, kind, hl, onClick, onHover }: {
+    slot: SlotView;
+    kind: "card" | "energy";
+    hl: Highlights;
+    onClick: (slot: SlotView) => void;
+    onHover: Hover;
+}) {
+    const base = cardsById[slot.cardId]?.baseBp ?? slot.bp;
+    let cls = "mslot " + kind;
+    if (!slot.active) cls += " rested";
+    if (hl.selectedId === slot.instanceId) cls += " selected";
+    else if (hl.movableIds.includes(slot.instanceId)) cls += " movable";
+    if (hl.targeting) {
+        if (hl.pickedIds.includes(slot.instanceId)) cls += " picked";
+        else if (hl.targetIds.includes(slot.instanceId)) cls += " target";
+        else cls += " dim";
+    }
+
+    return (
+        <div
+            className={cls}
+            onClick={() => onClick(slot)}
+            onMouseEnter={() => onHover(slot.instanceId)}
+            onMouseLeave={() => onHover(null)}
+        >
+            <CardArt key={slot.cardId} cardId={slot.cardId} className="cart" />
+            {kind === "card" ? (
+    <span className={"cbp" + (slot.bp < base ? " down" : slot.bp > base ? " up" : "")}>
+        {slot.bp}
+    </span>
+) : (
+    <span className="cbp">+{cardsById[slot.cardId]?.baseEnergyGeneration ?? 0} Energy</span>
+)}
+        </div>
+    );
+}
+
+function CardLine({ cards, kind, hl, canDrop, onCard, onHover, onDrop }: {
+    cards: SlotView[];
+    kind: "card" | "energy";
+    hl: Highlights;
+    canDrop: boolean;
+    onCard: (slot: SlotView) => void;
+    onHover: Hover;
+    onDrop: () => void;
+}) {
+    return (
+        <div className="cards">
+            {cards.map((c) => (
+                <CardSlot key={c.instanceId} slot={c} kind={kind} hl={hl} onClick={onCard} onHover={onHover} />
+            ))}
+            {Array.from({ length: Math.max(0, 4 - cards.length) }).map((_, i) => (
+                <div
+                    key={"e" + i}
+                    className={"mslot empty " + kind + (canDrop ? " drop" : "")}
+                    onClick={canDrop ? onDrop : undefined}
+                />
+            ))}
+        </div>
+    );
+}
+
+function Profile({ side, mine }: { side: SideView; mine: boolean }) {
+    return (
+        <div className="pinfo">
+            <div className="phead">
+                <div className="avatar">TM</div>
+                <div>
+                    <div className="nm">{side.name}</div>
+                    <div className="st">Hand {side.handCount} · Deck {side.deckCount}</div>
+                </div>
+            </div>
+
+            <div className="plife">
+                {Array.from({ length: 7 }).map((_, i) => (
+                    <span key={i} className={"pip " + (mine ? "you" : "op") + (i < side.lifeCount ? "" : " off")} />
+                ))}
+            </div>
+
+            <div className="pstat">
+                <span>Energy</span>
+                <strong>{side.energyActive}/{side.energyTotal}</strong>
+            </div>
+
+            <div className="pstat">
+                <span>AP</span>
+                <strong>{apAvailable(side)}/{side.ap.filter((a) => a.faceUp).length}</strong>
+            </div>
+            <div className="aprow">
+                {side.ap.map((a, i) => {
+                    let cls = "apcard";
+                    if (!a.faceUp) cls += " down";
+                    else if (!a.active) cls += " rested";
+                    return (
+                        <div key={i} className="apslot">
+                            <div className={cls}>{a.faceUp ? "AP" : ""}</div>
+                        </div>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
+
+function Band({ side, mine, hl, onCard, onHover, onDrop }: {
+    side: SideView;
+    mine: boolean;
+    hl: Highlights;
+    onCard: (slot: SlotView) => void;
+    onHover: Hover;
+    onDrop: (line: Line) => void;
+}) {
+    const front = (
+        <CardLine cards={side.frontLine} kind="card" hl={hl} onCard={onCard} onHover={onHover}
+            canDrop={mine && hl.dropLines.includes("frontLine")} onDrop={() => onDrop("frontLine")} />
+    );
+    const energy = (
+        <CardLine cards={side.energyLine} kind="energy" hl={hl} onCard={onCard} onHover={onHover}
+            canDrop={mine && hl.dropLines.includes("energyLine")} onDrop={() => onDrop("energyLine")} />
+    );
+
+    return (
+        <div className="band">
+            <Profile side={side} mine={mine} />
+
+            <div className="rows">
+                {mine ? <>{front}{energy}</> : <>{energy}{front}</>}
+            </div>
+
+            <div className="deckbox">
+                <div className="big">{side.deckCount}</div>DECK
+            </div>
+        </div>
+    );
+}
 
 function Match() {
     const navigate = useNavigate();
+    const [match, setMatch] = useState<MatchView>(() => placeholderMatch());
+    const [selected, setSelected] = useState<string | null>(null);
+    const [hovered, setHovered] = useState<string | null>(null);
+    const [pending, setPending] = useState<PendingEffect | null>(null);
+    const [picked, setPicked] = useState<string[]>([]);
+    const [error, setError] = useState("");
+
+    const me = match.you;
+    const prompt = pending?.prompt;
+    const targeting = prompt?.status === "requiresTarget";
+
+    const allSlots = [...me.hand, ...me.frontLine, ...me.energyLine, ...match.opponent.frontLine, ...match.opponent.energyLine];
+    const selectedHand = me.hand.find((c) => c.instanceId === selected);
+    const movableIds = pending ? [] : me.energyLine
+        .filter((s) => canMoveToFront(match, s.instanceId))
+        .map((s) => s.instanceId);
+    const selectedMover = selected !== null && movableIds.includes(selected) ? selected : null;
+
+    let dropLines: Line[] = [];
+    if (!pending && selectedHand) dropLines = legalDestinations(match, selectedHand);
+    else if (!pending && selectedMover) dropLines = ["frontLine"];
+
+    const inspected = allSlots.find((s) => s.instanceId === (hovered ?? selected));
+    const card = inspected ? cardsById[inspected.cardId] : undefined;
+
+    const hl: Highlights = {
+        selectedId: selected,
+        targeting,
+        targetIds: prompt?.targetInstanceIds ?? [],
+        pickedIds: picked,
+        dropLines,
+        movableIds
+    };
+
+    function apply(result: EngineResult) {
+        if (result.error) {
+            setError(result.error);
+            return;
+        }
+        setMatch(result.view);
+        setPending(result.pending);
+        setPicked([]);
+        setError("");
+    }
+
+    
+    function send(choice: MatchChoice) {
+        if (pending) apply(submitChoice(match, pending, choice));
+    }
+
+    function clickBoardCard(slot: SlotView, mine: boolean) {
+        if (targeting) {
+            if (!prompt?.targetInstanceIds?.includes(slot.instanceId)) return;
+            const max = prompt.maximumTargets ?? 1;
+            setPicked((p) => {
+                if (p.includes(slot.instanceId)) return p.filter((id) => id !== slot.instanceId);
+                if (max === 1) return [slot.instanceId];
+                return p.length < max ? [...p, slot.instanceId] : p;
+            });
+            return;
+        }
+        if (pending) return; 
+
+        setSelected(slot.instanceId);
+        if (mine) {
+            const ask = abilityPrompt(match, slot.instanceId);
+            if (ask) {
+                setPending(ask);
+                setError("");
+            }
+        }
+    }
+
+    function clickHandCard(slot: SlotView) {
+        if (pending) return;
+        setSelected(selected === slot.instanceId ? null : slot.instanceId);
+    }
+
+    function dropOn(line: Line) {
+        if (!selected) return;
+        if (selectedMover) apply(moveToFront(match, selected));
+        else apply(playCard(match, selected, line));        
+        setSelected(null);
+    }
+
+    function endPhase() {
+        if (pending) return;
+        setMatch(nextPhase(match));
+        setSelected(null);
+    }
+
+    let hint = "";
+    if (!pending && selectedHand) {
+        const name = cardsById[selectedHand.cardId]?.name ?? "This card";
+        hint = dropLines.length > 0
+            ? `Click a glowing slot to play ${name}.`
+            : `${name} can't be played right now.`;
+    }
+    if (!pending && selectedMover) {
+        const mover = me.energyLine.find((s) => s.instanceId === selectedMover);
+        hint = `Click a glowing front-line slot to move ${mover ? cardsById[mover.cardId]?.name : "this card"} up.`;
+    }
+
+    const phases = [
+        { key: "draw", label: "Draw" },
+        { key: "move", label: "Move" },
+        { key: "main", label: "Main" },
+        { key: "attack", label: "Attack" },
+        { key: "end", label: "End" },
+    ];
 
     return (
         <div className="match">
-            {/* Opponnent's side */}
-            <div className="player-head">
-                <div className="who">
-                    <div className="avatar">OP</div>
-                <div>
-                <div className="name">Opponent</div>
-                <div className="sub">Hand 4 , Deck 41</div>
+            <div className="topbar">
+                <div className="tb-left">
+                    <span className="brand">DECKISM</span>
+                    <span className="tag">{match.matchType}</span>
+                    <span className="badge">{match.yourTurn ? "Your turn" : "Opponent's turn"}</span>
                 </div>
+                <div className="tb-right">
+                    <span className="badge">Sidelines {match.sidelines}</span>
+                    <span className="badge">Discards {match.discards}</span>
                 </div>
-                <div className="life">
-                    <span className="sub">Life</span>
-                    <div className="pips">
-                        {[1,1,1,1,1,0,0].map((on, i) => (
-                            <span key={i} className={"pip op" + (on ? "" : " off")} />
-                        ))}
+            </div>
+
+            <div className="phasebar">
+                {phases.map((p) => (
+                    <span key={p.key} className={"ph" + (match.phase.startsWith(p.key) ? " on" : "")}>
+                        {p.label}
+                    </span>
+                ))}
+                <span className="ph turn">Turn {match.turn}</span>
+            </div>
+
+            <div className="main">
+                <div className="board">
+                    <div className="arena">
+                        <Band side={match.opponent} mine={false} hl={hl}
+                            onCard={(s) => clickBoardCard(s, false)} onHover={setHovered} onDrop={dropOn} />
+                        <div className="combat">Combat Area</div>
+                        <Band side={me} mine={true} hl={hl}
+                            onCard={(s) => clickBoardCard(s, true)} onHover={setHovered} onDrop={dropOn} />
+                    </div>
+
+                    <div className="bottom">
+                        <div className="hand">
+                            {me.hand.map((c) => {
+                                let cls = "hcard";
+                                if (selected === c.instanceId) cls += " selected";
+                                else if (!pending && legalDestinations(match, c).length > 0) cls += " playable";
+                                return (
+                                    <div
+                                        key={c.instanceId}
+                                        className={cls}
+                                        onClick={() => clickHandCard(c)}
+                                        onMouseEnter={() => setHovered(c.instanceId)}
+                                        onMouseLeave={() => setHovered(null)}
+                                    >
+                                        <CardArt key={c.cardId} cardId={c.cardId} className="cart" />
+                                        <span className="cbp">{c.bp}</span>
+                                    </div>
+                                );
+                            })}
+                        </div>
                     </div>
                 </div>
-            </div>
-            {/* Opponent Field */}
-            <div className="field">
-                <div className="row-label">Energy Line</div>
-                <div className="cards">
-                     <div className="slot energy" /><div className="slot energy" /><div className="slot energy" /><div className="slot empty" />
-                </div>
-                <div className="row-label">Front Line</div>
-                <div className="cards">
-                    <div className="slot front" /><div className="slot empty" /><div className="slot empty" /><div className="slot empty" />
-                </div>
-            </div>
-            {/*Phase Progressions */}
-            <div className="phase-rail">
-                <span className="phase">Start</span>
-                <span className="phase">Movement</span>
-                <span className="phase">Main</span>
-                <span className="phase">Attack</span>
-                <span className="phase">End</span>
-                <span className="phase turn">Your Turn</span>
-            </div>
-            {/* Player Field */}
-            <div className="field">
-                <div className="row-label">Front Line</div>
-                <div className="cards">
-                     <div className="slot front" /><div className="slot front" /><div className="slot empty" /><div className="slot empty" />
-                </div>
-                <div className="row-label">Energy Line</div>
-                <div className="cards">
-                    <div className="slot energy" /><div className="slot energy" /><div className="slot energy" /><div className="slot empty" />
-                </div>
-            </div>
-            {/* Player's side */}
-            <div className="player-head bottom">
-                <div className="life">
-                    <span className="sub">Life</span>
-                    <div className="pips">
-                        {[1,1,1,1,1,0,0].map((on, i) => (
-                            <span key={i} className={"pip you" + (on ? "" : " off")} />
-                        ))}
+
+                <aside className="sidebar">
+                    {prompt && (
+                        <section className="panel prompt">
+                            <div className="panel-title">
+                                {prompt.status === "requiresChoice" ? "Decision" : "Choose target"}
+                            </div>
+                            <p className="prompt-msg">{prompt.message}</p>
+
+                            {prompt.status === "requiresChoice" ? (
+                                <div className="prompt-actions">
+                                    {prompt.choices?.map((c) => (
+                                        <button
+                                            key={c.id}
+                                            className={"mbtn" + (c.id === "yes" ? " primary" : "")}
+                                            onClick={() => send({ option: c.id })}
+                                        >
+                                            {c.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            ) : (
+                                <>
+                                    <p className="prompt-count">
+                                        Selected {picked.length} / {prompt.maximumTargets ?? 1}
+                                    </p>
+                                    <div className="prompt-actions">
+                                        <button
+                                            className="mbtn primary"
+                                            disabled={picked.length < Math.max(1, prompt.minimumTargets ?? 0)}
+                                            onClick={() => send({ targetInstanceIds: picked })}
+                                        >
+                                            Confirm
+                                        </button>
+                                        {prompt.optional && (
+                                            <button className="mbtn" onClick={() => send({ option: "skip" })}>
+                                                Skip
+                                            </button>
+                                        )}
+                                    </div>
+                                </>
+                            )}
+
+                            {error && <p className="prompt-error">{error}</p>}
+                        </section>
+                    )}
+
+                    {hint && <p className="hint">{hint}</p>}
+
+                    <section className={"panel inspect" + (card ? "" : " empty")}>
+                        <div className="panel-title">Card Inspect</div>
+                        {inspected && card ? (
+                            <>
+                                <div className="inspect-card">
+                                    <CardArt key={card.id} cardId={card.id} className="inspect-img" />
+                                </div>
+                                <div className="inspect-name">{card.name}</div>
+                                <div className="inspect-stats">
+                                    <span>BP {inspected.bp}</span>
+                                    <span>AP {card.baseAp ?? 0}</span>
+                                    <span>Energy {card.baseEnergyRequired ?? 0}</span>
+                                </div>
+                                {card.effectText && card.effectText !== "-" && (
+                                    <p className="inspect-effect">{card.effectText}</p>
+                                )}
+                                {card.triggerText && card.triggerText !== "-" && (
+                                    <p className="inspect-effect trigger">{card.triggerText}</p>
+                                )}
+                            </>
+                        ) : (
+                            <div className="inspect-text">Hover or click a card to see its details.</div>
+                        )}
+                    </section>
+
+                    <section className="panel log">
+                        <div className="panel-title">Match Log</div>
+                        <ul className="log-list">
+                            {[...match.log].reverse().map((entry, i) => (
+                                <li key={i}>{entry}</li>
+                            ))}
+                        </ul>
+                    </section>
+
+                    <div className="ctrls">
+                        <button className="mbtn primary" onClick={endPhase} disabled={!!pending}>End Phase</button>
+                        <button className="mbtn" onClick={() => navigate("/")}>Concede</button>
                     </div>
-                </div>
-                <div className="resources">
-                    <span className="chip">Energy +3</span>
-                    <span className="chip">AP 2/3</span>
-                </div>
-            </div>
-            {/* Player Hand */}
-            <div className="hand">
-                <div className="card" />
-                <div className="card" />
-                <div className="card" />
-                <div className="card" />
-            </div>
-            {/* Controls */}
-            <div className="controls">
-                <button className="control-button" onClick={() => navigate("/")}>CONCEDE</button>
-                <button className="control-button">Next Phase</button>
-                <button className="control-button">Match Log</button>
+                </aside>
             </div>
         </div>
     );
