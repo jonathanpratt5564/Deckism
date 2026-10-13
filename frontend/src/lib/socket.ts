@@ -1,5 +1,5 @@
 import { io } from "socket.io-client";
-import { supabase } from "./supabase"; // change to match your actual file name
+import { supabase } from "./supabase";
 
 export type LobbyMember = { id: string; username: string; isHost: boolean };
 export type LobbyState = {

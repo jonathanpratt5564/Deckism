@@ -44,6 +44,25 @@
 .account-save { color: #fff; border-color: var(--red); background: var(--red); }
 .account-save:hover { background: var(--red-hover); }
 
+.avatar-option { position: relative; }
+.avatar-option.locked { cursor: not-allowed; }
+.avatar-option.locked:hover { border-color: transparent; }
+.avatar-option.locked img { filter: grayscale(1); opacity: 0.4; }
+.avatar-lock {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.25rem;
+}
+
+.avatar-placeholder { width: 100%; height: 100%; background: var(--bg-2); }
+
+.account-error {
+  margin: 0.75rem 0 0;
+  color: var(--red);
+  font-size: 0.85rem;
+}
 
 .account-home {
   position: absolute;
@@ -71,4 +90,3 @@
   .account-heading { align-items: center; flex-direction: column; }
   .account-form-actions { justify-content: center; }
 }
-
