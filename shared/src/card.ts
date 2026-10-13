@@ -1,6 +1,6 @@
 // Authors: Michael Bowerman and Jonathan Pratt
  
-import { Ability } from "./types"
+import { Ability } from "./abilityTypes"
 
 export type CardType = "Character" | "Event" | "Field" | "AP"; // all cards are of these 4 types
 
@@ -320,6 +320,7 @@ export interface CardEffects {
 
 export type CardEffectTiming =
   | "continuous"  // base
+  | "triggered" 
   | "whenSidelined"  // sidelines
   | "main"// turn phases
   | "onPlay"  // plays

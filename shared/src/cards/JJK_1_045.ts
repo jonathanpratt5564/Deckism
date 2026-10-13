@@ -1,3 +1,4 @@
+import { build, continuous, energyGen, ifActive } from "../abilityShortcuts";
 import type { Card } from "../card";
 
 export const JJK_1_045: Card = {
@@ -9,8 +10,15 @@ export const JJK_1_045: Card = {
   "baseAp": 1,
   "baseEnergyRequired": 2,
   "baseEnergyGeneration": 1,
-  "effects": [{"effectId":"energyGenerationIfActive","timing":"continuous"}],
-  "effectText": "If this character is active, it gains [Blue] energy generation.",
+  abilities: [
+    build(
+      continuous([
+        energyGen(1),
+      ]),
+      ifActive,
+    ),
+  ],
+  "abilityText": "If this character is active, it gains [Blue] energy generation.",
   "triggerText": "-",
   "imageUrl": "https://www.unionarena-tcg.com/na/images/cardlist/card/UE03BT_JJK-1-045.png?v3",
   "rarity": "U",

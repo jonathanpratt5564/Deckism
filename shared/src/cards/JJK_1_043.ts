@@ -1,3 +1,4 @@
+import { drawThenDiscard, onPlay } from "../abilityShortcuts";
 import type { Card } from "../card";
 
 export const JJK_1_043: Card = {
@@ -9,9 +10,13 @@ export const JJK_1_043: Card = {
   "baseAp": 1,
   "baseEnergyRequired": 0,
   "baseEnergyGeneration": 1,
-  "effects": [{"effectId":"drawAndSidelineOnPlay","timing":"onPlay"}],
+  abilities: [
+    onPlay(
+      drawThenDiscard()
+    ),
+  ],
   "trigger": "draw",
-  "effectText": "[When Played] Draw a card, then place one card from your hand into your sideline.",
+  "abilityText": "[When Played] Draw a card, then place one card from your hand into your sideline.",
   "triggerText": "[Draw] Draw a card.",
   "imageUrl": "https://www.unionarena-tcg.com/na/images/cardlist/card/UE03BT_JJK-1-043.png?v3",
   "rarity": "C",
