@@ -39,6 +39,41 @@
   transform: scale(1.05);
 }
 
+.google-btn {
+  width: 270px;
+  padding: 0.85rem 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 6px;
+  background: #fff;
+  color: #202124;
+  font: 500 1rem var(--font-body);
+  cursor: pointer;
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+.google-btn:hover:not(:disabled) {
+  background: #f1f3f4;
+  transform: scale(1.03);
+}
+.google-btn:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+.login-divider {
+  width: 270px;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.9rem;
+}
+.login-divider::before,
+.login-divider::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: rgba(255, 255, 255, 0.28);
+}
+
 .login input {
   width: 250px;
   padding: 10px;

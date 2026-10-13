@@ -1,5 +1,5 @@
 import "./Login.css"
-import { signIn } from "../lib/auth";
+import { signIn, signInWithGoogle } from "../lib/auth";
 import { Link } from "react-router-dom";
 import {useState, type SubmitEventHandler} from "react";
 
@@ -13,6 +13,20 @@ function Login() {
     const [attempts, setAttempts] = useState(0);
     const [lockedOut, setLockedOut] = useState(false);
     const [loading, setLoading] = useState(false);
+
+    const handleGoogleSignIn = async () => {
+        setError("");
+        setSuccess("");
+        setLoading(true);
+        try {
+            const { error: authError } = await signInWithGoogle();
+            if (authError) setError(authError.message);
+        } catch (authError) {
+            setError(authError instanceof Error ? authError.message : "Could not start Google sign in");
+        } finally {
+            setLoading(false);
+        }
+    };
 
     const handleSubmit: SubmitEventHandler<HTMLFormElement> = async (event) => {
         event.preventDefault();
@@ -82,6 +96,11 @@ function Login() {
                     {lockedOut ? "Locked Out" : loading ? "Signing in..." : "Sign In"}
                 </button>
             </form>
+
+            <div className="login-divider">or</div>
+            <button className="google-btn" type="button" onClick={handleGoogleSignIn} disabled={loading}>
+                {loading ? "Connecting..." : "Continue with Google"}
+            </button>
 
             <p>
                 New to Deckism? <Link to="/register">Create an account</Link>
