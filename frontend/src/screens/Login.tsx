@@ -1,7 +1,7 @@
 import "./Login.css"
 import { signIn, signInWithGoogle } from "../lib/auth";
 import { Link } from "react-router-dom";
-import {useState, type SubmitEventHandler} from "react";
+import {useEffect, useState, type SubmitEventHandler} from "react";
 
 function Login() {
 
@@ -13,6 +13,16 @@ function Login() {
     const [attempts, setAttempts] = useState(0);
     const [lockedOut, setLockedOut] = useState(false);
     const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        //Supabase returns OAuth errors
+        const params = new URLSearchParams(window.location.hash.slice(1));
+        const oauthError = params.get("error_description") || params.get("error");
+        if (oauthError) {
+            setError(oauthError.replace(/\+/g, " "));
+            window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        }
+    }, []);
 
     const handleGoogleSignIn = async () => {
         setError("");
