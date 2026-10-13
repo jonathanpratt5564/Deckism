@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, useLocation} from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 import { signOut } from "./lib/auth";
+import { socket } from "./lib/socket";
 
 import Login from "./screens/Login";
 import Home from "./screens/Home";
@@ -33,6 +34,16 @@ function App() {
 
     return () => listener.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    //Only connect the lobby socket while a signed-in session exists.
+    if (loading || !session) {
+      socket.disconnect();
+      return;
+    }
+
+    if (!socket.connected) socket.connect();
+  }, [loading, session]);
 
   if (loading) return null;
 
