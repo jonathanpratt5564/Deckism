@@ -15,8 +15,7 @@ function Login() {
     const [loading, setLoading] = useState(false);
 
     useEffect(() => {
-        // Supabase returns OAuth errors in the URL fragment. Surface them here
-        // instead of silently showing the regular login form again.
+        //Supabase returns OAuth errors
         const params = new URLSearchParams(window.location.hash.slice(1));
         const oauthError = params.get("error_description") || params.get("error");
         if (oauthError) {
