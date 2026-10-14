@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { socket, type LobbyReply } from "../lib/socket";
+import { useState, useEffect, useRef } from "react";
+import { socket, type LobbyReply, type MatchReply, type ServerMatchState } from "../lib/socket";
 import { useNavigate } from "react-router-dom";
 import "./Lobbies.css"
 
@@ -8,10 +8,97 @@ function Lobbies() {
     const [queuing, setqueuing] = useState<null | "casual" | "ranked">(null);
     const [joinCode, setJoinCode] = useState("");
     const [joinErr, setJoinErr] = useState("");
+    const [matchErr, setMatchErr] = useState("");
+    const [socketConnected, setSocketConnected] = useState(socket.connected);
+    const queuedRef = useRef(false);
 
     useEffect(() => {
         socket.emit("lobby:leave");
     }, []);
+
+    useEffect(() => () => {
+        if (queuedRef.current) socket.emit("match:cancelSearch");
+    }, []);
+
+    useEffect(() => {
+        const onConnect = () => {
+            setSocketConnected(true);
+            setMatchErr("");
+        };
+        const onDisconnect = () => setSocketConnected(false);
+        const onConnectError = () => {
+            setSocketConnected(false);
+            setMatchErr("Could not reach the match server.");
+        };
+
+        socket.on("connect", onConnect);
+        socket.on("disconnect", onDisconnect);
+        socket.on("connect_error", onConnectError);
+        if (!socket.connected) socket.connect();
+
+        return () => {
+            socket.off("connect", onConnect);
+            socket.off("disconnect", onDisconnect);
+            socket.off("connect_error", onConnectError);
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!queuing) return;
+
+        const onMatchUpdated = (match: ServerMatchState) => {
+            queuedRef.current = false;
+            setqueuing(null);
+            navigate(`/match/${match.id}`);
+        };
+        const onDisconnect = () => {
+            queuedRef.current = false;
+            setqueuing(null);
+            setMatchErr("Connection lost. You were dequeued.");
+        };
+
+        socket.on("match:updated", onMatchUpdated);
+        socket.on("disconnect", onDisconnect);
+        return () => {
+            socket.off("match:updated", onMatchUpdated);
+            socket.off("disconnect", onDisconnect);
+        };
+    }, [queuing, navigate]);
+
+    function findMatch(mode: "casual" | "ranked") {
+        setMatchErr("");
+        if (!socket.connected) {
+            setMatchErr("Attempting to connect.");
+            socket.connect();
+            return;
+        }
+        setqueuing(mode);
+        queuedRef.current = true;
+
+        socket.emit("match:find", mode, (res: MatchReply) => {
+            if (!res.ok) {
+                queuedRef.current = false;
+                setqueuing(null);
+                setMatchErr(res.error ?? "Could not search for a match.");
+                return;
+            }
+
+            if (res.match) {
+                queuedRef.current = false;
+                setqueuing(null);
+                navigate(`/match/${res.match.id}`);
+            }
+            if (!res.queued) queuedRef.current = false;
+        });
+    }
+
+    function cancelSearch() {
+        socket.emit("match:cancelSearch", (res: MatchReply) => {
+            queuedRef.current = false;
+            setqueuing(null);
+            if (!res.ok) setMatchErr(res.error ?? "Could not cancel matchmaking.");
+        });
+    }
 
     function handleCreateLobby() {
         setJoinErr("");
@@ -43,8 +130,8 @@ function Lobbies() {
 
             <div className="lobby-box"> 
                 <div className="queue-grid">
-                    <button className = {"queue-button" + (queuing === "casual" ? " active" : "")} onClick={() => setqueuing("casual")}>CASUAL</button>
-                    <button className = {"queue-button" + (queuing === "ranked" ? " active" : "")} onClick={() => setqueuing("ranked")}>RANKED</button>
+                    <button className = {"queue-button" + (queuing === "casual" ? " active" : "")} onClick={() => findMatch("casual")} disabled={!!queuing || !socketConnected}>CASUAL</button>
+                    <button className = {"queue-button" + (queuing === "ranked" ? " active" : "")} onClick={() => findMatch("ranked")} disabled={!!queuing || !socketConnected}>RANKED</button>
                     <button className="queue-button practice" onClick={() => navigate("/match")}>PRACTICE VS BOT</button>
                 </div>
 
@@ -86,9 +173,10 @@ function Lobbies() {
                         <div className="spinner" />
                         <div className="queue-text">Searching for {queuing === "casual" ? "casual" : "ranked"} match...</div>
                     <div className="queue-eta">Estimated queue: ~30s</div>
-                    <button className="cancel-button" onClick={() => setqueuing(null)}>CANCEL</button>
+                    <button className="cancel-button" onClick={cancelSearch}>CANCEL</button>
                     </div>
                 )}
+                {matchErr && <p className="lobby-error">{matchErr}</p>}
             </div>
         <button className="back-button" onClick={() => navigate("/")}>BACK</button>
         </div>

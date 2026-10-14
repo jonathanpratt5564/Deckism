@@ -4,8 +4,33 @@ import http from "node:http";
 import { Server } from "socket.io";
 import { authenticate, requireAuth } from "./auth.js";
 import { LobbyService } from "./services/lobbyService.js";
+import { MatchService } from "./services/matchService.js";
+import { createInitialGame } from "./services/gameSetupService.js";
+import { processGameAction } from "../engine/src/actionProcessor.ts";
+import { registerMatchActionHandler } from "./services/matchSocketHandlers.js";
+import { getProfile, updateProfile } from "./services/profileService.js";
 
 const app = express();
+
+//Allow client calls
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+
+  if (origin && origin === process.env.CLIENT_ORIGIN) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "GET, PATCH, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  }
+
+  if (req.method === "OPTIONS") {
+    return res.sendStatus(204);
+  }
+
+  next();
+});
+
+app.use(express.json());
 const server = http.createServer(app);
 
 const io = new Server(server, {
@@ -16,7 +41,33 @@ app.get("/me", requireAuth, (req, res) => {
   res.json(req.user);
 });
 
-// Authenticate each socket connection.
+//For getting profile info ie. username, avatar, avalible cosmetics (owned) etc
+app.get("/profile", requireAuth, async (req, res) => {
+  try {
+    const profile = await getProfile(req.user.id);
+    res.json(profile);
+  } catch (error) {
+    console.error("Could not load profile:", error);
+    res.status(500).json({ error: "Could not load profile." });
+  }
+});
+
+app.patch("/profile", requireAuth, async (req, res) => {
+  try {
+    //Supplies the account ID and clients cannot choose whose row to edit.
+    const profile = await updateProfile(req.user.id, req.body ?? {});
+    //If the user is already in a lobby, update their displayed name
+    lobbyService.updateUsername(req.user.id, profile.username);
+    res.json(profile);
+  } catch (error) {
+    console.error("Could not update profile:", error);
+    res.status(error.status ?? 500).json({
+      error: error.status ? error.message : "Could not update profile.",
+    });
+  }
+});
+
+//Authenticate each socket connection
 io.use(async (socket, next) => {
   try {
     socket.user = await authenticate(
@@ -29,37 +80,67 @@ io.use(async (socket, next) => {
   }
 });
 
-// Connect the lobby service to Socket.IO.
-// The service decides when a lobby update occurs.
-
+//Connect the lobby service to Socket.IO
+//The service decides when a lobby update occurs
 const lobbyService = new LobbyService((change) => {
   const room = `lobby:${change.code}`;
 
-  // Remove connections that left this lobby.
+  // Remove connections that left this lobby
   for (const socketId of change.leaveSocketIds) {
     io.sockets.sockets.get(socketId)?.leave(room);
   }
 
-  // Add connections that joined this lobby.
+  // Add connections that joined this lobby
   for (const socketId of change.joinSocketIds) {
     io.sockets.sockets.get(socketId)?.join(room);
   }
 
-  // Tell remaining members when the lobby state changes.
+  // Tell remaining members when the lobby state changes
   if (change.lobby) {
     io.to(room).emit("lobby:updated", change.lobby);
   }
 });
 
+//Connect users to a match
+const matchService = new MatchService((change) => {
+  const room = `match:${change.match.id}`; //Groups users
+
+  //Join users before broadcasting so they receive this update too
+  //Prevent disconnect user before queue from crashing and adds connected user back
+  for (const socketId of change.joinSocketIds) {
+    io.sockets.sockets.get(socketId)?.join(room);
+  }
+
+  io.to(room).emit("match:updated", change.match);
+
+  //Let participants receive the final update before removing them from the room
+  for (const socketId of change.leaveSocketIds) {
+    io.sockets.sockets.get(socketId)?.leave(room);
+  }
+
+  //Engine state views are sent directly to each player's connected sockets.
+  for (const update of change.gameUpdates) {
+    for (const socketId of update.socketIds) {
+      io.to(socketId).emit("match:gameUpdated", update);
+    }
+  }
+}, undefined, {
+  createGameState: createInitialGame,
+  processGameAction,
+}); //Create and process authoritative game state for each match.
+
+//Allow for replys/callbacks to client instead of repeating checks/fails
 function reply(callback, result) {
   if (typeof callback === "function") {
     callback(result);
   }
 }
 
+//Io listens and connects users
 io.on("connection", (socket) => {
   console.log(`${socket.user.username} connected`);
 
+  //Create lobby
   socket.on("lobby:create", (callback) => {
     try {
       const lobby = lobbyService.createLobby(
@@ -79,6 +160,7 @@ io.on("connection", (socket) => {
     }
   });
 
+  //Join lobby
   socket.on("lobby:join", (code, callback) => {
     try {
       const lobby = lobbyService.joinLobby(
@@ -97,13 +179,95 @@ io.on("connection", (socket) => {
     }
   });
 
+  //Leave lobby
   socket.on("lobby:leave", (callback) => {
     lobbyService.leaveAccount(socket.user.id);
     reply(callback, { ok: true });
   });
 
+  //For public queue. Returns queued=true or the match created with the next player
+  socket.on("match:find", (mode, callback) => {
+    try {
+      if (mode !== "casual" && mode !== "ranked") {
+        throw new Error("Choose casual or ranked matchmaking.");
+      }
+      const result = matchService.findPublicMatch(
+        socket.id,
+        socket.user.id,
+        socket.user.username,
+        mode
+      );
+      reply(callback, { ok: true, ...result });
+    } catch (error) {
+      reply(callback, { ok: false, error: error.message || "Could not search for a match." });
+    }
+  });
+
+  //Remove player from the public queue.
+  socket.on("match:cancelSearch", (callback) => {
+    const cancelled = matchService.cancelPublicSearch(socket.id, socket.user.id);
+    reply(callback, { ok: true, cancelled });
+  });
+
+  //Private queue/only a host can start a match for a full two-player lobby.
+  socket.on("match:startPrivate", (callback) => {
+    try {
+      //Uses the authenticated user ID
+      const lobby = lobbyService.getLobbyForUser(socket.user.id);
+      if (!lobby) throw new Error("Join a private lobby before starting a match.");
+      if (lobby.hostId !== socket.user.id) throw new Error("Only the lobby host can start the match.");
+      if (lobby.members.length !== 2) throw new Error("The lobby needs two players to start a match.");
+
+      const match = matchService.createMatchForPlayers(lobby.members);
+      reply(callback, { ok: true, match });
+    } catch (error) {
+      reply(callback, { ok: false, error: error.message || "Could not start private match." });
+    }
+  });
+
+  //Restore a disconnected player during the grace period
+  socket.on("match:reconnect", (callback) => {
+    try {
+      const match = matchService.reconnectMatch(
+        socket.id,
+        socket.user.id,
+        socket.user.username
+      );
+      const gameView = matchService.getPlayerGameView(
+        matchService.matches.get(match.id),
+        socket.user.id,
+      );
+      reply(callback, { ok: true, match, gameView });
+    } catch (error) {
+      reply(callback, { ok: false, error: error.message || "Could not reconnect to match." });
+    }
+  });
+
+  //Process a player's intent against the server-held engine state.
+  registerMatchActionHandler(socket, matchService);
+
+  //End the match early when a player concedes
+  socket.on("match:forfeit", (callback) => {
+    try {
+      const match = matchService.forfeitUser(socket.user.id);
+      reply(callback, { ok: true, match });
+    } catch (error) {
+      reply(callback, { ok: false, error: error.message || "Could not forfeit match." });
+    }
+  });
+
+  // GUI: emit match:get with matchId when opening or reloading the match screen.
+  socket.on("match:get", (matchId, callback) => {
+    const match = matchService.getMatch(matchId);
+    if (!match) return reply(callback, { ok: false, error: "Match not found." });
+    socket.join(`match:${match.id}`);
+    reply(callback, { ok: true, match });
+  });
+
+  //Handle disconnect
   socket.on("disconnect", () => {
     lobbyService.leaveLobby(socket.id);
+    matchService.leaveSocket(socket.id);
     console.log(`${socket.user.username} disconnected`);
   });
 });

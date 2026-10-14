@@ -6,13 +6,13 @@ const CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 export class LobbyService {
   constructor(onLobbyChanged) {
-    this.lobbies = new Map();       // lobby code -> lobby
-    this.socketLobby = new Map();   // socket ID -> lobby code
-    this.userLobby = new Map();     // user ID -> lobby code
+    this.lobbies = new Map();       //lobby code -> lobby
+    this.socketLobby = new Map();   //socket ID -> lobby code
+    this.userLobby = new Map();     //user ID -> lobby code
     this.onLobbyChanged = onLobbyChanged;
   }
 
-  generateLobbyCode() { //Generate Code for lobby
+  generateLobbyCode() { //generate Code for lobby
     let code;
 
     do {
@@ -40,6 +40,23 @@ export class LobbyService {
           isHost: userId === lobby.hostId,
         })
       ),
+    };
+  }
+
+  getLobbyForUser(userId) {
+    //Used by private match start to verify the host and collect both players sockets
+    const code = this.userLobby.get(userId);
+    const lobby = code ? this.lobbies.get(code) : null;
+    if (!lobby) return null;
+
+    return {
+      code: lobby.code,
+      hostId: lobby.hostId,
+      members: [...lobby.members.entries()].map(([id, member]) => ({
+        id,
+        username: member.username,
+        socketIds: [...member.socketIds],
+      })),
     };
   }
 
@@ -74,7 +91,7 @@ export class LobbyService {
   }
 
   createLobby(socketId, userId, username) {
-    // A second tab for the same account uses its existing membership.
+    //A second tab for the same account uses its existing info
     const existingCode = this.userLobby.get(userId);
 
     if (existingCode) {
@@ -98,8 +115,7 @@ export class LobbyService {
       this.userLobby.delete(userId);
     }
 
-    // Avoid stale membership if this socket was previously used
-    // in another lobby.
+    //Avoid stale membership if used in another lobby.
     this.leaveLobby(socketId);
 
     const code = this.generateLobbyCode();
@@ -134,7 +150,7 @@ export class LobbyService {
 
     const existingCode = this.userLobby.get(userId);
 
-    // Already a member of this lobby: attach this connection.
+    //Already a member of this lobby, attach this connection.
     if (existingCode === code && lobby.members.has(userId)) {
       this.addSocket(lobby, socketId, userId, username);
 
@@ -145,7 +161,7 @@ export class LobbyService {
       return this.getLobbyState(lobby);
     }
 
-    // One account cannot occupy slots in different lobbies.
+    //One account cannot occupy slots in different lobbies.
     if (existingCode && existingCode !== code) {
       throw new Error(
         "Your account is already in another lobby. Leave it first."
@@ -177,7 +193,7 @@ export class LobbyService {
 
     if (!lobby) return;
 
-    // Find the account associated with this connection.
+    //Find the account associated with this connection.
     let userId;
 
     for (const [id, member] of lobby.members) {
@@ -192,7 +208,7 @@ export class LobbyService {
     const member = lobby.members.get(userId);
     member.socketIds.delete(socketId);
 
-    // Another tab is still connected as this account.
+    //Another tab is still connected as this account.
     if (member.socketIds.size > 0) {
       this.publishChange(code, lobby, {
         leaveSocketIds: [socketId],
@@ -201,7 +217,7 @@ export class LobbyService {
       return;
     }
 
-    // The account's last connection has left.
+    //The account's last connection has left.
     lobby.members.delete(userId);
     this.userLobby.delete(userId);
 
@@ -247,5 +263,17 @@ export class LobbyService {
     }
 
     this.publishChange(code, lobby, { leaveSocketIds: socketIds });
+  }
+
+  updateUsername(userId, username) {
+    //Find the user's current lobby and update
+    const code = this.userLobby.get(userId);
+    const lobby = code ? this.lobbies.get(code) : null;
+    const member = lobby?.members.get(userId);
+    if (!lobby || !member) return;
+
+    member.username = username;
+    //Broadcast the refreshed lobby state to everyone in that lobby
+    this.publishChange(code, lobby);
   }
 }

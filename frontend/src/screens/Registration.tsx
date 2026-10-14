@@ -1,5 +1,5 @@
 import "./Login.css";
-import { signUp } from "../lib/auth";
+import { signInWithGoogle, signUp } from "../lib/auth";
 import { Link } from "react-router-dom";
 import { useState, type SubmitEventHandler } from "react";
 
@@ -12,6 +12,20 @@ function Registration() {
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
     const [loading, setLoading] = useState(false);
+
+    const handleGoogleSignIn = async () => {
+        setError("");
+        setSuccess("");
+        setLoading(true);
+        try {
+            const { error: authError } = await signInWithGoogle();
+            if (authError) setError(authError.message);
+        } catch (authError) {
+            setError(authError instanceof Error ? authError.message : "Could not start Google sign in");
+        } finally {
+            setLoading(false);
+        }
+    };
 
     // password validation and whatnot
     const handleSubmit: SubmitEventHandler<HTMLFormElement> = async (event) => {
@@ -95,6 +109,11 @@ function Registration() {
                     {loading ? "Creating account..." : "Create account"}
                 </button>
             </form>
+
+            <div className="login-divider">or</div>
+            <button className="google-btn" type="button" onClick={handleGoogleSignIn} disabled={loading}>
+                {loading ? "Connecting..." : "Continue with Google"}
+            </button>
 
 
             <p>

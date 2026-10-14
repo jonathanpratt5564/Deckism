@@ -1,0 +1,330 @@
+//Basic test for now made by codex to see if sysmtes worked propetly
+//Later on jon can replace this
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { test } from "node:test";
+import http from "node:http";
+import { Server } from "socket.io";
+import { io as createClient } from "socket.io-client";
+import { move } from "../../engine/src/gameActions.ts";
+import { createInitialGame } from "./gameSetupService.js";
+import { processGameAction } from "../../engine/src/actionProcessor.ts";
+import { MatchService } from "./matchService.js";
+import { registerMatchActionHandler } from "./matchSocketHandlers.js";
+
+function emitAction(socket, request) {
+  return new Promise((resolve) => socket.emit("match:action", request, resolve));
+}
+
+async function advancePhase(socket, matchId, requestId, expectedVersion, firstClient, secondClient) {
+  const firstUpdate = once(firstClient, "match:gameUpdated");
+  const secondUpdate = once(secondClient, "match:gameUpdated");
+  const response = await emitAction(socket, {
+    matchId,
+    requestId,
+    expectedVersion,
+    action: { type: "advancePhase" },
+  });
+  const [[first], [second]] = await Promise.all([firstUpdate, secondUpdate]);
+  return { response, firstView: first.view, secondView: second.view };
+}
+
+test("authenticated socket action commits through the engine and rejects stale or unsupported actions", async (t) => {
+  const httpServer = http.createServer();
+  const ioServer = new Server(httpServer);
+  ioServer.use((socket, next) => {
+    socket.user = { id: socket.handshake.auth.userId };
+    next();
+  });
+
+  const matchService = new MatchService((change) => {
+    for (const update of change.gameUpdates) {
+      for (const socketId of update.socketIds) {
+        ioServer.to(socketId).emit("match:gameUpdated", update);
+      }
+    }
+  }, 1000, {
+    createGameState: createInitialGame,
+    processGameAction,
+  });
+
+  ioServer.on("connection", (socket) => registerMatchActionHandler(socket, matchService));
+  httpServer.listen(0, "127.0.0.1");
+  await once(httpServer, "listening");
+  const address = httpServer.address();
+  assert.ok(address && typeof address === "object");
+
+  const firstClient = createClient(`http://127.0.0.1:${address.port}`, {
+    auth: { userId: "player-one" },
+    reconnection: false,
+  });
+  const secondClient = createClient(`http://127.0.0.1:${address.port}`, {
+    auth: { userId: "player-two" },
+    reconnection: false,
+  });
+  t.after(async () => {
+    firstClient.disconnect();
+    secondClient.disconnect();
+    await new Promise((resolve) => ioServer.close(resolve));
+  });
+
+  const firstConnected = once(firstClient, "connect");
+  const secondConnected = once(secondClient, "connect");
+  firstClient.connect();
+  secondClient.connect();
+  await Promise.all([firstConnected, secondConnected]);
+
+  const firstViewUpdate = once(firstClient, "match:gameUpdated");
+  const secondViewUpdate = once(secondClient, "match:gameUpdated");
+  const publicMatch = matchService.createMatchForPlayers([
+    { id: "player-one", username: "One", socketIds: [firstClient.id] },
+    { id: "player-two", username: "Two", socketIds: [secondClient.id] },
+  ], "casual");
+  const [[firstUpdate], [secondUpdate]] = await Promise.all([firstViewUpdate, secondViewUpdate]);
+  const firstView = firstUpdate.view;
+  const secondView = secondUpdate.view;
+
+  assert.equal(firstView.you.hand.length, 7);
+  assert.equal(secondView.you.hand.length, 7);
+  assert.equal("hand" in firstView.opponent, false);
+  assert.equal("hand" in secondView.opponent, false);
+  assert.equal(firstView.version, 0);
+  assert.equal(secondView.version, 0);
+
+  const internalMatch = matchService.matches.get(publicMatch.id);
+  const activePlayer = internalMatch.players.find(
+    (player) => player.enginePlayerId === internalMatch.gameState.activePlayer,
+  );
+  const activeClient = activePlayer.id === "player-one" ? firstClient : secondClient;
+  const inactiveClient = activeClient === firstClient ? secondClient : firstClient;
+  const activeView = activeClient === firstClient ? firstView : secondView;
+
+  const nextFirstView = once(firstClient, "match:gameUpdated");
+  const nextSecondView = once(secondClient, "match:gameUpdated");
+  const chooseFirstRequest = {
+    matchId: publicMatch.id,
+    requestId: "choose-first-1",
+    expectedVersion: 0,
+    action: { type: "chooseFirstPlayer", wantsFirst: true },
+  };
+  const [success, concurrentRetry] = await Promise.all([
+    emitAction(activeClient, chooseFirstRequest),
+    emitAction(activeClient, chooseFirstRequest),
+  ]);
+  const [[firstAfterActionUpdate], [secondAfterActionUpdate]] = await Promise.all([nextFirstView, nextSecondView]);
+  const firstAfterAction = firstAfterActionUpdate.view;
+  const secondAfterAction = secondAfterActionUpdate.view;
+
+  assert.equal(success.ok, true);
+  assert.equal(success.version, 1);
+  assert.equal(success.view.phase, "mulliganFirstPlayer");
+  assert.equal(firstAfterAction.version, 1);
+  assert.equal(secondAfterAction.version, 1);
+  assert.notEqual(firstAfterAction.you.hand[0].instanceId, secondAfterAction.you.hand[0].instanceId);
+  assert.equal(activeView.canChooseFirstPlayer, true);
+  assert.equal(activeClient === firstClient ? firstAfterAction.canMulligan : secondAfterAction.canMulligan, true);
+  assert.deepEqual(concurrentRetry, success);
+  assert.equal(matchService.matches.get(publicMatch.id).gameVersion, 1);
+
+  const firstMulliganUpdate = once(firstClient, "match:gameUpdated");
+  const secondMulliganUpdate = once(secondClient, "match:gameUpdated");
+  const firstMulligan = await emitAction(activeClient, {
+    matchId: publicMatch.id,
+    requestId: "mulligan-first-1",
+    expectedVersion: 1,
+    action: { type: "mulligan", wantsMulligan: true },
+  });
+  await Promise.all([firstMulliganUpdate, secondMulliganUpdate]);
+  assert.equal(firstMulligan.ok, true);
+  assert.equal(firstMulligan.version, 2);
+  assert.equal(firstMulligan.view.phase, "mulliganSecondPlayer");
+  assert.equal(firstMulligan.view.yourTurn, false);
+  assert.equal(firstMulligan.view.you.hand.length, 7);
+  assert.equal(firstMulligan.view.you.deckCount, 43);
+
+  const secondMulliganUpdate1 = once(firstClient, "match:gameUpdated");
+  const secondMulliganUpdate2 = once(secondClient, "match:gameUpdated");
+  const secondMulligan = await emitAction(inactiveClient, {
+    matchId: publicMatch.id,
+    requestId: "mulligan-second-1",
+    expectedVersion: 2,
+    action: { type: "mulligan", wantsMulligan: false },
+  });
+  const [[firstAfterLifeUpdate], [secondAfterLifeUpdate]] = await Promise.all([
+    secondMulliganUpdate1,
+    secondMulliganUpdate2,
+  ]);
+  const firstPlayerView = (activeClient === firstClient ? firstAfterLifeUpdate : secondAfterLifeUpdate).view;
+  const secondPlayerView = (activeClient === firstClient ? secondAfterLifeUpdate : firstAfterLifeUpdate).view;
+  assert.equal(secondMulligan.ok, true);
+  assert.equal(secondMulligan.version, 3);
+  assert.equal(secondMulligan.view.phase, "mainFirstPlayer");
+  assert.equal(secondMulligan.view.you.lifeCount, 7);
+  assert.equal(secondMulligan.view.you.deckCount, 36);
+  assert.match(secondMulligan.events[0], /life cards were dealt/);
+  assert.equal(firstPlayerView.phase, "mainFirstPlayer");
+  assert.equal(firstPlayerView.yourTurn, true);
+  assert.equal(firstPlayerView.you.hand.length, 7);
+  assert.equal(firstPlayerView.you.deckCount, 36);
+  assert.equal(firstPlayerView.you.lifeCount, 7);
+  assert.equal(secondPlayerView.phase, "mainFirstPlayer");
+  assert.equal(secondPlayerView.yourTurn, false);
+  assert.equal(secondPlayerView.you.hand.length, 7);
+  assert.equal(secondPlayerView.you.deckCount, 36);
+  assert.equal(secondPlayerView.you.lifeCount, 7);
+  assert.equal(firstPlayerView.opponent.lifeCount, 7);
+  assert.equal(secondPlayerView.opponent.lifeCount, 7);
+  assert.equal("life" in firstPlayerView.you, false);
+  assert.equal("life" in firstPlayerView.opponent, false);
+
+  // Set up simple supported cards so the test can exercise play and movement actions.
+  const gameState = matchService.matches.get(publicMatch.id).gameState;
+  const firstPlayerState = gameState[gameState.firstPlayer];
+  const plainCharacter = firstPlayerState.hand.find((card) => card.card.id === "JJK-1-106")
+    ?? firstPlayerState.deck.find((card) => card.card.id === "JJK-1-106");
+  assert.ok(plainCharacter, "The starter deck should contain the no-effect character used by this test.");
+  if (!firstPlayerState.hand.includes(plainCharacter)) {
+    move(plainCharacter, plainCharacter.location, firstPlayerState.hand, "top");
+  }
+  const firstHandBeforePlay = firstPlayerState.hand.length;
+  const firstDeckBeforePlay = firstPlayerState.deck.length;
+
+  const secondPlayerState = gameState[gameState.secondPlayer];
+  const energyCharacter = secondPlayerState.hand.find((card) => card.card.type === "Character")
+    ?? secondPlayerState.deck.find((card) => card.card.type === "Character");
+  assert.ok(energyCharacter, "The starter deck should contain a character for the move scenario.");
+  move(energyCharacter, energyCharacter.location, secondPlayerState.energyLine, "top");
+  const secondHandAfterFixture = secondPlayerState.hand.length;
+  const secondDeckAfterFixture = secondPlayerState.deck.length;
+
+  const unsupported = await emitAction(activeClient, {
+    matchId: publicMatch.id,
+    requestId: "unsupported-1",
+    expectedVersion: 3,
+    action: { type: "playCard" },
+  });
+  assert.equal(unsupported.ok, false);
+  assert.match(unsupported.error, /not supported/);
+  assert.equal(unsupported.version, 3);
+
+  const wrongPhase = await emitAction(activeClient, {
+    matchId: publicMatch.id,
+    requestId: "mulligan-out-of-phase-1",
+    expectedVersion: 3,
+    action: { type: "mulligan", wantsMulligan: false },
+  });
+  assert.equal(wrongPhase.ok, false);
+  assert.match(wrongPhase.error, /not waiting for a mulligan/);
+  assert.equal(wrongPhase.version, 3);
+
+  const stale = await emitAction(inactiveClient, {
+    matchId: publicMatch.id,
+    requestId: "stale-1",
+    expectedVersion: 0,
+    action: { type: "chooseFirstPlayer", wantsFirst: false },
+  });
+  assert.equal(stale.ok, false);
+  assert.match(stale.error, /old match state/);
+  assert.equal(stale.version, 3);
+  assert.equal(matchService.matches.get(publicMatch.id).gameVersion, 3);
+
+  const playUpdate1 = once(firstClient, "match:gameUpdated");
+  const playUpdate2 = once(secondClient, "match:gameUpdated");
+  const played = await emitAction(activeClient, {
+    matchId: publicMatch.id,
+    requestId: "play-character-1",
+    expectedVersion: 3,
+    action: { type: "playCharacter", instanceId: plainCharacter.instanceId, line: "energyLine" },
+  });
+  const [[firstAfterPlay], [secondAfterPlay]] = await Promise.all([playUpdate1, playUpdate2]);
+  assert.equal(played.ok, true);
+  assert.equal(played.version, 4);
+  assert.equal(played.view.you.hand.length, firstHandBeforePlay - 1);
+  assert.equal(played.view.you.deckCount, firstDeckBeforePlay);
+  assert.equal(played.view.you.energyLine.some((card) => card.instanceId === plainCharacter.instanceId), true);
+  assert.equal(played.view.you.energyTotal, plainCharacter.energyGeneration);
+  assert.equal(played.view.you.energyActive, 0);
+  assert.equal(played.view.you.ap.some((card) => card.faceUp && card.active), false);
+  const opponentAfterPlay = activeClient === firstClient ? secondAfterPlay.view : firstAfterPlay.view;
+  assert.equal(opponentAfterPlay.opponent.energyLine.some((card) => card.instanceId === plainCharacter.instanceId), true);
+
+  const repeatedPlay = await emitAction(activeClient, {
+    matchId: publicMatch.id,
+    requestId: "play-character-repeat-1",
+    expectedVersion: 4,
+    action: { type: "playCharacter", instanceId: plainCharacter.instanceId, line: "energyLine" },
+  });
+  assert.equal(repeatedPlay.ok, false);
+  assert.match(repeatedPlay.error, /not in your hand/);
+  assert.equal(repeatedPlay.version, 4);
+
+  const firstPhase = await advancePhase(activeClient, publicMatch.id, "phase-main-1", 4, firstClient, secondClient);
+  assert.equal(firstPhase.response.ok, true);
+  assert.equal(firstPhase.response.version, 5);
+  assert.equal(firstPhase.response.view.phase, "endFirstPlayer");
+  assert.equal(firstPhase.firstView.version, 5);
+  assert.equal(firstPhase.secondView.version, 5);
+
+  const secondPhase = await advancePhase(activeClient, publicMatch.id, "phase-end-1", 5, firstClient, secondClient);
+  assert.equal(secondPhase.response.ok, true);
+  assert.equal(secondPhase.response.version, 6);
+  assert.equal(secondPhase.response.view.phase, "moveSecondPlayer");
+  const firstSeatAfterTurn = activeClient === firstClient ? secondPhase.firstView : secondPhase.secondView;
+  const secondSeatAfterTurn = activeClient === firstClient ? secondPhase.secondView : secondPhase.firstView;
+  assert.equal(firstSeatAfterTurn.yourTurn, false);
+  assert.equal(secondSeatAfterTurn.yourTurn, true);
+  assert.equal(secondSeatAfterTurn.you.hand.length, secondHandAfterFixture + 1);
+  assert.equal(secondSeatAfterTurn.you.deckCount, secondDeckAfterFixture - 1);
+
+  const secondMoveUpdate1 = once(firstClient, "match:gameUpdated");
+  const secondMoveUpdate2 = once(secondClient, "match:gameUpdated");
+  const moved = await emitAction(inactiveClient, {
+    matchId: publicMatch.id,
+    requestId: "move-to-front-1",
+    expectedVersion: 6,
+    action: { type: "moveToFront", instanceId: energyCharacter.instanceId },
+  });
+  const [[firstAfterMove], [secondAfterMove]] = await Promise.all([secondMoveUpdate1, secondMoveUpdate2]);
+  assert.equal(moved.ok, true);
+  assert.equal(moved.version, 7);
+  assert.equal(moved.view.phase, "moveSecondPlayer");
+  assert.equal(moved.view.you.energyLine.some((card) => card.instanceId === energyCharacter.instanceId), false);
+  assert.equal(moved.view.you.frontLine.some((card) => card.instanceId === energyCharacter.instanceId), true);
+  const firstPlayerAfterMove = activeClient === firstClient ? firstAfterMove.view : secondAfterMove.view;
+  const secondPlayerAfterMove = activeClient === firstClient ? secondAfterMove.view : firstAfterMove.view;
+  assert.equal(firstPlayerAfterMove.opponent.frontLine.some((card) => card.instanceId === energyCharacter.instanceId), true);
+  assert.equal(secondPlayerAfterMove.you.frontLine.some((card) => card.instanceId === energyCharacter.instanceId), true);
+
+  const invalidMove = await emitAction(inactiveClient, {
+    matchId: publicMatch.id,
+    requestId: "move-to-front-invalid-1",
+    expectedVersion: 7,
+    action: { type: "moveToFront", instanceId: energyCharacter.instanceId },
+  });
+  assert.equal(invalidMove.ok, false);
+  assert.match(invalidMove.error, /not in your energy line/);
+  assert.equal(invalidMove.version, 7);
+
+  const thirdPhase = await advancePhase(inactiveClient, publicMatch.id, "phase-move-2", 7, firstClient, secondClient);
+  assert.equal(thirdPhase.response.ok, true);
+  assert.equal(thirdPhase.response.version, 8);
+  assert.equal(thirdPhase.response.view.phase, "mainSecondPlayer");
+
+  const fourthPhase = await advancePhase(inactiveClient, publicMatch.id, "phase-main-2", 8, firstClient, secondClient);
+  assert.equal(fourthPhase.response.ok, true);
+  assert.equal(fourthPhase.response.version, 9);
+  assert.equal(fourthPhase.response.view.phase, "endSecondPlayer");
+
+  const fifthPhase = await advancePhase(inactiveClient, publicMatch.id, "phase-end-2", 9, firstClient, secondClient);
+  assert.equal(fifthPhase.response.ok, true);
+  assert.equal(fifthPhase.response.version, 10);
+  assert.equal(fifthPhase.response.view.phase, "moveFirstPlayer");
+  assert.equal(fifthPhase.response.view.turn, 3);
+  const firstSeatAfterRound = activeClient === firstClient ? fifthPhase.firstView : fifthPhase.secondView;
+  const secondSeatAfterRound = activeClient === firstClient ? fifthPhase.secondView : fifthPhase.firstView;
+  assert.equal(firstSeatAfterRound.yourTurn, true);
+  assert.equal(firstSeatAfterRound.you.hand.length, firstHandBeforePlay);
+  assert.equal(firstSeatAfterRound.you.deckCount, firstDeckBeforePlay - 1);
+  assert.equal(secondSeatAfterRound.yourTurn, false);
+  assert.equal(matchService.matches.get(publicMatch.id).gameVersion, 10);
+});

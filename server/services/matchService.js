@@ -1,0 +1,496 @@
+import { randomUUID } from "node:crypto";
+
+const MAX_PLAYERS = 2;
+const DISCONNECT_FORFEIT_MS = 2 * 60 * 1000;
+
+function createLogger(initialEntries = []) {
+  const entries = initialEntries.map((entry, index) => ({
+    id: entry.id ?? index + 1,
+    turn: entry.turn ?? 0,
+    text: entry.text ?? entry.message ?? "",
+    message: entry.message ?? `Turn ${entry.turn ?? 0} - ${entry.text ?? ""}`,
+  }));
+
+  return {
+    append(turn, text) {
+      const entry = {
+        id: entries.length + 1,
+        turn,
+        text,
+        message: `Turn ${turn} - ${text}`,
+      };
+      entries.push(entry);
+      return entry;
+    },
+    entries() {
+      return entries.map((entry) => ({ ...entry }));
+    },
+  };
+}
+
+function labelCard(card) {
+  if (!card?.cardId) return "";
+  return card.cardName ? `${card.cardId} (${card.cardName})` : card.cardId;
+}
+
+function labelCards(cards = []) {
+  return cards.map(labelCard).filter(Boolean).join(", ");
+}
+
+function formatPublicEvent(event) {
+  switch (event.type) {
+    case "turnStart":
+      return `${event.player}'s turn begins.`;
+    case "draw": {
+      const count = Number(event.count ?? 1);
+      return `${event.player} drew ${count === 1 ? "1 card" : `${count} cards`}.`;
+    }
+    case "play":
+      return `${event.player} played ${labelCard(event.card)} to the ${event.lineName}.`;
+    case "move":
+      return `${event.player} moved ${labelCard(event.card)} to the ${event.lineName}.`;
+    case "attack":
+      return event.target
+        ? `${event.player} attacked ${labelCard(event.target)} with ${labelCard(event.attacker)}.`
+        : `${event.player} attacked with ${labelCard(event.attacker)}.`;
+    case "damage":
+      return `${event.player} took ${event.amount} damage.`;
+    case "reveal":
+      return `${event.player} revealed ${labelCards(event.cards)} from ${event.reason ?? "an effect"}.`;
+    case "effect":
+      return `${labelCard(event.card)} [${event.timing}]: ${event.effectText ?? "Effect resolved."}`;
+    case "publicMove":
+      return `${event.player} moved ${labelCard(event.card)} from ${event.from} to ${event.to}.`;
+    default:
+      return null;
+  }
+}
+
+export class MatchService {
+  constructor(onMatchChanged, disconnectGraceMs = DISCONNECT_FORFEIT_MS, {
+    createGameState = null,
+    processGameAction = null,
+  } = {}) {
+    this.matches = new Map();
+    this.socketMatch = new Map();
+    this.userMatch = new Map();
+    this.publicQueue = [];
+    this.queuedUser = new Map();
+    this.onMatchChanged = onMatchChanged;
+    this.disconnectGraceMs = disconnectGraceMs;
+    this.createGameState = createGameState;
+    this.processGameAction = processGameAction;
+  }
+
+  getMatchState(match) {
+    const logEntries = (match.logEntries ?? []).map((entry) => ({ ...entry }));
+    return {
+      id: match.id,
+      matchId: match.id,
+      status: match.status ?? (match.players.length === MAX_PLAYERS ? "ready" : "waiting"),
+      matchType: match.matchType ?? "private",
+      turn: match.gameState?.turn ?? match.turn ?? 1,
+      phase: match.gameState?.gamePhase ?? match.phase ?? "setup",
+      players: match.players.map(({ id, username, socketIds }) => ({
+        id,
+        username,
+        connected: socketIds.size > 0,
+      })),
+      logEntries,
+      log: logEntries.map((entry) => entry.message),
+      result: match.result,
+    };
+  }
+
+  appendLog(match, text, turn = match.gameState?.turn ?? match.turn ?? 1) {
+    const logger = createLogger(match.logEntries);
+    logger.append(turn, text);
+    match.logEntries = logger.entries();
+  }
+
+  getPlayerGameView(match, userId) {
+    //Build player-specific projections
+    const player = match.players.find((entry) => entry.id === userId);
+    if (!player || !match.gameState) return null;
+
+    const ownState = match.gameState[player.enginePlayerId];
+    const opponentState = match.gameState[player.enginePlayerId === "player1" ? "player2" : "player1"];
+    const opponent = match.players.find((entry) => entry.id !== player.id);
+    //Only send public AP status for the opponent; their hand contents stay private.
+    const toApView = (cards) => cards.map(({ faceUp, active }) => ({ faceUp, active }));
+    const toBoardView = (cards) => cards.map(({ instanceId, card, bp, energyGeneration, active }) => ({
+      instanceId,
+      cardId: card.id,
+      bp,
+      gen: energyGeneration,
+      active,
+    }));
+    const energyTotals = (cards) => ({
+      energyActive: cards.filter((card) => card.active).reduce((total, card) => total + card.energyGeneration, 0),
+      energyTotal: cards.reduce((total, card) => total + card.energyGeneration, 0),
+    });
+
+    return {
+      version: match.gameVersion,
+      phase: match.gameState.gamePhase,
+      turn: match.gameState.turn,
+      yourTurn: match.gameState.activePlayer === player.enginePlayerId,
+      canChooseFirstPlayer: match.gameState.gamePhase === "decideFirstPlayer"
+        && match.gameState.activePlayer === player.enginePlayerId,
+      canMulligan: (match.gameState.gamePhase === "mulliganFirstPlayer"
+        || match.gameState.gamePhase === "mulliganSecondPlayer")
+        && match.gameState.activePlayer === player.enginePlayerId,
+      // Send the user's entire hand, but only public board cards for either player.
+      you: {
+        name: player.username,
+        hand: ownState.hand.map(({ instanceId, card, bp, energyGeneration, active }) => ({
+          instanceId,
+          cardId: card.id,
+          bp,
+          gen: energyGeneration,
+          active,
+        })),
+        deckCount: ownState.deck.length,
+        lifeCount: ownState.life.length,
+        ap: toApView(ownState.ap),
+        frontLine: toBoardView(ownState.frontLine),
+        energyLine: toBoardView(ownState.energyLine),
+        ...energyTotals(ownState.energyLine),
+        sidelineCount: ownState.sideline.length,
+        removalCount: ownState.removal.length,
+      },
+      opponent: {
+        name: opponent?.username ?? "Opponent",
+        handCount: opponentState.hand.length,
+        deckCount: opponentState.deck.length,
+        lifeCount: opponentState.life.length,
+        ap: toApView(opponentState.ap),
+        frontLine: toBoardView(opponentState.frontLine),
+        energyLine: toBoardView(opponentState.energyLine),
+        ...energyTotals(opponentState.energyLine),
+        sidelineCount: opponentState.sideline.length,
+        removalCount: opponentState.removal.length,
+      },
+    };
+  }
+
+  //Used to clean up info before sending
+  publishChange(match, joinSocketIds = [], leaveSocketIds = [], events = []) {
+    this.onMatchChanged?.({
+      match: this.getMatchState(match),
+      joinSocketIds,
+      leaveSocketIds,
+      //Each connected account gets only the view created for that account above
+      gameUpdates: match.players.flatMap((player) => {
+        if (!player.socketIds.size || !match.gameState) return [];
+        return [{
+          socketIds: [...player.socketIds],
+          view: this.getPlayerGameView(match, player.id),
+          events,
+        }];
+      }),
+    });
+  }
+
+  processPlayerAction(userId, request) {
+    //userId comes from the authenticated socket, not from client-controlled request data.
+    const match = this.matches.get(request?.matchId);
+    const player = match?.players.find((entry) => entry.id === userId);
+    if (!match || !player) {
+      return Promise.resolve({ ok: false, requestId: request?.requestId ?? "", version: -1, error: "You are not a participant in this match." });
+    }
+
+    //All actions for a match run in order, including calls that arrive in the same event-loop turn.
+    const previous = match.actionQueue ?? Promise.resolve();
+    const current = previous.then(() => this.applyPlayerAction(match, player, request));
+    match.actionQueue = current.catch(() => {});
+    return current;
+  }
+
+  async applyPlayerAction(match, player, request) {
+    const requestId = request?.requestId;
+    const reject = (error) => ({
+      ok: false,
+      requestId: typeof requestId === "string" ? requestId : "",
+      version: match.gameVersion,
+      error,
+      view: this.getPlayerGameView(match, player.id),
+      events: [],
+    });
+
+    if (typeof requestId !== "string" || requestId.length === 0 || requestId.length > 128) {
+      return reject("A valid request ID is required.");
+    }
+
+    match.actionResults ??= new Map();
+    //A retried request gets its original result instead of applying the action twice
+    const cached = match.actionResults.get(`${player.id}:${requestId}`);
+    if (cached) return cached;
+
+    // Reject stale clients before asking the engine to change anything
+    if (!Number.isSafeInteger(request.expectedVersion)) return reject("A valid match version is required.");
+    if (request.expectedVersion !== match.gameVersion) return this.rememberAction(match, player.id, requestId, reject("This action is based on an old match state."));
+    if (!match.gameState || !this.processGameAction) return this.rememberAction(match, player.id, requestId, reject("Game actions are not available yet."));
+    if (match.status !== "ready") return this.rememberAction(match, player.id, requestId, reject("This match is not active."));
+
+    try {
+      //Engine mutators change their input
+      //Work on a clone so rejected actions cannot partially commit.
+      const candidate = structuredClone(match.gameState);
+      const result = await this.processGameAction(candidate, player.enginePlayerId, request.action);
+      if (result?.ok === false) {
+        return this.rememberAction(match, player.id, requestId, reject(result.error ?? "The engine rejected this action."));
+      }
+
+      match.gameState = result?.gameState ?? candidate;
+      //The state and version advance together only after the engine reports success
+      match.gameVersion += 1;
+      for (const event of result?.events ?? []) {
+        this.appendLog(match, event);
+      }
+      const response = {
+        ok: true,
+        requestId,
+        version: match.gameVersion,
+        view: this.getPlayerGameView(match, player.id),
+        events: result?.events ?? [],
+      };
+      this.rememberAction(match, player.id, requestId, response);
+      this.publishChange(match, [], [], response.events);
+      return response;
+    } catch (error) {
+      return this.rememberAction(match, player.id, requestId, reject(error.message || "The engine rejected this action."));
+    }
+  }
+
+  rememberAction(match, userId, requestId, response) {
+    match.actionResults.set(`${userId}:${requestId}`, response);
+    //Keep retry protection bounded so old acknowledgements do not grow without limit.
+    if (match.actionResults.size > 100) {
+      const oldestKey = match.actionResults.keys().next().value;
+      match.actionResults.delete(oldestKey);
+    }
+    return response;
+  }
+
+  attachSocket(match, socketId, userId, username) {
+    let player = match.players.find((entry) => entry.id === userId);
+    if (!player) {
+      player = { id: userId, username, socketIds: new Set() };
+      match.players.push(player);
+    }
+
+    player.username = username;
+    this.clearDisconnectTimer(player);
+    player.socketIds.add(socketId);
+    this.socketMatch.set(socketId, match.id);
+    this.userMatch.set(userId, match.id);
+  }
+
+  createMatch(owner) {
+    return this.createMatchForPlayers([
+      { id: owner.id ?? "player1", username: owner.username, socketIds: [] },
+      { id: "player2", username: "Waiting for opponent", socketIds: [] },
+    ]);
+  }
+
+  createMatchForPlayers(players, matchType = "private") {
+    if (players.length !== MAX_PLAYERS || new Set(players.map(({ id }) => id)).size !== MAX_PLAYERS) {
+      throw new Error("A match requires two different players.");
+    }
+
+    for (const player of players) {
+      if (this.userMatch.has(player.id)) {
+        throw new Error("A player is already in a match.");
+      }
+      if (this.queuedUser.has(player.id)) {
+        throw new Error("A player is already searching for a public match.");
+      }
+      for (const socketId of player.socketIds) {
+        if (this.socketMatch.has(socketId)) {
+          throw new Error("A player connection is already in a match.");
+        }
+      }
+    }
+
+    const logger = createLogger();
+    logger.append(1, "Match created.");
+    const match = {
+      id: randomUUID(),
+      status: "ready",
+      matchType,
+      players: [],
+      //Version 0 is the initial engine state successful actions increment it.
+      gameVersion: 0,
+      //Used to recognize duplicate requests.
+      actionResults: new Map(),
+      logEntries: logger.entries(),
+    }; //make matchID
+    //Keep engine state private to the server. getMatchState exposes only match metadata
+    match.gameState = this.createGameState?.(players) ?? null;
+    this.matches.set(match.id, match);
+
+    const joinSocketIds = [];
+    for (const [index, player] of players.entries()) {
+      for (const socketId of player.socketIds) {
+        this.attachSocket(match, socketId, player.id, player.username);
+        joinSocketIds.push(socketId);
+      }
+      //Preserve the mapping needed to associate authenticated users with engine turns
+      let matchPlayer = match.players.find((entry) => entry.id === player.id);
+      if (!matchPlayer) {
+        matchPlayer = { id: player.id, username: player.username, socketIds: new Set() };
+        match.players.push(matchPlayer);
+      }
+      matchPlayer.enginePlayerId = index === 0 ? "player1" : "player2";
+    }
+
+    this.publishChange(match, joinSocketIds);
+    return this.getMatchState(match);
+  }
+
+  getMatch(matchId) {
+    const match = this.matches.get(matchId);
+    return match ? this.getMatchState(match) : null;
+  }
+
+  recordEvent(matchId, event) {
+    const match = this.matches.get(matchId);
+    if (!match) return null;
+
+    const text = formatPublicEvent(event);
+    if (!text) return { error: "Unsupported public match event." };
+
+    const logger = createLogger(match.logEntries);
+    const entry = logger.append(event.turn ?? match.turn ?? 1, text);
+    match.logEntries = logger.entries();
+    match.updatedAt = new Date().toISOString();
+    this.publishChange(match);
+
+    return { view: this.getMatchState(match), entry };
+  }
+
+  findPublicMatch(socketId, userId, username, mode = "casual") {
+    if (this.userMatch.has(userId) || this.socketMatch.has(socketId)) {
+      throw new Error("Your account is already in a match.");
+    }
+
+    const existingEntry = this.queuedUser.get(userId);
+    if (existingEntry) return { queued: true };
+
+    const opponentIndex = this.publicQueue.findIndex(
+      (entry) => entry.userId !== userId && entry.mode === mode
+    );
+    if (opponentIndex === -1) {
+      const entry = { socketId, userId, username, mode };
+      this.publicQueue.push(entry);
+      this.queuedUser.set(userId, entry);
+      return { queued: true };
+    }
+
+    const [opponent] = this.publicQueue.splice(opponentIndex, 1);
+    this.queuedUser.delete(opponent.userId);
+    const match = this.createMatchForPlayers([
+      { id: opponent.userId, username: opponent.username, socketIds: [opponent.socketId] },
+      { id: userId, username, socketIds: [socketId] },
+    ], mode);
+    return { queued: false, match };
+  }
+
+  reconnectMatch(socketId, userId, username) {
+    const matchId = this.userMatch.get(userId);
+    const match = matchId ? this.matches.get(matchId) : null;
+    if (!match) throw new Error("You do not have an active match to reconnect to.");
+    if (match.status === "completed") throw new Error("This match has already ended.");
+
+    this.attachSocket(match, socketId, userId, username);
+    this.publishChange(match, [socketId]);
+    return this.getMatchState(match);
+  }
+
+  forfeitUser(userId, reason = "resigned") {
+    const matchId = this.userMatch.get(userId);
+    const match = matchId ? this.matches.get(matchId) : null;
+    if (!match) throw new Error("You are not in an active match.");
+    if (match.status === "completed") throw new Error("This match has already ended.");
+
+    const forfeitingPlayer = match.players.find((player) => player.id === userId);
+    if (!forfeitingPlayer) throw new Error("You are not a participant in this match.");
+
+    const winner = match.players.find((player) => player.id !== userId);
+    match.status = "completed";
+    match.result = {
+      winnerId: winner?.id ?? null,
+      loserId: userId,
+      reason,
+    };
+    this.appendLog(
+      match,
+      reason === "disconnect_timeout"
+        ? `${forfeitingPlayer.username} forfeited after disconnecting.`
+        : `${forfeitingPlayer.username} conceded.`,
+    );
+
+    const leaveSocketIds = [];
+    for (const player of match.players) {
+      this.clearDisconnectTimer(player);
+      for (const socketId of player.socketIds) {
+        if (this.socketMatch.get(socketId) === match.id) {
+          this.socketMatch.delete(socketId);
+          leaveSocketIds.push(socketId);
+        }
+      }
+      this.userMatch.delete(player.id);
+      player.socketIds.clear();
+    }
+
+    this.publishChange(match, [], leaveSocketIds);
+    return this.getMatchState(match);
+  }
+
+  clearDisconnectTimer(player) {
+    if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
+    player.disconnectTimer = null;
+  }
+
+  startDisconnectTimer(match, player) {
+    this.clearDisconnectTimer(player);
+    player.disconnectTimer = setTimeout(() => {
+      player.disconnectTimer = null;
+      if (player.socketIds.size === 0 && match.status !== "completed") {
+        this.forfeitUser(player.id, "disconnect_timeout");
+      }
+    }, this.disconnectGraceMs);
+    player.disconnectTimer.unref?.();
+  }
+
+  cancelPublicSearch(socketId, userId) {
+    const entry = this.queuedUser.get(userId);
+    if (!entry || entry.socketId !== socketId) return false;
+
+    this.queuedUser.delete(userId);
+    this.publicQueue = this.publicQueue.filter((queued) => queued !== entry);
+    return true;
+  }
+
+  leaveSocket(socketId) {
+    const queuedUserId = [...this.queuedUser.entries()].find(
+      ([, entry]) => entry.socketId === socketId
+    )?.[0];
+    if (queuedUserId) this.cancelPublicSearch(socketId, queuedUserId);
+
+    const matchId = this.socketMatch.get(socketId);
+    if (!matchId) return;
+
+    this.socketMatch.delete(socketId);
+    const match = this.matches.get(matchId);
+    const player = match?.players.find((entry) => entry.socketIds.has(socketId));
+    if (!match || !player) return;
+
+    player.socketIds.delete(socketId);
+    if (player.socketIds.size === 0 && match.status !== "completed") {
+      this.startDisconnectTimer(match, player);
+    }
+    this.publishChange(match);
+  }
+}

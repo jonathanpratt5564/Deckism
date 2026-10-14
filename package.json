@@ -21,7 +21,8 @@
   "homepage": "https://github.com/Anthony-Huang-03/CS-307-Project#readme",
   "devDependencies": {
     "@types/node": "^26.5.1",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.4"
   },
   "dependencies": {
     "lucide-react": "^1.46.0"

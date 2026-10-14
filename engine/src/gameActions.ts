@@ -59,8 +59,10 @@ export function mulligan(
 ): void { // If the player chooses to mulligan, return their hand to the deck, draw 7 new cards, and shuffle the deck
     if (mulligan) {
         // TODO: should be able to choose order
+        //Added ANthony
         // send to bottom
-        player.hand.forEach(card => move(card, card.location, player.deck, "bottom"));
+        // Moving cards mutates the hand array, so iterate a copy to move every card.
+        [...player.hand].forEach(card => move(card, card.location, player.deck, "bottom"));
         draw(player, 7);                     // Draw 7 new cards from top of deck
         shuffle(player.deck);                  // Shuffle the deck
     }
@@ -300,7 +302,9 @@ export function endTurn(
 
 export function startTurn(
     game: GameState,
-    player: PlayerState
+    //Added
+    player: PlayerState,
+    options: { drawCard?: boolean } = {}
 ): void {
     // cleanse 
 
