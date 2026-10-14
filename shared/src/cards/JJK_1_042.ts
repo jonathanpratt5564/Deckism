@@ -10,7 +10,7 @@ export const JJK_1_042: Card = {
   "baseEnergyRequired": 0,
   "baseEnergyGeneration": 1,
   "trigger": "draw",
-  "effectText": "-",
+  "abilityText": "-",
   "triggerText": "[Draw] Draw a card.",
   "imageUrl": "https://www.unionarena-tcg.com/na/images/cardlist/card/UE03BT_JJK-1-042.png?v3",
   "rarity": "C",

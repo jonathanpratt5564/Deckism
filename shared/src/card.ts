@@ -1,4 +1,6 @@
 // Authors: Michael Bowerman and Jonathan Pratt
+ 
+import { Ability } from "./abilityTypes"
 
 export type CardType = "Character" | "Event" | "Field" | "AP"; // all cards are of these 4 types
 
@@ -146,11 +148,8 @@ export interface Card {
   // card classification
   type: CardType;
   color: CardColor | null; // AP is null
-  trigger?: CardTrigger;
 
   // card description and metadata
-  effectText?: string;
-  triggerText?: string;
   imageUrl?: string;
   rarity?: string;
   traits?: string[];
@@ -169,7 +168,11 @@ export interface Card {
   numericModifiers: Map<NumericModifier, number>;
   booleanModifiers: Set<BooleanModifier>; 
   
-  effects?: CardEffect[];
+  // abilities and effects
+  abilities?: Ability[];
+  trigger?: CardTrigger;
+  abilityText?: string;
+  triggerText?: string;
 }
 
 
@@ -317,70 +320,17 @@ export interface CardEffects {
 
 export type CardEffectTiming =
   | "continuous"  // base
-  | "onPlay"  // plays
-  | "allyPlayed"  // plays
-  | "opponentPlays"  // plays
-  | "onBounce"  // bounces
-  | "whenBounced"  // bounces
-  | "allyBounced"  // bounces
-  | "wouldBounce"  // bounces
+  | "triggered" 
   | "whenSidelined"  // sidelines
-  | "allyRetired"  // sidelines
-  | "allyWouldRetire"  // sidelines
-  | "milledSelf"  // sidelines
-  | "allyLeaves"  // sidelines
-  | "enemyRetired"  // sidelines
-  | "onRemoved"   // discards
-  | "selfDiscarded"  // discards
-  | "cardDiscarded"  // discards
-  | "startOfTurn"   // turn phases
-  | "startOfMain"// turn phases
   | "main"// turn phases
+  | "onPlay"  // plays
   | "endOfMain"// turn phases
-  | "startOfAttackPhase"// turn phases
-  | "endOfAttackPhase"// turn phases
-  | "endOfTurn"// turn phases
-  | "startOfOpponentTurn"  // opponent turn phases
-  | "opponentMain"// opponent turn phases
-  | "startOfOpponentAttackPhase"// opponent turn phases
-  | "endOfOpponentAttackPhase"// opponent turn phases
-  | "endOfOpponentTurn"// opponent turn phases
-  | "selfMoved"     // movement
-  | "allyMoved"// movement
-  | "allyAttacks"   // attacks
   | "whenAttacking"// attacks
-  | "enemyAttacks"// attacks
-  | "endOfAttack"// attacks
-  | "allyAttackEnds"// attacks
-  | "whenBlocking"// attacks
-  | "allyBlocks"// attacks
-  | "afterBattle"// attacks
-  | "whenBlocked"// attacks
-  | "whenUnblocked"// attacks
-  | "allyUnblocked"// attacks
-  | "winsBattle"// attacks
-  | "allyWinsBattle"// attacks
-  | "leftAny"       // other effects
-  | "leftByOwnEffect"// other effects
-  | "drewByEffect"// other effects
-  | "restedByEffect"// other effects
-  | "allyRestedByEffect"// other effects
-  | "activatedByEffect"// other effects
-  | "becameActive"// other effects
-  | "leftByEffect"// other effects
-  | "bpReduced"     // bp changes
-  | "bpIncreased"// bp changes
-  | "lifeToOutside" // life changes
-  | "trigger"// life changes
-  | "chosenInOutside"// life changes
-  | "addedFromUnder"// under effects
-  | "underToHand"// under effects
-  | "revealedSelf"  // revealed effects
-  | "revealedInHand"// revealed effects
-  | "recoveredSelf" // recovered effects
-  | "raidedOn"      // raided effects
-  | "chosen"        // chosen effects
-  | "delayed";      // delayed effects
+  
+
+
+
+
 
 export interface CardEffect {
   requiresRaid?: boolean;

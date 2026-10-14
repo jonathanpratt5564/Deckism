@@ -1,4 +1,5 @@
 import type { Card } from "../card";
+import { build, mainAbility, costs, oncePerTurn, selfSidelineAtEndOfMain, selfEnergyGen } from "../abilityShortcuts";
 
 export const JJK_1_036: Card = {
   "id": "JJK-1-036",
@@ -9,8 +10,17 @@ export const JJK_1_036: Card = {
   "baseAp": 1,
   "baseEnergyRequired": 0,
   "baseEnergyGeneration": 1,
-  "effects": [{"effectId":"mainRestSelfGainEnergy","timing":"main"},{"effectId":"sidelineSelfAtEndOfMain","timing":"endOfMain"}],
-  "effectText": "[Activate: Main] [Switch to Resting] [Once Per Turn] This character gains [Blue] energy generation until the end of the turn. At the end of the main phase, sideline this character.",
+  abilities: [
+    build(
+      mainAbility([costs.restSelf], [
+        selfEnergyGen,
+        selfSidelineAtEndOfMain
+      ]),
+      oncePerTurn,
+
+    ),
+  ],
+  "abilityText": "[Activate: Main] [Switch to Resting] [Once Per Turn] This character gains [Blue] energy generation until the end of the turn. At the end of the main phase, sideline this character.",
   "triggerText": "-",
   "imageUrl": "https://www.unionarena-tcg.com/na/images/cardlist/card/UE03BT_JJK-1-036.png?v3",
   "rarity": "C",

@@ -1,4 +1,5 @@
 import type { Card } from "../card";
+import { build, continuous, energyGen, fingerCount, onlyIf } from "../abilityShortcuts";
 
 export const JJK_2_006: Card = {
   "id": "JJK-2-006",
@@ -9,9 +10,14 @@ export const JJK_2_006: Card = {
   "baseAp": 1,
   "baseEnergyRequired": 3,
   "baseEnergyGeneration": 1,
-  "effects": [{"effectId":"fingerEnergyGeneration","timing":"continuous"}],
+  abilities: [
+    build(
+      continuous([energyGen(1)]),
+      onlyIf(fingerCount(">=", 1)),
+    ),
+  ],
   "trigger": "color",
-  "effectText": "If you have a <Sukuna's Finger> card in your sideline, this character gains [Blue] energy generation.",
+  "abilityText": "If you have a <Sukuna's Finger> card in your sideline, this character gains [Blue] energy generation.",
   "triggerText": "[COLOR] Choose one character with 3500 or less BP on your opponent's front line and return it to their hand.",
   "imageUrl": "https://www.unionarena-tcg.com/na/images/cardlist/card/UEX02BT_JJK-2-006.png?v3",
   "rarity": "R",

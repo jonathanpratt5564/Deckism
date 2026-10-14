@@ -310,9 +310,10 @@ export function startTurn(
 
     // reset per-turn info
 
+    // check if it's the first turn of the game, if so, don't draw or flip AP
     if (game.round === 1 && game.turn === 1) return;
-    
-    //draw
+
+    // draw
     draw(player, 1);
 
     // flipAp
@@ -674,6 +675,10 @@ Just gonna start listing out what all 57 cards and their abilities would do here
     1. track color of opponent's area
     2. if a card exists
     3. modify(card, "cost", -1, "") TODO: this duration thing
+
+
+    
+
 
 
 26.
