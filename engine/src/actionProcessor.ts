@@ -155,7 +155,7 @@ export function processGameAction(
       return { ok: false, gameState, error: "That character is not in your hand.", events: [] };
     }
     // Do not silently omit triggers or card effects while their full play flow is unsupported.
-    if (card.card.effects?.length || card.card.trigger) {
+    if (card.card.abilities?.length || card.card.trigger) {
       return { ok: false, gameState, error: "This character has effects that are not supported for online play yet.", events: [] };
     }
 
