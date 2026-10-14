@@ -349,7 +349,7 @@ function Match() {
 
     if (matchId) {
         const onlineView = serverGameView
-            ? toOnlineBoardView(serverGameView, serverMatch?.matchType ?? "Online match", serverEvents)
+            ? toOnlineBoardView(serverGameView, serverMatch?.matchType ?? "Online match", serverMatch?.log ?? serverEvents)
             : null;
         const selectedServerHandCard = serverGameView?.you.hand.find(
             (card) => card.instanceId === selectedServerHandCardId,

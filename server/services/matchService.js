@@ -89,8 +89,8 @@ export class MatchService {
       matchId: match.id,
       status: match.status ?? (match.players.length === MAX_PLAYERS ? "ready" : "waiting"),
       matchType: match.matchType ?? "private",
-      turn: match.turn ?? 1,
-      phase: match.phase ?? "setup",
+      turn: match.gameState?.turn ?? match.turn ?? 1,
+      phase: match.gameState?.gamePhase ?? match.phase ?? "setup",
       players: match.players.map(({ id, username, socketIds }) => ({
         id,
         username,
@@ -100,6 +100,12 @@ export class MatchService {
       log: logEntries.map((entry) => entry.message),
       result: match.result,
     };
+  }
+
+  appendLog(match, text, turn = match.gameState?.turn ?? match.turn ?? 1) {
+    const logger = createLogger(match.logEntries);
+    logger.append(turn, text);
+    match.logEntries = logger.entries();
   }
 
   getPlayerGameView(match, userId) {
@@ -239,6 +245,9 @@ export class MatchService {
       match.gameState = result?.gameState ?? candidate;
       //The state and version advance together only after the engine reports success
       match.gameVersion += 1;
+      for (const event of result?.events ?? []) {
+        this.appendLog(match, event);
+      }
       const response = {
         ok: true,
         requestId,
@@ -304,6 +313,8 @@ export class MatchService {
       }
     }
 
+    const logger = createLogger();
+    logger.append(1, "Match created.");
     const match = {
       id: randomUUID(),
       status: "ready",
@@ -313,6 +324,7 @@ export class MatchService {
       gameVersion: 0,
       //Used to recognize duplicate requests.
       actionResults: new Map(),
+      logEntries: logger.entries(),
     }; //make matchID
     //Keep engine state private to the server. getMatchState exposes only match metadata
     match.gameState = this.createGameState?.(players) ?? null;
@@ -325,7 +337,11 @@ export class MatchService {
         joinSocketIds.push(socketId);
       }
       //Preserve the mapping needed to associate authenticated users with engine turns
-      const matchPlayer = match.players.find((entry) => entry.id === player.id);
+      let matchPlayer = match.players.find((entry) => entry.id === player.id);
+      if (!matchPlayer) {
+        matchPlayer = { id: player.id, username: player.username, socketIds: new Set() };
+        match.players.push(matchPlayer);
+      }
       matchPlayer.enginePlayerId = index === 0 ? "player1" : "player2";
     }
 
@@ -408,6 +424,12 @@ export class MatchService {
       loserId: userId,
       reason,
     };
+    this.appendLog(
+      match,
+      reason === "disconnect_timeout"
+        ? `${forfeitingPlayer.username} forfeited after disconnecting.`
+        : `${forfeitingPlayer.username} conceded.`,
+    );
 
     const leaveSocketIds = [];
     for (const player of match.players) {

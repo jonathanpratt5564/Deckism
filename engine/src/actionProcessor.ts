@@ -124,7 +124,7 @@ export function processGameAction(
       return {
         ok: true,
         gameState,
-        events: [`${card.card.name} moved from your energy line to your front line.`],
+        events: [`${card.card.name} moved from the energy line to the front line.`],
       };
     } catch (error) {
       return {
@@ -178,7 +178,7 @@ export function processGameAction(
       return {
         ok: true,
         gameState,
-        events: [`${card.card.name} was played to your ${action.line === "frontLine" ? "front line" : "energy line"}.`],
+        events: [`${card.card.name} was played to the ${action.line === "frontLine" ? "front line" : "energy line"}.`],
       };
     } catch (error) {
       return {

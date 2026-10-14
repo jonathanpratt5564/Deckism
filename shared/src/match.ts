@@ -1,3 +1,5 @@
+import type { MatchLogEntry } from "./matchLog";
+
 export type MatchAction =
   | { type: "chooseFirstPlayer"; wantsFirst: boolean }
   | { type: "mulligan"; wantsMulligan: boolean }
@@ -67,4 +69,30 @@ export interface MatchActionReply {
   error?: string;
   view?: MatchGameView;
   events?: string[];
+}
+
+// Public match metadata and the server-generated match history.
+export interface MatchPlayerSummary {
+  id: string;
+  username: string;
+  connected: boolean;
+}
+
+export interface MatchResult {
+  winnerId: string | null;
+  loserId: string;
+  reason: "resigned" | "disconnect_timeout";
+}
+
+export interface PublicMatchState {
+  id: string;
+  matchId: string;
+  status: "waiting" | "ready" | "completed";
+  matchType: "casual" | "ranked" | "private";
+  turn: number;
+  phase: string;
+  players: MatchPlayerSummary[];
+  log: string[];
+  logEntries: MatchLogEntry[];
+  result?: MatchResult;
 }
