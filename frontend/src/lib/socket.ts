@@ -1,8 +1,8 @@
 import { io } from "socket.io-client";
 import { supabase } from "./supabase";
-import type { MatchActionReply, MatchActionRequest, MatchGameUpdate, MatchGameView } from "../../../shared/src/match";
+import type { MatchActionReply, MatchActionRequest, MatchGameUpdate, MatchGameView, MatchPlayerSummary, PublicMatchState } from "../../../shared/src/match";
 
-export type { MatchActionReply, MatchActionRequest, MatchGameUpdate, MatchGameView };
+export type { MatchActionReply, MatchActionRequest, MatchGameUpdate, MatchGameView, MatchPlayerSummary, PublicMatchState };
 
 export type LobbyMember = { id: string; username: string; isHost: boolean };
 export type LobbyState = {
@@ -13,23 +13,8 @@ export type LobbyState = {
 };
 export type LobbyReply = { ok: boolean; error?: string; lobby?: LobbyState };
 
-export type MatchPlayer = {
-  id: string;
-  username: string;
-  connected: boolean;
-};
-export type MatchResult = {
-  winnerId: string | null;
-  loserId: string;
-  reason: "resigned" | "disconnect_timeout";
-};
-export type ServerMatchState = {
-  id: string;
-  status: "waiting" | "ready" | "completed";
-  matchType: "casual" | "ranked" | "private";
-  players: MatchPlayer[];
-  result?: MatchResult;
-};
+export type MatchPlayer = MatchPlayerSummary;
+export type ServerMatchState = PublicMatchState;
 export type MatchReply = {
   ok: boolean;
   error?: string;

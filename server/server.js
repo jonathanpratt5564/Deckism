@@ -264,19 +264,6 @@ io.on("connection", (socket) => {
     reply(callback, { ok: true, match });
   });
 
-  // GUI: emit match:recordEvent with a public event, then render match.log.
-  socket.on("match:recordEvent", ({ matchId, event } = {}, callback) => {
-    if (!matchId || !event?.type) {
-      return reply(callback, { ok: false, error: "matchId and event are required." });
-    }
-
-    const result = matchService.recordEvent(matchId, event);
-    if (!result) return reply(callback, { ok: false, error: "Match not found." });
-    if (result.error) return reply(callback, { ok: false, error: result.error });
-
-    reply(callback, { ok: true, match: result.view, entry: result.entry });
-  });
-
   //Handle disconnect
   socket.on("disconnect", () => {
     lobbyService.leaveLobby(socket.id);
