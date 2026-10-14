@@ -1,5 +1,8 @@
 import { io } from "socket.io-client";
 import { supabase } from "./supabase";
+import type { MatchActionReply, MatchActionRequest, MatchGameUpdate, MatchGameView } from "../../../shared/src/match";
+
+export type { MatchActionReply, MatchActionRequest, MatchGameUpdate, MatchGameView };
 
 export type LobbyMember = { id: string; username: string; isHost: boolean };
 export type LobbyState = {
@@ -33,6 +36,7 @@ export type MatchReply = {
   queued?: boolean;
   cancelled?: boolean;
   match?: ServerMatchState;
+  gameView?: MatchGameView;
 };
 
 export const socket = io(import.meta.env.VITE_SERVER_URL ?? "http://localhost:3000", {

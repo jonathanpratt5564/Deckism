@@ -1,6 +1,6 @@
 // authors: Jonathan Pratt
 
-import type { Card } from "../../shared/src/card.js";
+import type { Card, CardInstance } from "../../shared/src/card.js";
 import { cardsById } from "../../shared/src/cards/index.js";
 
 function generateUUID(): string {
@@ -126,4 +126,27 @@ export function createDeckInstances(deck: Deck): Card[] {
 
     //first 50 are the deck, last 3 are AP.
     return [...mainDeck, ...apCards];
+}
+
+//Convert a validated deck list into the mutable card instances expected by the engine.
+//Added by Anthony, createCardInstances prepares the cards for a game
+//It turns each card in a deck list into a separate, mutable card instance.
+export function createCardInstances(deck: Deck): CardInstance[] {
+    const instances = createDeckInstances(deck).map((card): CardInstance => ({
+        instanceId: generateUUID(),
+        card,
+        active: false,
+        faceUp: false,
+        frozen: false,
+        bp: card.baseBp ?? 0,
+        apCost: card.baseAp ?? 0,
+        energyRequired: card.baseEnergyRequired ?? 0,
+        energyGeneration: card.baseEnergyGeneration ?? 0,
+        statModifiers: [],
+        location: [],
+    }));
+
+    // Before createGame splits the main deck and AP pile, all instances share this source list.
+    for (const instance of instances) instance.location = instances;
+    return instances;
 }
