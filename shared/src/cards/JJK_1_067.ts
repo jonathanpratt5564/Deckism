@@ -1,28 +1,24 @@
 import type { Card } from "../card";
-import { onPlay, oppFront, sideline } from "../abilityShortcuts";
+import { apActivate, onPlay } from "../abilityShortcuts";
 
-export const JJK_1_066: Card = {
-  "id": "JJK-1-066",
-  "name": "Playful Cloud",
+export const JJK_1_067: Card = {
+  "id": "JJK-1-067",
+  "name": "Domain Expansion",
   "type": "Event",
   "color": "Blue",
   "baseAp": 1,
-  "baseEnergyRequired": 2,
+  "baseEnergyRequired": 3,
   abilities: [
-    onPlay([
-      oppFront({ bp: { max: 2500 } }, 1, 1, "Choose one character with 2500 or less BP on your opponent's front line"),
-      sideline,
-    ]),
+    onPlay([apActivate(2)]),
   ],
-  "trigger": "active",
-  "abilityText": "Choose one character with 2500 or less BP on your opponent's front line and sideline it.",
-  "triggerText": "[Active] Choose one character on your field and switch it to active. It gains 3000 BP until the end of the turn.",
-  "imageUrl": "https://www.unionarena-tcg.com/na/images/cardlist/card/UE03BT_JJK-1-066.png?v3",
-  "rarity": "C",
-  "traits": ["Cursed Tool"],
+  "trigger": "final",
+  "abilityText": "Choose up to two of your AP cards and switch them to active.",
+  "triggerText": "[FINAL] If you have 0 life, place the top card of your deck into your life area.",
+  "imageUrl": "https://www.unionarena-tcg.com/na/images/cardlist/card/UE03BT_JJK-1-067.png?v3",
+  "rarity": "U",
 
   numericModifiers: new Map(),
   booleanModifiers: new Set()
 };
 
-export default JJK_1_066;
+export default JJK_1_067;

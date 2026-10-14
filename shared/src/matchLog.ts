@@ -104,7 +104,7 @@ export class MatchLogger {
         const card = cardsById[cardId];
         const text =
             effectText ??
-            (timing === "trigger" ? card?.triggerText : card?.effectText) ??
+            (timing === "trigger" ? card?.triggerText : card?.abilityText) ??
             "No effect text";
         return this.append(turn, `${src} [${timing}]: ${text}`);
     }
