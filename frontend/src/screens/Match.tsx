@@ -229,6 +229,9 @@ function Match() {
     const [connectionStatus, setConnectionStatus] = useState<"connecting" | "connected" | "disconnected" | "error">("connecting");
     const [serverError, setServerError] = useState("");
     const [forfeiting, setForfeiting] = useState(false);
+    const [showConcedeConfirm, setShowConcedeConfirm] = useState(false);
+    const [rematchRequested, setRematchRequested] = useState(false);
+    const [opponentRequestedRematch, setOpponentRequestedRematch] = useState(false);
     const [selected, setSelected] = useState<string | null>(null);
     const [hovered, setHovered] = useState<string | null>(null);
     const [pending, setPending] = useState<PendingEffect | null>(null);
@@ -276,11 +279,29 @@ function Match() {
             setServerError(err.message === "unauthorized" ? "Your session is no longer authorized." : "Could not reach the match server.");
         };
 
+        const onRematchStarted = (payload: {
+            previousMatchId: string;
+            match: ServerMatchState;
+        }) => {
+            if (payload.previousMatchId !== matchId) return;
+            navigate(`/match/${payload.match.id}`)
+        }
+
+        const onOpponentRequestedRematch = (payload: {
+            matchId: string;
+            username: string;
+        }) => {
+            if (payload.matchId !== matchId) return;
+            setOpponentRequestedRematch(true);
+        }
+
         socket.on("match:updated", onMatchUpdated);
         socket.on("match:gameUpdated", onGameUpdated);
         socket.on("connect", reconnectToMatch);
         socket.on("disconnect", onDisconnect);
         socket.on("connect_error", onConnectError);
+        socket.on("match:rematchStarted", onRematchStarted);
+        socket.on("match:rematchRequested", onOpponentRequestedRematch)
 
         if (socket.connected) reconnectToMatch();
         else socket.connect();
@@ -292,15 +313,16 @@ function Match() {
             socket.off("connect", reconnectToMatch);
             socket.off("disconnect", onDisconnect);
             socket.off("connect_error", onConnectError);
+            socket.off("match:rematchStarted", onRematchStarted);
+            socket.off("match:rematchRequested", onOpponentRequestedRematch);
         };
-    }, [matchId]);
+    }, [matchId, navigate]);
 
     useEffect(() => {
-        if (!matchId || serverMatch?.status !== "completed") return;
-
-        const timer = window.setTimeout(() => navigate("/lobbies"), 3000);
-        return () => window.clearTimeout(timer);
-    }, [matchId, serverMatch?.status, navigate]);
+        setRematchRequested(false);
+        setOpponentRequestedRematch(false);
+        setShowDrawPhase(false);
+    }, [matchId]);
 
     useEffect(() => {
         if (!serverEvents.includes("Draw phase resolved.")) {
@@ -324,6 +346,24 @@ function Match() {
             }
             setServerMatch(reply.match);
         });
+    }
+
+    function requestRematch() {
+        if (!matchId || connectionStatus !== "connected") return;
+
+        setRematchRequested(true);
+        setServerError("");
+
+        socket.emit(
+            "match:rematchRequest",
+            { matchId },
+            (reply: { ok: boolean; waiting?: boolean; error?: string }) => {
+                if (!reply.ok) {
+                    setRematchRequested(false);
+                    setServerError(reply.error ?? "Could not request a rematch.");
+                }
+            },
+        );
     }
 
     function sendServerAction(action: MatchActionRequest["action"]) {
@@ -376,7 +416,8 @@ function Match() {
                     <div className="tb-left">
                         <span className="brand">DECKISM</span>
                         <span className="tag">{serverMatch?.matchType ?? "Online match"}</span>
-                        {onlineView && <span className="badge">{onlineView.yourTurn ? "Your turn" : "Opponent's turn"}</span>}
+                        {onlineView &&
+                            <span className="badge">{onlineView.yourTurn ? "Your turn" : "Opponent's turn"}</span>}
                     </div>
                     <div className="tb-right">
                         {onlineView && <span className="badge">Sidelines {onlineView.sidelines}</span>}
@@ -398,25 +439,39 @@ function Match() {
                                     <section className="match-game-status" aria-live="polite">
                                         <p>Phase: {serverGameView.phase} · Version {serverGameView.version}</p>
                                         <p>{serverGameView.yourTurn ? "Your decision" : "Waiting for opponent"}</p>
-                                        <p>Your hand: {serverGameView.you.hand.map((card) => cardsById[card.cardId]?.name ?? card.cardId).join(", ")}</p>
+                                        <p>Your
+                                            hand: {serverGameView.you.hand.map((card) => cardsById[card.cardId]?.name ?? card.cardId).join(", ")}</p>
                                         <p>Opponent hand: {serverGameView.opponent.handCount} cards</p>
-                                        {serverEvents.map((event, index) => <p key={`${serverGameView.version}-${index}`}>{event}</p>)}
+                                        {serverEvents.map((event, index) => <p
+                                            key={`${serverGameView.version}-${index}`}>{event}</p>)}
                                         {serverGameView.canChooseFirstPlayer && (
                                             <div className="prompt-actions">
-                                                <button className="mbtn primary" onClick={() => sendServerAction({ type: "chooseFirstPlayer", wantsFirst: true })}>
+                                                <button className="mbtn primary" onClick={() => sendServerAction({
+                                                    type: "chooseFirstPlayer",
+                                                    wantsFirst: true
+                                                })}>
                                                     Choose to go first
                                                 </button>
-                                                <button className="mbtn" onClick={() => sendServerAction({ type: "chooseFirstPlayer", wantsFirst: false })}>
+                                                <button className="mbtn" onClick={() => sendServerAction({
+                                                    type: "chooseFirstPlayer",
+                                                    wantsFirst: false
+                                                })}>
                                                     Choose to go second
                                                 </button>
                                             </div>
                                         )}
                                         {serverGameView.canMulligan && (
                                             <div className="prompt-actions">
-                                                <button className="mbtn primary" onClick={() => sendServerAction({ type: "mulligan", wantsMulligan: true })}>
+                                                <button className="mbtn primary" onClick={() => sendServerAction({
+                                                    type: "mulligan",
+                                                    wantsMulligan: true
+                                                })}>
                                                     Mulligan hand
                                                 </button>
-                                                <button className="mbtn" onClick={() => sendServerAction({ type: "mulligan", wantsMulligan: false })}>
+                                                <button className="mbtn" onClick={() => sendServerAction({
+                                                    type: "mulligan",
+                                                    wantsMulligan: false
+                                                })}>
                                                     Keep hand
                                                 </button>
                                             </div>
@@ -447,160 +502,267 @@ function Match() {
                                 <button className="mbtn" onClick={() => socket.connect()}>Reconnect</button>
                             )}
                             {serverMatch?.status !== "completed" && (
-                                <button className="mbtn" onClick={forfeitServerMatch} disabled={forfeiting || connectionStatus !== "connected"}>
+                                <button
+                                    className="mbtn"
+                                    onClick={() => setShowConcedeConfirm(true)}
+                                    disabled={forfeiting || connectionStatus !== "connected"}>
                                     {forfeiting ? "Forfeiting..." : "Concede"}
                                 </button>
                             )}
                             {serverMatch?.status === "completed" && (
-                                <button className="mbtn primary" onClick={() => navigate("/lobbies")}>Return to Play</button>
+                                <button className="mbtn primary" onClick={() => navigate("/lobbies")}>Return to
+                                    Play</button>
                             )}
                         </div>
                     </section>
-                    <p className="match-session-note">The server connection is active. Game actions will be enabled when server-side gameplay is connected.</p>
+                    <p className="match-session-note">The server connection is active. Game actions will be enabled when
+                        server-side gameplay is connected.</p>
                 </main> : (
                     <>
-                    <div className="phasebar">
-                        {["draw", "move", "main", "attack", "end"].map((phase) => (
-                            <span key={phase} className={"ph" + ((showDrawPhase ? phase === "draw" : onlineView.phase.startsWith(phase)) ? " on" : "")}>
+                        <div className="phasebar">
+                            {["draw", "move", "main", "attack", "end"].map((phase) => (
+                                <span key={phase}
+                                      className={"ph" + ((showDrawPhase ? phase === "draw" : onlineView.phase.startsWith(phase)) ? " on" : "")}>
                                 {phase[0].toUpperCase() + phase.slice(1)}
                             </span>
-                        ))}
-                        <span className="ph turn">Turn {onlineView.turn} · v{serverGameView.version}</span>
-                    </div>
-                    <div className="main">
-                        <div className="board">
-                            <div className="arena">
-                                <Band side={onlineView.opponent} mine={false} hl={noHighlights}
-                                    onCard={() => {}} onHover={() => {}} onDrop={() => {}} />
-                                <div className="combat">Combat Area</div>
-                                <Band side={onlineView.you} mine={true} hl={noHighlights}
-                                    onCard={(slot) => {
-                                        if (!serverGameView.yourTurn || !serverGameView.phase.startsWith("move")) return;
-                                        if (!onlineView.you.energyLine.some((card) => card.instanceId === slot.instanceId)) return;
-                                        sendServerAction({ type: "moveToFront", instanceId: slot.instanceId });
-                                    }} onHover={() => {}} onDrop={() => {}} />
-                            </div>
-                            <div className="bottom">
-                                <div className="hand">
-                                    {onlineView.you.hand.map((card) => (
-                                        <div
-                                            key={card.instanceId}
-                                            className={"hcard" + (selectedServerHandCardId === card.instanceId ? " selected" : "")}
-                                            onClick={() => setSelectedServerHandCardId(
-                                                selectedServerHandCardId === card.instanceId ? null : card.instanceId,
-                                            )}
-                                        >
-                                            <CardArt cardId={card.cardId} className="cart" />
-                                            <span className="cbp">{card.bp}</span>
-                                        </div>
-                                    ))}
+                            ))}
+                            <span className="ph turn">Turn {onlineView.turn} · v{serverGameView.version}</span>
+                        </div>
+                        <div className="main">
+                            <div className="board">
+                                <div className="arena">
+                                    <Band side={onlineView.opponent} mine={false} hl={noHighlights}
+                                          onCard={() => {
+                                          }} onHover={() => {
+                                    }} onDrop={() => {
+                                    }}/>
+                                    <div className="combat">Combat Area</div>
+                                    <Band side={onlineView.you} mine={true} hl={noHighlights}
+                                          onCard={(slot) => {
+                                              if (!serverGameView.yourTurn || !serverGameView.phase.startsWith("move")) return;
+                                              if (!onlineView.you.energyLine.some((card) => card.instanceId === slot.instanceId)) return;
+                                              sendServerAction({type: "moveToFront", instanceId: slot.instanceId});
+                                          }} onHover={() => {
+                                    }} onDrop={() => {
+                                    }}/>
+                                </div>
+                                <div className="bottom">
+                                    <div className="hand">
+                                        {onlineView.you.hand.map((card) => (
+                                            <div
+                                                key={card.instanceId}
+                                                className={"hcard" + (selectedServerHandCardId === card.instanceId ? " selected" : "")}
+                                                onClick={() => setSelectedServerHandCardId(
+                                                    selectedServerHandCardId === card.instanceId ? null : card.instanceId,
+                                                )}
+                                            >
+                                                <CardArt cardId={card.cardId} className="cart"/>
+                                                <span className="cbp">{card.bp}</span>
+                                            </div>
+                                        ))}
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                        <aside className="sidebar">
-                            <section className="panel">
-                                <div className="panel-title">Server match</div>
-                                <p>Phase: {onlineView.phase} · Version {serverGameView.version}</p>
-                                <p>{onlineView.yourTurn ? "Your decision" : "Waiting for opponent"}</p>
-                                {onlineView.yourTurn && onlineView.phase.startsWith("move") && (
-                                    <p>Click a character in your energy line to move it to the front line.</p>
-                                )}
-                                {onlineView.yourTurn && onlineView.phase.startsWith("main") && (
-                                    <>
-                                        <p>Select a character in your hand, then choose where to play it.</p>
-                                        {selectedServerHandCard && (
-                                            <div className="prompt-actions">
-                                                <button
-                                                    className="mbtn"
-                                                    onClick={() => sendServerAction({
-                                                        type: "playCharacter",
-                                                        instanceId: selectedServerHandCard.instanceId,
-                                                        line: "frontLine",
-                                                    })}
-                                                    disabled={connectionStatus !== "connected"}
-                                                >
-                                                    Play to front line
-                                                </button>
-                                                <button
-                                                    className="mbtn"
-                                                    onClick={() => sendServerAction({
-                                                        type: "playCharacter",
-                                                        instanceId: selectedServerHandCard.instanceId,
-                                                        line: "energyLine",
-                                                    })}
-                                                    disabled={connectionStatus !== "connected"}
-                                                >
-                                                    Play to energy line
-                                                </button>
-                                            </div>
-                                        )}
-                                    </>
-                                )}
-                                <p>Opponent hand: {serverGameView.opponent.handCount} cards</p>
-                                {serverMatch?.status === "completed" && (
-                                    <p>
-                                        {serverMatch.result?.winnerId
-                                            ? `${serverMatch.players.find((player) => player.id === serverMatch.result?.winnerId)?.username ?? "A player"} won.`
-                                            : "The match ended."}
-                                        {serverMatch.result?.reason === "disconnect_timeout" && " The opponent disconnected for more than two minutes."}
-                                        {serverMatch.result?.reason === "resigned" && " A player forfeited."}
-                                    </p>
-                                )}
-                                {serverGameView.canChooseFirstPlayer && (
-                                    <div className="prompt-actions">
-                                        <button className="mbtn primary" onClick={() => sendServerAction({ type: "chooseFirstPlayer", wantsFirst: true })}>Choose to go first</button>
-                                        <button className="mbtn" onClick={() => sendServerAction({ type: "chooseFirstPlayer", wantsFirst: false })}>Choose to go second</button>
-                                    </div>
-                                )}
-                                {serverGameView.canMulligan && (
-                                    <div className="prompt-actions">
-                                        <button className="mbtn primary" onClick={() => sendServerAction({ type: "mulligan", wantsMulligan: true })}>Mulligan hand</button>
-                                        <button className="mbtn" onClick={() => sendServerAction({ type: "mulligan", wantsMulligan: false })}>Keep hand</button>
-                                    </div>
-                                )}
-                                {serverGameView.yourTurn
-                                    && ["move", "main", "attack", "end"].some((phase) => serverGameView.phase.startsWith(phase))
-                                    && serverMatch?.status === "ready" && (
+                            <aside className="sidebar">
+                                <section className="panel">
+                                    <div className="panel-title">Server match</div>
+                                    <p>Phase: {onlineView.phase} · Version {serverGameView.version}</p>
+                                    <p>{onlineView.yourTurn ? "Your decision" : "Waiting for opponent"}</p>
+                                    {onlineView.yourTurn && onlineView.phase.startsWith("move") && (
+                                        <p>Click a character in your energy line to move it to the front line.</p>
+                                    )}
+                                    {onlineView.yourTurn && onlineView.phase.startsWith("main") && (
+                                        <>
+                                            <p>Select a character in your hand, then choose where to play it.</p>
+                                            {selectedServerHandCard && (
+                                                <div className="prompt-actions">
+                                                    <button
+                                                        className="mbtn"
+                                                        onClick={() => sendServerAction({
+                                                            type: "playCharacter",
+                                                            instanceId: selectedServerHandCard.instanceId,
+                                                            line: "frontLine",
+                                                        })}
+                                                        disabled={connectionStatus !== "connected"}
+                                                    >
+                                                        Play to front line
+                                                    </button>
+                                                    <button
+                                                        className="mbtn"
+                                                        onClick={() => sendServerAction({
+                                                            type: "playCharacter",
+                                                            instanceId: selectedServerHandCard.instanceId,
+                                                            line: "energyLine",
+                                                        })}
+                                                        disabled={connectionStatus !== "connected"}
+                                                    >
+                                                        Play to energy line
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </>
+                                    )}
+                                    <p>Opponent hand: {serverGameView.opponent.handCount} cards</p>
+                                    {serverMatch?.status === "completed" && (
+                                        <p>
+                                            {serverMatch.result?.winnerId
+                                                ? `${serverMatch.players.find((player) => player.id === serverMatch.result?.winnerId)?.username ?? "A player"} won.`
+                                                : "The match ended."}
+                                            {serverMatch.result?.reason === "disconnect_timeout" && " The opponent disconnected for more than two minutes."}
+                                            {serverMatch.result?.reason === "resigned" && " A player forfeited."}
+                                        </p>
+                                    )}
+                                    {serverGameView.canChooseFirstPlayer && (
                                         <div className="prompt-actions">
-                                            <button
-                                                className="mbtn primary"
-                                                onClick={() => sendServerAction({ type: "advancePhase" })}
-                                                disabled={connectionStatus !== "connected"}
-                                            >
-                                                {serverGameView.phase.startsWith("end") ? "End turn" : "Continue phase"}
+                                            <button className="mbtn primary" onClick={() => sendServerAction({
+                                                type: "chooseFirstPlayer",
+                                                wantsFirst: true
+                                            })}>Choose to go first
+                                            </button>
+                                            <button className="mbtn" onClick={() => sendServerAction({
+                                                type: "chooseFirstPlayer",
+                                                wantsFirst: false
+                                            })}>Choose to go second
                                             </button>
                                         </div>
                                     )}
-                                {serverError && <p className="prompt-error">{serverError}</p>}
-                                <div className="prompt-actions">
-                                    {connectionStatus === "disconnected" && <button className="mbtn" onClick={() => socket.connect()}>Reconnect</button>}
-                                    {serverMatch?.status !== "completed" && (
-                                        <button className="mbtn" onClick={forfeitServerMatch} disabled={forfeiting || connectionStatus !== "connected"}>
-                                            {forfeiting ? "Forfeiting..." : "Concede"}
-                                        </button>
+                                    {serverGameView.canMulligan && (
+                                        <div className="prompt-actions">
+                                            <button className="mbtn primary" onClick={() => sendServerAction({
+                                                type: "mulligan",
+                                                wantsMulligan: true
+                                            })}>Mulligan hand
+                                            </button>
+                                            <button className="mbtn" onClick={() => sendServerAction({
+                                                type: "mulligan",
+                                                wantsMulligan: false
+                                            })}>Keep hand
+                                            </button>
+                                        </div>
                                     )}
-                                    {serverMatch?.status === "completed" && <button className="mbtn primary" onClick={() => navigate("/lobbies")}>Return to Play</button>}
-                                </div>
-                            </section>
-                            <details className="panel match-player-status">
-                                <summary>Player connections</summary>
-                                <ul>
-                                    {serverMatch?.players.map((player) => (
-                                        <li key={player.id}>
-                                            {player.username}: {player.connected ? "Connected" : "Disconnected"}
-                                        </li>
-                                    ))}
-                                </ul>
-                            </details>
-                            <section className="panel log">
-                                <div className="panel-title">Match Log</div>
-                                <ul className="log-list">
-                                    {[...onlineView.log].reverse().map((entry, index) => <li key={index}>{entry}</li>)}
-                                </ul>
-                            </section>
-                        </aside>
-                    </div>
+                                    {serverGameView.yourTurn
+                                        && ["move", "main", "attack", "end"].some((phase) => serverGameView.phase.startsWith(phase))
+                                        && serverMatch?.status === "ready" && (
+                                            <div className="prompt-actions">
+                                                <button
+                                                    className="mbtn primary"
+                                                    onClick={() => sendServerAction({type: "advancePhase"})}
+                                                    disabled={connectionStatus !== "connected"}
+                                                >
+                                                    {serverGameView.phase.startsWith("end") ? "End turn" : "Continue phase"}
+                                                </button>
+                                            </div>
+                                        )}
+                                    {serverError && <p className="prompt-error">{serverError}</p>}
+                                    <div className="prompt-actions">
+                                        {connectionStatus === "disconnected" && <button className="mbtn"
+                                                                                        onClick={() => socket.connect()}>Reconnect</button>}
+                                        {serverMatch?.status !== "completed" && (
+                                            <button
+                                                className="mbtn"
+                                                onClick={() => setShowConcedeConfirm(true)}
+                                                disabled={forfeiting || connectionStatus !== "connected"}>
+                                                {forfeiting ? "Forfeiting..." : "Concede"}
+                                            </button>
+                                        )}
+                                        {serverMatch?.status === "completed" &&
+                                            <button className="mbtn primary" onClick={() => navigate("/lobbies")}>Return
+                                                to Play</button>}
+                                    </div>
+                                </section>
+                                <details className="panel match-player-status">
+                                    <summary>Player connections</summary>
+                                    <ul>
+                                        {serverMatch?.players.map((player) => (
+                                            <li key={player.id}>
+                                                {player.username}: {player.connected ? "Connected" : "Disconnected"}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </details>
+                                <section className="panel log">
+                                    <div className="panel-title">Match Log</div>
+                                    <ul className="log-list">
+                                        {[...onlineView.log].reverse().map((entry, index) => <li
+                                            key={index}>{entry}</li>)}
+                                    </ul>
+                                </section>
+                            </aside>
+                        </div>
                     </>
+                )}
+                {showConcedeConfirm && (
+                    <div className="match-overlay">
+                        <div className="match-dialog" role="dialog" aria-modal="true">
+                            <h2>Concede Match?</h2>
+                            <p>You will lose this match.</p>
+
+                            <div className="prompt-actions">
+                                <button
+                                    className="mbtn"
+                                    onClick={() => setShowConcedeConfirm(false)}
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    className="mbtn danger"
+                                    onClick={() => {
+                                        setShowConcedeConfirm(false)
+                                        forfeitServerMatch();
+                                    }}
+                                    disabled={forfeiting}
+                                >
+                                    Concede
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+                {serverMatch?.status === "completed" && (
+                    <div className="match-overlay">
+                        <div className="match-dialog match-result" role="dialog" aria-modal="true">
+                            <p className="result-label">Match complete</p>
+
+                            <h2>
+                                {serverMatch.players.find(
+                                    (player) => player.id === serverMatch.result?.winnerId,
+                                )?.username ?? "A player"} won
+                            </h2>
+
+                            <p>
+                                {serverMatch.result?.reason === "resigned"
+                                    ? "The match ended by concession."
+                                    : "The match ended after a disconnection."}
+                            </p>
+                            {opponentRequestedRematch && !rematchRequested && (
+                                <p className="rematch-notice">
+                                    Your opponent wants a rematch.
+                                </p>
+                            )}
+
+                            <div className="prompt-actions">
+                                <button
+                                    className="mbtn primary"
+                                    onClick={requestRematch}
+                                    disabled={rematchRequested || connectionStatus !== "connected"}
+                                >
+                                    {rematchRequested
+                                        ? "Waiting for opponent..."
+                                        : opponentRequestedRematch
+                                            ? "Accept Rematch"
+                                            : "Rematch"}
+                                </button>
+
+                                <button
+                                    className="mbtn"
+                                    onClick={() => navigate("/lobbies")}
+                                >
+                                    Return to Home
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 )}
             </div>
         );
@@ -860,7 +1022,9 @@ function Match() {
 
                     <div className="ctrls">
                         <button className="mbtn primary" onClick={endPhase} disabled={!!pending}>End Phase</button>
-                        <button className="mbtn" onClick={() => navigate("/")}>Concede</button>
+                        <button className="mbtn" onClick={() => setShowConcedeConfirm(true)}>
+                            Concede
+                        </button>
                     </div>
                 </aside>
             </div>
@@ -879,6 +1043,30 @@ function Match() {
                         </ul>
                         <div className="ctrls">
                             <button className="mbtn primary" onClick={() => setIsLogOpen(false)}>Done</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+            {showConcedeConfirm && (
+                <div className="match-overlay">
+                    <div className="match-dialog" role="dialog" aria-modal="true">
+                        <h2>Concede Match?</h2>
+                        <p>You will lose this match.</p>
+
+                        <div className="prompt-actions">
+                            <button
+                                className="mbtn"
+                                onClick={() => setShowConcedeConfirm(false)}
+                            >
+                                Cancel
+                            </button>
+
+                            <button
+                                className="mbtn danger"
+                                onClick={() => navigate("/")}
+                            >
+                                Concede
+                            </button>
                         </div>
                     </div>
                 </div>

@@ -786,3 +786,39 @@
     cursor: not-allowed;
     filter: none;
   }
+
+   .match .match-overlay {
+     position: fixed;
+     inset: 0;
+     z-index: 100;
+     display: grid;
+     place-items: center;
+     padding: 1rem;
+     background: rgb(0 0 0 / 70%);
+   }
+
+   .match .match-dialog {
+     width: min(420px, 100%);
+     padding: 1.5rem;
+     border: 1px solid var(--m-border);
+     border-radius: 8px;
+     background: var(--m-surface);
+     box-shadow: 0 16px 50px rgb(0 0 0 / 45%);
+   }
+
+   .match .mbtn.danger {
+     color: #fff;
+     background: #b92d35;
+     border-color: #b92d35;
+   }
+
+   .match .match-result {
+     text-align: center;
+   }
+
+   .match .result-label {
+     color: var(--m-text-dim);
+     font-size: 0.75rem;
+     letter-spacing: 0.08rem;
+     text-transform: uppercase;
+   }
