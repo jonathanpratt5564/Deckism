@@ -4,6 +4,7 @@ import http from "node:http";
 import { Server } from "socket.io";
 import { authenticate, requireAuth } from "./auth.js";
 import { LobbyService } from "./services/lobbyService.js";
+import { MatchService } from "./services/matchService.js";
 import { getProfile, updateProfile } from "./services/profileService.js";
 
 const app = express();
@@ -97,15 +98,36 @@ const lobbyService = new LobbyService((change) => {
   }
 });
 
+//Connect users to a match
+const matchService = new MatchService((change) => {
+  const room = `match:${change.match.id}`; //Groups users
+
+  //Join users before broadcasting so they receive this update too
+  //Prevent disconnect user before queue from crashing and adds connected user back
+  for (const socketId of change.joinSocketIds) {
+    io.sockets.sockets.get(socketId)?.join(room);
+  }
+
+  io.to(room).emit("match:updated", change.match);
+
+  //Let participants receive the final update before removing them from the room
+  for (const socketId of change.leaveSocketIds) {
+    io.sockets.sockets.get(socketId)?.leave(room);
+  }
+});
+
+//Allow for replys/callbacks to client instead of repeating checks/fails
 function reply(callback, result) {
   if (typeof callback === "function") {
     callback(result);
   }
 }
 
+//Io listens and connects users
 io.on("connection", (socket) => {
   console.log(`${socket.user.username} connected`);
 
+  //Create lobby
   socket.on("lobby:create", (callback) => {
     try {
       const lobby = lobbyService.createLobby(
@@ -125,6 +147,7 @@ io.on("connection", (socket) => {
     }
   });
 
+  //Join lobby
   socket.on("lobby:join", (code, callback) => {
     try {
       const lobby = lobbyService.joinLobby(
@@ -143,13 +166,80 @@ io.on("connection", (socket) => {
     }
   });
 
+  //Leave lobby
   socket.on("lobby:leave", (callback) => {
     lobbyService.leaveAccount(socket.user.id);
     reply(callback, { ok: true });
   });
 
+  //For public queue. Returns queued=true or the match created with the next player
+  socket.on("match:find", (mode, callback) => {
+    try {
+      if (mode !== "casual" && mode !== "ranked") {
+        throw new Error("Choose casual or ranked matchmaking.");
+      }
+      const result = matchService.findPublicMatch(
+        socket.id,
+        socket.user.id,
+        socket.user.username,
+        mode
+      );
+      reply(callback, { ok: true, ...result });
+    } catch (error) {
+      reply(callback, { ok: false, error: error.message || "Could not search for a match." });
+    }
+  });
+
+  //Remove player from the public queue.
+  socket.on("match:cancelSearch", (callback) => {
+    const cancelled = matchService.cancelPublicSearch(socket.id, socket.user.id);
+    reply(callback, { ok: true, cancelled });
+  });
+
+  //Private queue/only a host can start a match for a full two-player lobby.
+  socket.on("match:startPrivate", (callback) => {
+    try {
+      //Uses the authenticated user ID
+      const lobby = lobbyService.getLobbyForUser(socket.user.id);
+      if (!lobby) throw new Error("Join a private lobby before starting a match.");
+      if (lobby.hostId !== socket.user.id) throw new Error("Only the lobby host can start the match.");
+      if (lobby.members.length !== 2) throw new Error("The lobby needs two players to start a match.");
+
+      const match = matchService.createMatchForPlayers(lobby.members);
+      reply(callback, { ok: true, match });
+    } catch (error) {
+      reply(callback, { ok: false, error: error.message || "Could not start private match." });
+    }
+  });
+
+  //Restore a disconnected player during the grace period
+  socket.on("match:reconnect", (callback) => {
+    try {
+      const match = matchService.reconnectMatch(
+        socket.id,
+        socket.user.id,
+        socket.user.username
+      );
+      reply(callback, { ok: true, match });
+    } catch (error) {
+      reply(callback, { ok: false, error: error.message || "Could not reconnect to match." });
+    }
+  });
+
+  //End the match early when a player concedes
+  socket.on("match:forfeit", (callback) => {
+    try {
+      const match = matchService.forfeitUser(socket.user.id);
+      reply(callback, { ok: true, match });
+    } catch (error) {
+      reply(callback, { ok: false, error: error.message || "Could not forfeit match." });
+    }
+  });
+
+  //Handle disconnect
   socket.on("disconnect", () => {
     lobbyService.leaveLobby(socket.id);
+    matchService.leaveSocket(socket.id);
     console.log(`${socket.user.username} disconnected`);
   });
 });

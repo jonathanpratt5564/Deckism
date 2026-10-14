@@ -43,6 +43,23 @@ export class LobbyService {
     };
   }
 
+  getLobbyForUser(userId) {
+    //Used by private match start to verify the host and collect both players sockets
+    const code = this.userLobby.get(userId);
+    const lobby = code ? this.lobbies.get(code) : null;
+    if (!lobby) return null;
+
+    return {
+      code: lobby.code,
+      hostId: lobby.hostId,
+      members: [...lobby.members.entries()].map(([id, member]) => ({
+        id,
+        username: member.username,
+        socketIds: [...member.socketIds],
+      })),
+    };
+  }
+
   publishChange(
     code,
     lobby,
