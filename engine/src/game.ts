@@ -53,8 +53,8 @@ export function createGame(
         activePlayer: decidingPlayer,
         firstPlayer: decidingPlayer,
         secondPlayer: decidingPlayer === "player1" ? "player2" : "player1",
-        turn: 0,
-        round: 0,
+        turn: 1,
+        round: 1,
         gamePhase: "setup"
     };
 }

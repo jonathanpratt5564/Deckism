@@ -1,4 +1,5 @@
 import type { Card } from "../card";
+import { drawCards, whenAttacking } from "../abilityShortcuts";
 
 export const JJK_1_046: Card = {
   "id": "JJK-1-046",
@@ -9,8 +10,10 @@ export const JJK_1_046: Card = {
   "baseAp": 1,
   "baseEnergyRequired": 4,
   "baseEnergyGeneration": 1,
-  "effects": [{"effectId":"drawOnAttack","timing":"whenAttacking"}],
-  "effectText": "[When Attacking] Draw a card.",
+  abilities: [
+    whenAttacking([drawCards(1)]),
+  ],
+  "abilityText": "[When Attacking] Draw a card.",
   "triggerText": "-",
   "imageUrl": "https://www.unionarena-tcg.com/na/images/cardlist/card/UE03BT_JJK-1-046.png?v3",
   "rarity": "R",

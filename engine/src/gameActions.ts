@@ -306,6 +306,9 @@ export function startTurn(
 
     // reset per-turn info
 
+    // check if it's the first turn of the game, if so, don't draw or flip AP
+    if (game.round === 1 && game.turn === 1) return;
+
     // draw
     draw(player, 1);
 

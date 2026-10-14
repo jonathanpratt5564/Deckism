@@ -1,4 +1,5 @@
 import type { Card } from "../card";
+import { build, continuous, cursedToolOrFourEvents, onlyIf, selfBp } from "../abilityShortcuts";
 
 export const JJK_1_049: Card = {
   "id": "JJK-1-049",
@@ -9,8 +10,13 @@ export const JJK_1_049: Card = {
   "baseAp": 1,
   "baseEnergyRequired": 3,
   "baseEnergyGeneration": 1,
-  "effects": [{"effectId":"gain1000BPIfToolOrEvent","timing":"continuous"}],
-  "effectText": "If you have one or more [Cursed Tool] affinity cards or four or more event cards in your sideline, this character gains 1000 BP.",
+  abilities: [
+    build(
+      continuous([selfBp(1000)]),
+      onlyIf(cursedToolOrFourEvents),
+    ),
+  ],
+  "abilityText": "If you have one or more [Cursed Tool] affinity cards or four or more event cards in your sideline, this character gains 1000 BP.",
   "triggerText": "-",
   "imageUrl": "https://www.unionarena-tcg.com/na/images/cardlist/card/UE03BT_JJK-1-049.png?v3",
   "rarity": "U",
