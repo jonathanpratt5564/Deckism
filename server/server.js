@@ -5,6 +5,9 @@ import { Server } from "socket.io";
 import { authenticate, requireAuth } from "./auth.js";
 import { LobbyService } from "./services/lobbyService.js";
 import { MatchService } from "./services/matchService.js";
+import { createInitialGame } from "./services/gameSetupService.js";
+import { processGameAction } from "../engine/src/actionProcessor.ts";
+import { registerMatchActionHandler } from "./services/matchSocketHandlers.js";
 import { getProfile, updateProfile } from "./services/profileService.js";
 
 const app = express();
@@ -114,7 +117,17 @@ const matchService = new MatchService((change) => {
   for (const socketId of change.leaveSocketIds) {
     io.sockets.sockets.get(socketId)?.leave(room);
   }
-});
+
+  //Engine state views are sent directly to each player's connected sockets.
+  for (const update of change.gameUpdates) {
+    for (const socketId of update.socketIds) {
+      io.to(socketId).emit("match:gameUpdated", update);
+    }
+  }
+}, undefined, {
+  createGameState: createInitialGame,
+  processGameAction,
+}); //Create and process authoritative game state for each match.
 
 //Allow for replys/callbacks to client instead of repeating checks/fails
 function reply(callback, result) {
@@ -220,11 +233,18 @@ io.on("connection", (socket) => {
         socket.user.id,
         socket.user.username
       );
-      reply(callback, { ok: true, match });
+      const gameView = matchService.getPlayerGameView(
+        matchService.matches.get(match.id),
+        socket.user.id,
+      );
+      reply(callback, { ok: true, match, gameView });
     } catch (error) {
       reply(callback, { ok: false, error: error.message || "Could not reconnect to match." });
     }
   });
+
+  //Process a player's intent against the server-held engine state.
+  registerMatchActionHandler(socket, matchService);
 
   //End the match early when a player concedes
   socket.on("match:forfeit", (callback) => {

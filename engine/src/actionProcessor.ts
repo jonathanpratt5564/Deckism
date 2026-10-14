@@ -1,0 +1,238 @@
+import type { GameState } from "../../shared/src/gameTypes.js";
+import type { MatchAction } from "../../shared/src/match.js";
+import { resolveFirstPlayer, resolveMulligan, resolveOpeningLifeDraw } from "./game.js";
+import { ap, endTurn, move, play, startTurn } from "./gameActions.js";
+import { nextPhase } from "./phases.js";
+
+//File created by Anthony to bridge communication between the 3 systems.
+//processGameAction receives the current game state, the player’s internal seat, and their requested action
+//It checks whether that player can make this decision, then calls the engine’s existing resolveFirstPlayer function
+//It returns success with the updated state, or failure with a reason
+//The match service commits the state only on success
+//Right now, this is the only action it supports
+
+//The server maps each authenticated user to one of these internal engine seats.
+export type EnginePlayerId = "player1" | "player2";
+
+//Use the shared action type so client, server, and engine agree on the request shape.
+export type GameAction = MatchAction;
+
+//A successful result contains the state to commit; a failure includes a reason.
+//These opening actions do not currently generate engine events, so events is empty.
+export type GameActionResult =
+  | { ok: true; gameState: GameState; events: string[] }
+  | { ok: false; gameState: GameState; error: string; events: string[] };
+
+//Main entry point for a requested game action.
+//The match service passes a cloned state and commits it only when this function returns true.
+export function processGameAction(
+  gameState: GameState,
+  playerId: EnginePlayerId,
+  action: GameAction,
+): GameActionResult {
+  //Only the engine's active player may make the current decision.
+  if (gameState.activePlayer !== playerId) {
+    return { ok: false, gameState, error: "It is not your turn to make this decision.", events: [] };
+  }
+
+  //During setup, the deciding player chooses whether they want to go first.
+  if (action?.type === "chooseFirstPlayer") {
+    if (gameState.gamePhase !== "decideFirstPlayer") {
+      return { ok: false, gameState, error: "The game is not waiting for a first-player decision.", events: [] };
+    }
+    if (typeof action.wantsFirst !== "boolean") {
+      return { ok: false, gameState, error: "Choose whether you want to go first.", events: [] };
+    }
+
+    try {
+      //Reuse the existing engine function to set turn order and configure opening APs.
+      return {
+        ok: true,
+        gameState: resolveFirstPlayer(gameState, action.wantsFirst),
+        events: [],
+      };
+    } catch (error) {
+      //The caller discards the candidate state when the result is unsuccessful.
+      return {
+        ok: false,
+        gameState,
+        error: error instanceof Error ? error.message : "The engine could not resolve this action.",
+        events: [],
+      };
+    }
+  }
+
+  //The first and second players mulligan in sequence; the engine advances the phase.
+  if (action?.type === "mulligan") {
+    if (gameState.gamePhase !== "mulliganFirstPlayer" && gameState.gamePhase !== "mulliganSecondPlayer") {
+      return { ok: false, gameState, error: "The game is not waiting for a mulligan decision.", events: [] };
+    }
+    if (typeof action.wantsMulligan !== "boolean") {
+      return { ok: false, gameState, error: "Choose whether to mulligan your hand.", events: [] };
+    }
+
+    try {
+      let updatedGame = resolveMulligan(gameState, action.wantsMulligan);
+      let openingSetupCompleted = false;
+      // Once the second decision is made, complete the remaining automatic setup through the engine.
+      if (updatedGame.gamePhase === "drawLifeFirstPlayer") {
+        updatedGame = resolveOpeningLifeDraw(updatedGame);
+        // Use the existing engine draw-phase flow to begin the first regular turn.
+        startTurn(updatedGame, updatedGame[updatedGame.activePlayer], { drawCard: false });
+        nextPhase(updatedGame);
+        openingSetupCompleted = true;
+      }
+
+      return {
+        ok: true,
+        gameState: updatedGame,
+        events: openingSetupCompleted
+          ? ["Opening life cards were dealt.", "The first player's turn has started."]
+          : [],
+      };
+    } catch (error) {
+      return {
+        ok: false,
+        gameState,
+        error: error instanceof Error ? error.message : "The engine could not resolve this action.",
+        events: [],
+      };
+    }
+  }
+
+  // Move one of the active player's energy-line characters to an open front-line slot.
+  if (action?.type === "moveToFront") {
+    const phaseOwner = playerId === gameState.firstPlayer ? "FirstPlayer" : "SecondPlayer";
+    if (gameState.gamePhase !== `move${phaseOwner}`) {
+      return { ok: false, gameState, error: "Characters can only move during your move phase.", events: [] };
+    }
+    if (typeof action.instanceId !== "string" || action.instanceId.length === 0) {
+      return { ok: false, gameState, error: "Choose a character to move.", events: [] };
+    }
+
+    const player = gameState[playerId];
+    const card = player.energyLine.find((entry) => entry.instanceId === action.instanceId);
+    if (!card || card.card.type !== "Character") {
+      return { ok: false, gameState, error: "That character is not in your energy line.", events: [] };
+    }
+    if (player.frontLine.length >= 4) {
+      return { ok: false, gameState, error: "Your front line is full.", events: [] };
+    }
+
+    try {
+      move(card, player.energyLine, player.frontLine, "top");
+      return {
+        ok: true,
+        gameState,
+        events: [`${card.card.name} moved from your energy line to your front line.`],
+      };
+    } catch (error) {
+      return {
+        ok: false,
+        gameState,
+        error: error instanceof Error ? error.message : "The engine could not move this character.",
+        events: [],
+      };
+    }
+  }
+
+  // Play a plain character from hand, paying its current AP and energy requirements.
+  if (action?.type === "playCharacter") {
+    const phaseOwner = playerId === gameState.firstPlayer ? "FirstPlayer" : "SecondPlayer";
+    if (gameState.gamePhase !== `main${phaseOwner}`) {
+      return { ok: false, gameState, error: "Characters can only be played during your main phase.", events: [] };
+    }
+    if (action.line !== "frontLine" && action.line !== "energyLine") {
+      return { ok: false, gameState, error: "Choose a valid line for this character.", events: [] };
+    }
+    if (typeof action.instanceId !== "string" || action.instanceId.length === 0) {
+      return { ok: false, gameState, error: "Choose a character to play.", events: [] };
+    }
+
+    const player = gameState[playerId];
+    const card = player.hand.find((entry) => entry.instanceId === action.instanceId);
+    if (!card || card.card.type !== "Character") {
+      return { ok: false, gameState, error: "That character is not in your hand.", events: [] };
+    }
+    // Do not silently omit triggers or card effects while their full play flow is unsupported.
+    if (card.card.effects?.length || card.card.trigger) {
+      return { ok: false, gameState, error: "This character has effects that are not supported for online play yet.", events: [] };
+    }
+
+    const destination = action.line === "frontLine" ? player.frontLine : player.energyLine;
+    if (destination.length >= 4) {
+      return { ok: false, gameState, error: "That line is full.", events: [] };
+    }
+    const activeAp = player.ap.filter((entry) => entry.faceUp && entry.active).length;
+    const availableEnergy = player.energyLine.reduce((total, entry) => total + entry.energyGeneration, 0);
+    if (activeAp < card.apCost) {
+      return { ok: false, gameState, error: "You do not have enough active AP to play this character.", events: [] };
+    }
+    if (availableEnergy < card.energyRequired) {
+      return { ok: false, gameState, error: "You do not have enough energy to play this character.", events: [] };
+    }
+
+    try {
+      ap(player, -card.apCost);
+      play(card, player.hand, destination, false);
+      return {
+        ok: true,
+        gameState,
+        events: [`${card.card.name} was played to your ${action.line === "frontLine" ? "front line" : "energy line"}.`],
+      };
+    } catch (error) {
+      return {
+        ok: false,
+        gameState,
+        error: error instanceof Error ? error.message : "The engine could not play this character.",
+        events: [],
+      };
+    }
+  }
+
+  // Let the active player pass the current regular phase using the engine's phase flow.
+  if (action?.type === "advancePhase") {
+    const phaseOwner = playerId === gameState.firstPlayer ? "FirstPlayer" : "SecondPlayer";
+    const canAdvance = ["move", "main", "attack", "end"].some(
+      (phase) => gameState.gamePhase === `${phase}${phaseOwner}`,
+    );
+    if (!canAdvance) {
+      return { ok: false, gameState, error: "The current phase cannot be advanced by this action.", events: [] };
+    }
+
+    try {
+      const previousPhase = gameState.gamePhase;
+      let drawPhaseResolved = false;
+      if (previousPhase.startsWith("end")) {
+        endTurn(gameState[playerId]);
+      }
+      nextPhase(gameState);
+
+      // Draw phases are automatic: resolve the draw, then enter move or main phase.
+      if (gameState.gamePhase === "drawFirstPlayer" || gameState.gamePhase === "drawSecondPlayer") {
+        startTurn(gameState, gameState[gameState.activePlayer]);
+        drawPhaseResolved = true;
+        nextPhase(gameState);
+      }
+
+      return {
+        ok: true,
+        gameState,
+        events: [
+          ...(drawPhaseResolved ? ["Draw phase resolved."] : []),
+          `Advanced from ${previousPhase} to ${gameState.gamePhase}.`,
+        ],
+      };
+    } catch (error) {
+      return {
+        ok: false,
+        gameState,
+        error: error instanceof Error ? error.message : "The engine could not advance this phase.",
+        events: [],
+      };
+    }
+  }
+
+  //Reject action kinds until the corresponding engine operation is implemented.
+  return { ok: false, gameState, error: "This action is not supported by the game engine yet.", events: [] };
+}
