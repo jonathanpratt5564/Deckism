@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { cardsById } from "../../../shared/src/cards/index";
 import { placeholderMatch, type MatchChoice, type MatchView, type SideView, type SlotView } from "../game/matchView";
+import { socket, type MatchReply, type ServerMatchState } from "../lib/socket";
 import {
     abilityPrompt,
     apAvailable,
@@ -186,12 +187,149 @@ function Band({ side, mine, hl, onCard, onHover, onDrop }: {
 
 function Match() {
     const navigate = useNavigate();
+    const { matchId } = useParams<{ matchId: string }>();
     const [match, setMatch] = useState<MatchView>(() => placeholderMatch());
+    const [serverMatch, setServerMatch] = useState<ServerMatchState | null>(null);
+    const [connectionStatus, setConnectionStatus] = useState<"connecting" | "connected" | "disconnected" | "error">("connecting");
+    const [serverError, setServerError] = useState("");
+    const [forfeiting, setForfeiting] = useState(false);
     const [selected, setSelected] = useState<string | null>(null);
     const [hovered, setHovered] = useState<string | null>(null);
     const [pending, setPending] = useState<PendingEffect | null>(null);
     const [picked, setPicked] = useState<string[]>([]);
     const [error, setError] = useState("");
+
+    useEffect(() => {
+        if (!matchId) return;
+
+        let disposed = false;
+        const onMatchUpdated = (updated: ServerMatchState) => {
+            if (updated.id !== matchId) return;
+            setServerMatch(updated);
+            setConnectionStatus("connected");
+            setServerError("");
+        };
+        const reconnectToMatch = () => {
+            setConnectionStatus("connecting");
+            socket.emit("match:reconnect", (reply: MatchReply) => {
+                if (disposed) return;
+                if (!reply.ok || !reply.match) {
+                    setConnectionStatus("error");
+                    setServerError(reply.error ?? "Could not reconnect to this match.");
+                    return;
+                }
+                setServerMatch(reply.match);
+                setConnectionStatus("connected");
+                setServerError("");
+            });
+        };
+        const onDisconnect = () => setConnectionStatus("disconnected");
+        const onConnectError = (err: Error) => {
+            setConnectionStatus("error");
+            setServerError(err.message === "unauthorized" ? "Your session is no longer authorized." : "Could not reach the match server.");
+        };
+
+        socket.on("match:updated", onMatchUpdated);
+        socket.on("connect", reconnectToMatch);
+        socket.on("disconnect", onDisconnect);
+        socket.on("connect_error", onConnectError);
+
+        if (socket.connected) reconnectToMatch();
+        else socket.connect();
+
+        return () => {
+            disposed = true;
+            socket.off("match:updated", onMatchUpdated);
+            socket.off("connect", reconnectToMatch);
+            socket.off("disconnect", onDisconnect);
+            socket.off("connect_error", onConnectError);
+        };
+    }, [matchId]);
+
+    useEffect(() => {
+        if (!matchId || serverMatch?.status !== "completed") return;
+
+        const timer = window.setTimeout(() => navigate("/lobbies"), 3000);
+        return () => window.clearTimeout(timer);
+    }, [matchId, serverMatch?.status, navigate]);
+
+    function forfeitServerMatch() {
+        setForfeiting(true);
+        setServerError("");
+        socket.emit("match:forfeit", (reply: MatchReply) => {
+            setForfeiting(false);
+            if (!reply.ok || !reply.match) {
+                setServerError(reply.error ?? "Could not forfeit match.");
+                return;
+            }
+            setServerMatch(reply.match);
+        });
+    }
+
+    if (matchId) {
+        const statusText = connectionStatus === "connected"
+            ? "Connected"
+            : connectionStatus === "disconnected"
+                ? "Reconnecting..."
+                : connectionStatus === "error"
+                    ? "Connection error"
+                    : "Connecting...";
+
+        return (
+            <div className="match">
+                <div className="topbar">
+                    <div className="tb-left">
+                        <span className="brand">DECKISM</span>
+                        <span className="tag">{serverMatch?.matchType ?? "Online match"}</span>
+                    </div>
+                    <span className="badge">{statusText}</span>
+                </div>
+                <main className="match-session">
+                    <section className="panel">
+                        <div className="panel-title">Match connection</div>
+                        <p>Match ID: {matchId}</p>
+                        {!serverMatch && <p>Loading match...</p>}
+                        {serverMatch && (
+                            <>
+                                <p>Match status: {serverMatch.status}</p>
+                                <ul className="match-players">
+                                    {serverMatch.players.map((player) => (
+                                        <li key={player.id}>
+                                            {player.username} · {player.connected ? "Connected" : "Disconnected"}
+                                        </li>
+                                    ))}
+                                </ul>
+                                {serverMatch.status === "completed" && (
+                                    <p>
+                                        {serverMatch.result?.winnerId
+                                            ? `${serverMatch.players.find((player) => player.id === serverMatch.result?.winnerId)?.username ?? "A player"} won.`
+                                            : "The match ended."}
+                                        {serverMatch.result?.reason === "disconnect_timeout" && " The opponent disconnected for more than two minutes."}
+                                        {serverMatch.result?.reason === "resigned" && " A player forfeited."}
+                                    </p>
+                                )}
+                            </>
+                        )}
+                        {serverError && <p className="prompt-error">{serverError}</p>}
+                        <div className="prompt-actions">
+                            {connectionStatus === "disconnected" && (
+                                <button className="mbtn" onClick={() => socket.connect()}>Reconnect</button>
+                            )}
+                            {serverMatch?.status !== "completed" && (
+                                <button className="mbtn" onClick={forfeitServerMatch} disabled={forfeiting || connectionStatus !== "connected"}>
+                                    {forfeiting ? "Forfeiting..." : "Concede"}
+                                </button>
+                            )}
+                            {serverMatch?.status === "completed" && (
+                                <button className="mbtn primary" onClick={() => navigate("/lobbies")}>Return to Play</button>
+                            )}
+                        </div>
+                    </section>
+                    <p className="match-session-note">The server connection is active. Game actions will be enabled when server-side gameplay is connected.</p>
+                </main>
+            </div>
+        );
+    }
 
     const me = match.you;
     const prompt = pending?.prompt;

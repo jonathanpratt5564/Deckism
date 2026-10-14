@@ -626,6 +626,28 @@
     display: flex;
     gap: 0.5rem;
   }
+
+  .match .match-session {
+    flex: 1;
+    display: grid;
+    place-content: center;
+    gap: 1rem;
+    padding: 1rem;
+  }
+
+  .match .match-session .panel {
+    width: min(440px, calc(100vw - 2rem));
+  }
+
+  .match .match-players {
+    padding-left: 1.25rem;
+    line-height: 1.8;
+  }
+
+  .match .match-session-note {
+    color: var(--m-text-dim);
+    text-align: center;
+  }
   
   .match .mbtn {
     flex: 1;

@@ -59,7 +59,7 @@ function App() {
       <Route path="/lobbies" element={<Lobbies />} />
       <Route path="/lobby/:code" element={<Lobby />} />
       <Route path="/decks" element={<Decks />} />
-      <Route path ="/match" element={<Match />} />
+      <Route path="/match/:matchId?" element={<Match />} />
       <Route path="/community" element={<Community />} />
       <Route path="/account" element={<Account />} />
       <Route path="/store" element={<Store />} />
