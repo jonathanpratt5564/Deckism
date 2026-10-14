@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { cardsById } from "../../../shared/src/cards/index";
 import { placeholderMatch, type MatchChoice, type MatchView, type SideView, type SlotView } from "../game/matchView";
@@ -118,7 +118,7 @@ function Profile({ side, mine }: { side: SideView; mine: boolean }) {
                 <div className="avatar">TM</div>
                 <div>
                     <div className="nm">{side.name}</div>
-                    <div className="st">Hand {side.handCount} · Deck {side.deckCount}</div>
+                    <div className="st">Hand {side.handCount} - Deck {side.deckCount}</div>
                 </div>
             </div>
 
@@ -198,6 +198,12 @@ function Match() {
     const [pending, setPending] = useState<PendingEffect | null>(null);
     const [picked, setPicked] = useState<string[]>([]);
     const [error, setError] = useState("");
+    const [isLogOpen, setIsLogOpen] = useState(false);
+    const logBottomRef = useRef<HTMLDivElement | null>(null);
+
+    useEffect(() => {
+        logBottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    }, [match.log.length]);
 
     useEffect(() => {
         if (!matchId) return;
@@ -295,7 +301,7 @@ function Match() {
                                 <ul className="match-players">
                                     {serverMatch.players.map((player) => (
                                         <li key={player.id}>
-                                            {player.username} · {player.connected ? "Connected" : "Disconnected"}
+                                            {player.username} - {player.connected ? "Connected" : "Disconnected"}
                                         </li>
                                     ))}
                                 </ul>
@@ -565,11 +571,21 @@ function Match() {
                     </section>
 
                     <section className="panel log">
-                        <div className="panel-title">Match Log</div>
+                        <div className="panel-title log-header">
+                            <span>Match Log</span>
+                            <button
+                                className="log-toggle-btn"
+                                onClick={() => setIsLogOpen(true)}
+                                title="Open full scrollable match log"
+                            >
+                                Open Log
+                            </button>
+                        </div>
                         <ul className="log-list">
-                            {[...match.log].reverse().map((entry, i) => (
+                            {match.log.map((entry, i) => (
                                 <li key={i}>{entry}</li>
                             ))}
+                            <div ref={logBottomRef} />
                         </ul>
                     </section>
 
@@ -579,6 +595,25 @@ function Match() {
                     </div>
                 </aside>
             </div>
+
+            {isLogOpen && (
+                <div className="log-modal-overlay" onClick={() => setIsLogOpen(false)}>
+                    <div className="log-modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="log-modal-header">
+                            <span className="log-modal-title">Match Action Log</span>
+                            <button className="log-toggle-btn" onClick={() => setIsLogOpen(false)}>Close</button>
+                        </div>
+                        <ul className="log-modal-list">
+                            {match.log.map((entry, i) => (
+                                <li key={i}>{entry}</li>
+                            ))}
+                        </ul>
+                        <div className="ctrls">
+                            <button className="mbtn primary" onClick={() => setIsLogOpen(false)}>Done</button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

@@ -78,9 +78,9 @@ export function placeholderMatch(): MatchView {
         discards: 3,
         abilitiesUsed: [],
         log: [
-            "Turn 1 · You played Kiyotaka Ijichi to the energy line.",
-            "Turn 2 · Opponent played Yuji Itadori to the front line.",
-            "Turn 2 · Opponent attacked. You took 1 damage.",
+            "Turn 1 - You played JJK-1-036 (Kiyotaka Ijichi) to the energy line.",
+            "Turn 2 - Opponent played JJK-1-038 (Yuji Itadori) to the front line.",
+            "Turn 2 - Opponent attacked with JJK-1-038 (Yuji Itadori). You took 1 damage.",
         ],
         opponent: {
             name: "Opponent",

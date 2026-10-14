@@ -603,6 +603,31 @@
     display: flex;
     flex-direction: column;
   }
+
+  .match .log-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .match .log-toggle-btn {
+    background: transparent;
+    border: 1px solid var(--m-border);
+    color: var(--m-text-dim);
+    font-size: 0.65rem;
+    padding: 2px 7px;
+    border-radius: var(--m-radius);
+    cursor: pointer;
+    font-family: var(--font-display);
+    text-transform: uppercase;
+    transition: all 0.2s ease;
+  }
+
+  .match .log-toggle-btn:hover {
+    color: var(--m-text);
+    border-color: var(--m-accent);
+    background: var(--m-surface-2);
+  }
   
   .match .log-list {
     list-style: none;
@@ -620,6 +645,66 @@
     color: var(--m-text-dim);
     padding-bottom: 0.35rem;
     border-bottom: 1px solid var(--m-surface-2);
+  }
+
+  .match .log-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    backdrop-filter: blur(2px);
+  }
+
+  .match .log-modal {
+    background: var(--m-surface);
+    border: 1px solid var(--m-border);
+    border-radius: var(--m-radius);
+    width: 90%;
+    max-width: 620px;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+    padding: 1.2rem;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  }
+
+  .match .log-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--m-border);
+  }
+
+  .match .log-modal-title {
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 0.05rem;
+  }
+
+  .match .log-modal-list {
+    list-style: none;
+    flex: 1;
+    overflow-y: auto;
+    margin: 1rem 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .match .log-modal-list li {
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: var(--m-text);
+    padding: 0.4rem 0.6rem;
+    background: var(--m-surface-2);
+    border-radius: 4px;
+    border-left: 3px solid var(--m-accent);
   }
   
   .match .ctrls {
