@@ -3,6 +3,69 @@ import { randomUUID } from "node:crypto";
 const MAX_PLAYERS = 2;
 const DISCONNECT_FORFEIT_MS = 2 * 60 * 1000;
 
+function createLogger(initialEntries = []) {
+  const entries = initialEntries.map((entry, index) => ({
+    id: entry.id ?? index + 1,
+    turn: entry.turn ?? 0,
+    text: entry.text ?? entry.message ?? "",
+    message: entry.message ?? `Turn ${entry.turn ?? 0} - ${entry.text ?? ""}`,
+  }));
+
+  return {
+    append(turn, text) {
+      const entry = {
+        id: entries.length + 1,
+        turn,
+        text,
+        message: `Turn ${turn} - ${text}`,
+      };
+      entries.push(entry);
+      return entry;
+    },
+    entries() {
+      return entries.map((entry) => ({ ...entry }));
+    },
+  };
+}
+
+function labelCard(card) {
+  if (!card?.cardId) return "";
+  return card.cardName ? `${card.cardId} (${card.cardName})` : card.cardId;
+}
+
+function labelCards(cards = []) {
+  return cards.map(labelCard).filter(Boolean).join(", ");
+}
+
+function formatPublicEvent(event) {
+  switch (event.type) {
+    case "turnStart":
+      return `${event.player}'s turn begins.`;
+    case "draw": {
+      const count = Number(event.count ?? 1);
+      return `${event.player} drew ${count === 1 ? "1 card" : `${count} cards`}.`;
+    }
+    case "play":
+      return `${event.player} played ${labelCard(event.card)} to the ${event.lineName}.`;
+    case "move":
+      return `${event.player} moved ${labelCard(event.card)} to the ${event.lineName}.`;
+    case "attack":
+      return event.target
+        ? `${event.player} attacked ${labelCard(event.target)} with ${labelCard(event.attacker)}.`
+        : `${event.player} attacked with ${labelCard(event.attacker)}.`;
+    case "damage":
+      return `${event.player} took ${event.amount} damage.`;
+    case "reveal":
+      return `${event.player} revealed ${labelCards(event.cards)} from ${event.reason ?? "an effect"}.`;
+    case "effect":
+      return `${labelCard(event.card)} [${event.timing}]: ${event.effectText ?? "Effect resolved."}`;
+    case "publicMove":
+      return `${event.player} moved ${labelCard(event.card)} from ${event.from} to ${event.to}.`;
+    default:
+      return null;
+  }
+}
+
 export class MatchService {
   constructor(onMatchChanged, disconnectGraceMs = DISCONNECT_FORFEIT_MS, {
     createGameState = null,
@@ -20,16 +83,21 @@ export class MatchService {
   }
 
   getMatchState(match) {
-    //Keep internal socket bookkeeping out of the data sent to clients
+    const logEntries = (match.logEntries ?? []).map((entry) => ({ ...entry }));
     return {
-      id: match.id, //Created match id
+      id: match.id,
+      matchId: match.id,
       status: match.status ?? (match.players.length === MAX_PLAYERS ? "ready" : "waiting"),
       matchType: match.matchType ?? "private",
+      turn: match.turn ?? 1,
+      phase: match.phase ?? "setup",
       players: match.players.map(({ id, username, socketIds }) => ({
         id,
         username,
         connected: socketIds.size > 0,
-      })), //Player info remade to send only needed
+      })),
+      logEntries,
+      log: logEntries.map((entry) => entry.message),
       result: match.result,
     };
   }
@@ -103,7 +171,7 @@ export class MatchService {
   //Used to clean up info before sending
   publishChange(match, joinSocketIds = [], leaveSocketIds = [], events = []) {
     this.onMatchChanged?.({
-      match: this.getMatchState(match), //Useses state from above (avoids info that clients shouldnt ahve)
+      match: this.getMatchState(match),
       joinSocketIds,
       leaveSocketIds,
       //Each connected account gets only the view created for that account above
@@ -197,7 +265,6 @@ export class MatchService {
   }
 
   attachSocket(match, socketId, userId, username) {
-    //Find players/deal with multitab connection
     let player = match.players.find((entry) => entry.id === userId);
     if (!player) {
       player = { id: userId, username, socketIds: new Set() };
@@ -211,9 +278,14 @@ export class MatchService {
     this.userMatch.set(userId, match.id);
   }
 
-  createMatchForPlayers(players, matchType = "private") { //Helper to create match
-    //Same creation for public matchmaking and private lobby
-    //Validate everyone before attaching any sockets so partial matches aren't made
+  createMatch(owner) {
+    return this.createMatchForPlayers([
+      { id: owner.id ?? "player1", username: owner.username, socketIds: [] },
+      { id: "player2", username: "Waiting for opponent", socketIds: [] },
+    ]);
+  }
+
+  createMatchForPlayers(players, matchType = "private") {
     if (players.length !== MAX_PLAYERS || new Set(players.map(({ id }) => id)).size !== MAX_PLAYERS) {
       throw new Error("A match requires two different players.");
     }
@@ -245,6 +317,7 @@ export class MatchService {
     //Keep engine state private to the server. getMatchState exposes only match metadata
     match.gameState = this.createGameState?.(players) ?? null;
     this.matches.set(match.id, match);
+
     const joinSocketIds = [];
     for (const [index, player] of players.entries()) {
       for (const socketId of player.socketIds) {
@@ -255,31 +328,51 @@ export class MatchService {
       const matchPlayer = match.players.find((entry) => entry.id === player.id);
       matchPlayer.enginePlayerId = index === 0 ? "player1" : "player2";
     }
+
     this.publishChange(match, joinSocketIds);
     return this.getMatchState(match);
   }
 
-  //Find match via matchmaker
+  getMatch(matchId) {
+    const match = this.matches.get(matchId);
+    return match ? this.getMatchState(match) : null;
+  }
+
+  recordEvent(matchId, event) {
+    const match = this.matches.get(matchId);
+    if (!match) return null;
+
+    const text = formatPublicEvent(event);
+    if (!text) return { error: "Unsupported public match event." };
+
+    const logger = createLogger(match.logEntries);
+    const entry = logger.append(event.turn ?? match.turn ?? 1, text);
+    match.logEntries = logger.entries();
+    match.updatedAt = new Date().toISOString();
+    this.publishChange(match);
+
+    return { view: this.getMatchState(match), entry };
+  }
+
   findPublicMatch(socketId, userId, username, mode = "casual") {
     if (this.userMatch.has(userId) || this.socketMatch.has(socketId)) {
       throw new Error("Your account is already in a match.");
     }
 
     const existingEntry = this.queuedUser.get(userId);
-    if (existingEntry) return { queued: true }; //Saftey probs won't happen
+    if (existingEntry) return { queued: true };
 
     const opponentIndex = this.publicQueue.findIndex(
       (entry) => entry.userId !== userId && entry.mode === mode
     );
     if (opponentIndex === -1) {
-      //No opponent. Waiting/leave this player queued for the next request.
       const entry = { socketId, userId, username, mode };
       this.publicQueue.push(entry);
       this.queuedUser.set(userId, entry);
       return { queued: true };
     }
 
-    const [opponent] = this.publicQueue.splice(opponentIndex, 1); //Remove opponet to prevent matching twice
+    const [opponent] = this.publicQueue.splice(opponentIndex, 1);
     this.queuedUser.delete(opponent.userId);
     const match = this.createMatchForPlayers([
       { id: opponent.userId, username: opponent.username, socketIds: [opponent.socketId] },
@@ -288,7 +381,6 @@ export class MatchService {
     return { queued: false, match };
   }
 
-  //Reconnect the user if the user leaves during match
   reconnectMatch(socketId, userId, username) {
     const matchId = this.userMatch.get(userId);
     const match = matchId ? this.matches.get(matchId) : null;
@@ -300,7 +392,6 @@ export class MatchService {
     return this.getMatchState(match);
   }
 
-  //If user chooses to forfeit
   forfeitUser(userId, reason = "resigned") {
     const matchId = this.userMatch.get(userId);
     const match = matchId ? this.matches.get(matchId) : null;
@@ -340,7 +431,6 @@ export class MatchService {
     player.disconnectTimer = null;
   }
 
-  //Starts a 2 min countdown that auto forfeits after the 2 mins
   startDisconnectTimer(match, player) {
     this.clearDisconnectTimer(player);
     player.disconnectTimer = setTimeout(() => {
@@ -352,7 +442,6 @@ export class MatchService {
     player.disconnectTimer.unref?.();
   }
 
-  //Cancel search
   cancelPublicSearch(socketId, userId) {
     const entry = this.queuedUser.get(userId);
     if (!entry || entry.socketId !== socketId) return false;
@@ -363,7 +452,6 @@ export class MatchService {
   }
 
   leaveSocket(socketId) {
-    //A disconnected searcher should not be in queue
     const queuedUserId = [...this.queuedUser.entries()].find(
       ([, entry]) => entry.socketId === socketId
     )?.[0];
@@ -378,7 +466,6 @@ export class MatchService {
     if (!match || !player) return;
 
     player.socketIds.delete(socketId);
-    //Keep the participant and match record so the same account can reconnect
     if (player.socketIds.size === 0 && match.status !== "completed") {
       this.startDisconnectTimer(match, player);
     }

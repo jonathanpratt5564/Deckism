@@ -6,6 +6,7 @@
 // socket messages and this file can be deleted.
 
 import { cardsById } from "../../../shared/src/cards/index";
+import { formatCard, MatchLogger } from "../../../shared/src/matchLog";
 import type { ApCard, MatchChoice, MatchPrompt, MatchView, SideView, SlotView } from "./matchView";
 
 export type Line = "frontLine" | "energyLine";
@@ -32,11 +33,12 @@ const PHASES = [
 // ---------------- small helpers ----------------
 
 function log(view: MatchView, text: string): MatchView {
-    return { ...view, log: [...view.log, `Turn ${view.turn} · ${text}`] };
+    const logger = new MatchLogger(view.log);
+    return { ...view, log: [...view.log, logger.append(view.turn, text)] };
 }
 
 function nameOf(slot: SlotView): string {
-    return cardsById[slot.cardId]?.name ?? slot.cardId;
+    return formatCard(slot.cardId);
 }
 
 function boardOf(side: SideView): SlotView[] {
@@ -226,7 +228,7 @@ export function playCard(view: MatchView, instanceId: string, line: Line): Engin
         energyActive: view.you.energyActive + gen,
     };
     const lineName = line === "frontLine" ? "front line" : "energy line";
-    const next = log({ ...view, you }, `You played ${card.name} to the ${lineName}.`);
+    const next = log({ ...view, you }, `You played ${formatCard(card.id)} to the ${lineName}.`);
 
     const onPlay = card.effects?.find((e) => e.timing === "onPlay");
     if (!onPlay) return { view: next, pending: null };
@@ -281,10 +283,14 @@ export function submitChoice(view: MatchView, pending: PendingEffect, choice: Ma
         if (effectId === "mainRestSelfGainEnergy") {
             const you = updateSlot(used.you, sourceId, (s) => ({ ...s, active: false }));
             const source = boardOf(view.you).find((s) => s.instanceId === sourceId);
+            const card = source ? cardsById[source.cardId] : undefined;
+            const effectMsg = card?.effectText
+                ? `${nameOf(source!)} [main]: ${card.effectText}`
+                : `${source ? nameOf(source) : "A card"} rested to gain 1 energy this turn.`;
             return {
                 view: log(
                     { ...used, you: { ...you, energyTotal: you.energyTotal + 1, energyActive: you.energyActive + 1 } },
-                    `${source ? nameOf(source) : "A card"} rested to gain 1 energy this turn.`,
+                    effectMsg,
                 ),
                 pending: null,
             };
@@ -315,6 +321,19 @@ export function submitChoice(view: MatchView, pending: PendingEffect, choice: Ma
         const target = boardOf(next.opponent).find((s) => s.instanceId === id);
         if (rule && target) next = rule.apply(next, target);
     }
+
+    const sourceSlot = boardOf(view.you).find((s) => s.instanceId === sourceId)
+        ?? view.you.hand.find((s) => s.instanceId === sourceId)
+        ?? boardOf(view.opponent).find((s) => s.instanceId === sourceId);
+    if (sourceSlot) {
+        const card = cardsById[sourceSlot.cardId];
+        const effect = card?.effects?.find((e) => e.effectId === effectId);
+        const timing = effect?.timing ?? "effect";
+        if (card?.effectText && card.effectText !== "-") {
+            next = log(next, `${nameOf(sourceSlot)} [${timing}]: ${card.effectText}`);
+        }
+    }
+
     return { view: next, pending: null };
 }
 export function canMoveToFront(view: MatchView, instanceId: string): boolean {
