@@ -1,6 +1,10 @@
 import type { MatchLogEntry } from "./matchLog";
 
 export type MatchAction =
+  | { type: "resolveEffect"; choice: import("./effectTypes").EffectChoice }
+  | { type: "activateAbility"; instanceId: string; abilityIndex: number }
+  | { type: "attack"; instanceId: string; targetInstanceId?: string }
+  | { type: "playCard"; instanceId: string; line?: "frontLine" | "energyLine"; raidTargetId?: string }
   | { type: "chooseFirstPlayer"; wantsFirst: boolean }
   | { type: "mulligan"; wantsMulligan: boolean }
   | { type: "advancePhase" }
@@ -15,6 +19,9 @@ export interface MatchActionRequest {
 }
 
 export interface MatchGameView {
+  waitingForEffect?: boolean;
+  pendingEffect?: import("./effectTypes").EffectResolution;
+  availableAbilities?: { instanceId: string; abilityIndex: number; label: string }[];
   version: number;
   phase: string;
   turn: number;
@@ -50,6 +57,8 @@ export interface MatchGameView {
 }
 
 export interface MatchCardView {
+  keywords?: Partial<Record<import("./abilityTypes").KeywordName, number | boolean>>;
+  cannotAttack?: boolean;
   instanceId: string;
   cardId: string;
   bp: number;
@@ -81,7 +90,7 @@ export interface MatchPlayerSummary {
 export interface MatchResult {
   winnerId: string | null;
   loserId: string;
-  reason: "resigned" | "disconnect_timeout";
+  reason: "resigned" | "disconnect_timeout" | "life";
 }
 
 export interface PublicMatchState {

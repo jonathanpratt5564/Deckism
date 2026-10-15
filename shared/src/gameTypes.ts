@@ -18,6 +18,8 @@ export interface PlayerState {      // The state of a player in the game
 };
 
 export interface GameState { // The state of the game, the conditions of the entire field and who is currently making their moves
+    winner?: "player1" | "player2";
+    effects?: import("./effectTypes").EffectRuntime;
     player1: PlayerState;
     player2: PlayerState;
 

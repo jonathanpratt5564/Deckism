@@ -1,19 +1,16 @@
-import { 
-    GameState, 
-    PlayerState
-} from "../../shared/src/gameTypes.js"
+import type { GameState, PlayerState } from "../../shared/src/gameTypes.js";
 
-import { 
-    CardInstance,
-    CardEffectTiming,
-    ModifierDuration 
-} from "../../shared/src/card.js"
+import type { CardInstance, ModifierDuration } from "../../shared/src/card.js";
 
+import type { EffectChoice, EffectResolution, PlayerId } from "./effectResolver";
 import {
-    EffectChoice,
-    EffectResolution,
-    PlayerId,
-    resolveCardEffects
+    resolveCardEffects,
+    refreshContinuousEffects,
+    expireTimedEffects,
+    resolveAbilityQueue,
+    applyCardAction,
+    moveWithEffects,
+    runtime,
 } from "./effectResolver.js";
 
 export interface EffectHandlingContext {
@@ -24,7 +21,8 @@ export interface EffectHandlingContext {
 
 // Shuffle
 
-export function shuffle(deck: CardInstance[]): void { // Self explanatory, randomly swap each card with another card in the deck
+export function shuffle(deck: CardInstance[]): void {
+    // Self explanatory, randomly swap each card with another card in the deck
     for (let i = deck.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [deck[i], deck[j]] = [deck[j], deck[i]];
@@ -33,10 +31,8 @@ export function shuffle(deck: CardInstance[]): void { // Self explanatory, rando
 
 // Draw
 
-export function draw(
-    player: PlayerState, 
-    amount: number
-): void { // Self explanatory, draw a certain amount of cards from the player's deck to their hand
+export function draw(player: PlayerState, amount: number): void {
+    // Self explanatory, draw a certain amount of cards from the player's deck to their hand
     for (let i = 0; i < amount; i++) {
         const card = player.deck[player.deck.length - 1];
 
@@ -47,33 +43,28 @@ export function draw(
 
         move(card, card.location, player.hand, "top");
         state(card, "faceUp");
-
     }
 }
 
-// Mulligan 
+// Mulligan
 
-export function mulligan(
-    player: PlayerState,
-    mulligan: boolean
-): void { // If the player chooses to mulligan, return their hand to the deck, draw 7 new cards, and shuffle the deck
+export function mulligan(player: PlayerState, mulligan: boolean): void {
+    // If the player chooses to mulligan, return their hand to the deck, draw 7 new cards, and shuffle the deck
     if (mulligan) {
         // TODO: should be able to choose order
         //Added ANthony
         // send to bottom
         // Moving cards mutates the hand array, so iterate a copy to move every card.
-        [...player.hand].forEach(card => move(card, card.location, player.deck, "bottom"));
-        draw(player, 7);                     // Draw 7 new cards from top of deck
-        shuffle(player.deck);                  // Shuffle the deck
+        [...player.hand].forEach((card) => move(card, card.location, player.deck, "bottom"));
+        draw(player, 7); // Draw 7 new cards from top of deck
+        shuffle(player.deck); // Shuffle the deck
     }
 }
 
 // Draw Life
 
-export function drawLife(
-    player: PlayerState,
-    amount: number
-): void { // draw a certain amount of cards from the player's deck to their life pile
+export function drawLife(player: PlayerState, amount: number): void {
+    // draw a certain amount of cards from the player's deck to their life pile
     for (let i = 0; i < amount; i++) {
         const card = player.deck[player.deck.length - 1]; // Take card from top of deck
 
@@ -82,8 +73,7 @@ export function drawLife(
             break;
         }
 
-        move(card, card.location, player.life, "top");     // Place card in life pile
-
+        move(card, card.location, player.life, "top"); // Place card in life pile
     }
 }
 
@@ -93,22 +83,17 @@ export function move(
     card: CardInstance,
     from: CardInstance[],
     to: CardInstance[],
-    position: "top" | "bottom"
-): void { 
-    
+    position: "top" | "bottom",
+): void {
     // Find where in "from" the card is
-    const cardIndex = from.findIndex(
-        c => c.instanceId === card.instanceId
-    );
+    const cardIndex = from.findIndex((c) => c.instanceId === card.instanceId);
 
     if (cardIndex === -1) throw new Error("Card not found in source location");
 
     // Remove card from "from"
     const [movedCard] = from.splice(cardIndex, 1);
     // Move card to either top or bottom of "to"
-    (position === "top") 
-    ? to.push(movedCard) 
-    : to.unshift(movedCard);
+    position === "top" ? to.push(movedCard) : to.unshift(movedCard);
     // update location
     card.location = to;
 
@@ -119,16 +104,10 @@ export function move(
 
 export function handleCardEffects(
     source: CardInstance,
-    timing: CardEffectTiming,
-    context: EffectHandlingContext
+    timing: import("../../shared/src/abilityTypes").AbilityTiming,
+    context: EffectHandlingContext,
 ): EffectResolution[] {
-    return resolveCardEffects(
-        context.game,
-        context.controllerId,
-        source,
-        timing,
-        context.choice
-    );
+    return resolveCardEffects(context.game, context.controllerId, source, timing, context.choice);
 }
 
 export function play(
@@ -136,13 +115,12 @@ export function play(
     from: CardInstance[],
     to: CardInstance[],
     active: boolean,
-    effectContext?: EffectHandlingContext
-): EffectResolution[] { // This will handle the main phase of the game, where the active player can perform actions like attacking or using cards
-    
+    effectContext?: EffectHandlingContext,
+): EffectResolution[] {
+    // This will handle the main phase of the game, where the active player can perform actions like attacking or using cards
+
     // Find where in "from" the card is
-    const cardIndex = from.findIndex(
-        c => c.instanceId === card.instanceId
-    );
+    const cardIndex = from.findIndex((c) => c.instanceId === card.instanceId);
 
     if (cardIndex === -1) throw new Error("Card not found in source location");
 
@@ -153,33 +131,74 @@ export function play(
     // update location
     card.location = to;
 
-    (active) 
-    ? state(card, "active") 
-    : state(card, "resting");
+    active ? state(card, "active") : state(card, "resting");
 
-    return effectContext
-        ? handleCardEffects(card, "onPlay", effectContext)
-        : [];
+    if (effectContext) {
+        refreshContinuousEffects(effectContext.game);
+        if (card.playsActive) state(card, "active");
+        if (card.card.type === "Event")
+            runtime(effectContext.game).playedEvents.push({
+                side: effectContext.controllerId,
+                turn: effectContext.game.turn,
+            });
+    }
+    return effectContext ? handleCardEffects(card, "onPlay", effectContext) : [];
 }
 
 // Raid
 
 export function raid(
-
-): void {
-
-
-
+    game: GameState,
+    controllerId: PlayerId,
+    card: CardInstance,
+    target: CardInstance,
+): EffectResolution[] {
+    const context = { game, controllerId, source: card };
+    if (
+        !card.card.raid ||
+        !card.card.raidTarget ||
+        ![...game[controllerId].frontLine, ...game[controllerId].energyLine].includes(target) ||
+        target.card.name !== card.card.raidTarget
+    )
+        throw new Error("Invalid raid target.");
+    applyCardAction(
+        [card],
+        { action: "raidOnto" },
+        {
+            ...context,
+            execution: {
+                sourceInstanceId: card.instanceId,
+                controllerId,
+                abilityIndex: -1,
+                ability: {},
+                steps: [],
+                selected: [target.instanceId],
+                saved: {},
+                did: true,
+            },
+        },
+    );
+    return resolveAbilityQueue(game);
 }
 
-// Scry
-
+// Scry uses the same resumable look step as card abilities.
 export function scry(
-
-): void {
-
-    // update location
-
+    game: GameState,
+    controllerId: PlayerId,
+    source: CardInstance,
+    count: number,
+): EffectResolution[] {
+    runtime(game).queue.push({
+        sourceInstanceId: source.instanceId,
+        controllerId,
+        abilityIndex: -1,
+        ability: {},
+        steps: [{ do: "look", n: count, rest: "arrange" }],
+        selected: [],
+        saved: {},
+        did: false,
+    });
+    return resolveAbilityQueue(game);
 }
 
 // ModifyAp, Bp, EnergyCost, EnergyGen
@@ -188,47 +207,65 @@ export function modify(
     card: CardInstance,
     stat: "ap" | "bp" | "cost" | "gen",
     amount: number,
-    duration: ModifierDuration
+    duration: ModifierDuration,
+    game?: GameState,
 ): void {
     card.statModifiers.push({ stat, value: amount, duration });
+    if (game) refreshContinuousEffects(game);
+    else if (stat === "bp") card.bp += amount;
+    else if (stat === "ap") card.apCost += amount;
+    else if (stat === "cost") card.energyRequired += amount;
+    else card.energyGeneration += amount;
 }
-
 
 // Attack
 
 export function attack(
     card: CardInstance,
-): void {
-    // do something
+    effectContext?: EffectHandlingContext,
+): EffectResolution[] {
+    if (!card.active || card.cannotAttack) throw new Error("This character cannot attack.");
     state(card, "resting");
-    return;
+    return effectContext ? handleCardEffects(card, "whenAttacking", effectContext) : [];
 }
-
 
 // Block
 
 export function block(
     player: PlayerState,
     blocker: CardInstance,
-    attacker: CardInstance
+    attacker: CardInstance,
+    effectContext?: EffectHandlingContext,
 ): void {
-
     // TODO: blocking twice or maybe "next time set to resting, stay active" or something
 
-     (blocker.bp <= attacker.bp) 
-     ? move(blocker, blocker.location, player.sideline, "top") // Losing
-     : state(blocker, "resting");                              // Winning         
+    if (blocker.bp <= attacker.bp) {
+        if (effectContext)
+            moveWithEffects(blocker, player.sideline, "top", {
+                ...effectContext,
+                source: attacker,
+            });
+        else move(blocker, blocker.location, player.sideline, "top");
+    } else {
+        blocker.blocksThisTurn = (blocker.blocksThisTurn ?? 0) + 1;
+        if (!blocker.effectiveKeywords?.doubleBlock || blocker.blocksThisTurn >= 2)
+            state(blocker, "resting");
+    }
+    if (effectContext) resolveAbilityQueue(effectContext.game);
 }
 
 // State: active, frozen, faceUp
 
 export function state(
     card: CardInstance,
-    newState: "active" | "resting" | "frozen" | "unfrozen" | "faceUp" | "faceDown"
-
+    newState: "active" | "resting" | "frozen" | "unfrozen" | "faceUp" | "faceDown",
 ): void {
     switch (newState) {
         case "active":
+            if (card.frozen) {
+                card.frozen = false;
+                return;
+            }
             card.active = true;
             return;
         case "resting":
@@ -249,43 +286,21 @@ export function state(
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // End Turn
 
-export function endTurn(
-    player: PlayerState
-): void {
-
-    
+export function endTurn(player: PlayerState, game?: GameState): void {
+    if (game) expireTimedEffects(game, "end");
     // Active any cards in energy line that are resting and not frozen
     for (const card of player.energyLine) {
-        if (!card.active && !card.frozen) {
+        if (!card.active) {
             state(card, "active");
         }
     }
-    
+
     // Active any cards in front line that are resting and not frozen
 
     for (const card of player.frontLine) {
-        if (!card.active && !card.frozen) {
+        if (!card.active) {
             state(card, "active");
         }
     }
@@ -295,7 +310,7 @@ export function endTurn(
         if (card.faceUp && !card.active) {
             state(card, "active");
         }
-    }   
+    }
 }
 
 // Start Turn
@@ -304,9 +319,9 @@ export function startTurn(
     game: GameState,
     //Added
     player: PlayerState,
-    options: { drawCard?: boolean } = {}
+    options: { drawCard?: boolean } = {},
 ): void {
-    // cleanse 
+    expireTimedEffects(game, "start");
 
     // reset per-turn info
 
@@ -314,7 +329,7 @@ export function startTurn(
     if (game.round === 1 && game.turn === 1) return;
 
     // draw
-    draw(player, 1);
+    if (options.drawCard !== false) draw(player, 1);
 
     // flipAp
     if (game.round === 2 || game.round === 3) {
@@ -323,11 +338,7 @@ export function startTurn(
 }
 
 // Flip AP
-export function flipAp(
-    game: GameState,
-    player: string
-): void {
-
+export function flipAp(game: GameState, player: string): void {
     const firstPlayer = game.firstPlayer === "player1" ? game.player1 : game.player2;
     const secondPlayer = game.secondPlayer === "player1" ? game.player1 : game.player2;
 
@@ -347,10 +358,7 @@ export function flipAp(
 
 // ap
 
-export function ap(
-    player: PlayerState,
-    change: number
-): void {
+export function ap(player: PlayerState, change: number): void {
     if (change === 0) {
         return;
     }
@@ -378,15 +386,7 @@ export function ap(
 
 // Game Over
 
-export function gameOver(): void {
-
-}
-
-
-
-
-
-
+export function gameOver(): void {}
 
 /* 
 

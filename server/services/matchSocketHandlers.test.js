@@ -201,7 +201,7 @@ test("authenticated socket action commits through the engine and rejects stale o
     matchId: publicMatch.id,
     requestId: "unsupported-1",
     expectedVersion: 3,
-    action: { type: "playCard" },
+    action: { type: "unsupportedAction" },
   });
   assert.equal(unsupported.ok, false);
   assert.match(unsupported.error, /not supported/);

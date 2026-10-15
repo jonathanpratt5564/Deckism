@@ -1,3 +1,4 @@
+import { canActivateAbility } from "../../engine/src/effectResolver.ts";
 import { randomUUID } from "node:crypto";
 
 const MAX_PLAYERS = 2;
@@ -67,10 +68,11 @@ function formatPublicEvent(event) {
 }
 
 export class MatchService {
-  constructor(onMatchChanged, disconnectGraceMs = DISCONNECT_FORFEIT_MS, {
-    createGameState = null,
-    processGameAction = null,
-  } = {}) {
+  constructor(
+    onMatchChanged,
+    disconnectGraceMs = DISCONNECT_FORFEIT_MS,
+    { createGameState = null, processGameAction = null } = {},
+  ) {
     this.matches = new Map();
     this.socketMatch = new Map();
     this.userMatch = new Map();
@@ -115,32 +117,71 @@ export class MatchService {
     if (!player || !match.gameState) return null;
 
     const ownState = match.gameState[player.enginePlayerId];
-    const opponentState = match.gameState[player.enginePlayerId === "player1" ? "player2" : "player1"];
+    const opponentState =
+      match.gameState[player.enginePlayerId === "player1" ? "player2" : "player1"];
     const opponent = match.players.find((entry) => entry.id !== player.id);
     //Only send public AP status for the opponent; their hand contents stay private.
     const toApView = (cards) => cards.map(({ faceUp, active }) => ({ faceUp, active }));
-    const toBoardView = (cards) => cards.map(({ instanceId, card, bp, energyGeneration, active }) => ({
-      instanceId,
-      cardId: card.id,
-      bp,
-      gen: energyGeneration,
-      active,
-    }));
+    const toBoardView = (cards) =>
+      cards.map(
+        ({ instanceId, card, bp, energyGeneration, active, effectiveKeywords, cannotAttack }) => ({
+          keywords: effectiveKeywords,
+          cannotAttack,
+          instanceId,
+          cardId: card.id,
+          bp,
+          gen: energyGeneration,
+          active,
+        }),
+      );
     const energyTotals = (cards) => ({
-      energyActive: cards.filter((card) => card.active).reduce((total, card) => total + card.energyGeneration, 0),
+      energyActive: cards
+        .filter((card) => card.active)
+        .reduce((total, card) => total + card.energyGeneration, 0),
       energyTotal: cards.reduce((total, card) => total + card.energyGeneration, 0),
     });
 
     return {
+      // The pending prompt can contain a private hand or looked-at deck cards.
+      // Only the designated chooser receives it, including on reconnect.
+      pendingEffect:
+        match.gameState.effects?.pending?.choiceController === player.enginePlayerId
+          ? structuredClone(match.gameState.effects.pending)
+          : undefined,
+      waitingForEffect: !!match.gameState.effects?.pending,
+      availableAbilities: match.gameState.effects?.pending
+        ? []
+        : [...ownState.frontLine, ...ownState.energyLine].flatMap((source) =>
+            (source.card.abilities ?? []).flatMap((ability, abilityIndex) =>
+              ability.timing === "main" &&
+              match.gameState.activePlayer === player.enginePlayerId &&
+              match.gameState.gamePhase.startsWith("main") &&
+              canActivateAbility(source, abilityIndex, {
+                game: match.gameState,
+                source,
+                controllerId: player.enginePlayerId,
+              })
+                ? [
+                    {
+                      instanceId: source.instanceId,
+                      abilityIndex,
+                      label: `${source.card.name}: ability ${abilityIndex + 1}`,
+                    },
+                  ]
+                : [],
+            ),
+          ),
       version: match.gameVersion,
       phase: match.gameState.gamePhase,
       turn: match.gameState.turn,
       yourTurn: match.gameState.activePlayer === player.enginePlayerId,
-      canChooseFirstPlayer: match.gameState.gamePhase === "decideFirstPlayer"
-        && match.gameState.activePlayer === player.enginePlayerId,
-      canMulligan: (match.gameState.gamePhase === "mulliganFirstPlayer"
-        || match.gameState.gamePhase === "mulliganSecondPlayer")
-        && match.gameState.activePlayer === player.enginePlayerId,
+      canChooseFirstPlayer:
+        match.gameState.gamePhase === "decideFirstPlayer" &&
+        match.gameState.activePlayer === player.enginePlayerId,
+      canMulligan:
+        (match.gameState.gamePhase === "mulliganFirstPlayer" ||
+          match.gameState.gamePhase === "mulliganSecondPlayer") &&
+        match.gameState.activePlayer === player.enginePlayerId,
       // Send the user's entire hand, but only public board cards for either player.
       you: {
         name: player.username,
@@ -184,11 +225,13 @@ export class MatchService {
       //Each connected account gets only the view created for that account above
       gameUpdates: match.players.flatMap((player) => {
         if (!player.socketIds.size || !match.gameState) return [];
-        return [{
-          socketIds: [...player.socketIds],
-          view: this.getPlayerGameView(match, player.id),
-          events,
-        }];
+        return [
+          {
+            socketIds: [...player.socketIds],
+            view: this.getPlayerGameView(match, player.id),
+            events,
+          },
+        ];
       }),
     });
   }
@@ -198,7 +241,12 @@ export class MatchService {
     const match = this.matches.get(request?.matchId);
     const player = match?.players.find((entry) => entry.id === userId);
     if (!match || !player) {
-      return Promise.resolve({ ok: false, requestId: request?.requestId ?? "", version: -1, error: "You are not a participant in this match." });
+      return Promise.resolve({
+        ok: false,
+        requestId: request?.requestId ?? "",
+        version: -1,
+        error: "You are not a participant in this match.",
+      });
     }
 
     //All actions for a match run in order, including calls that arrive in the same event-loop turn.
@@ -229,10 +277,24 @@ export class MatchService {
     if (cached) return cached;
 
     // Reject stale clients before asking the engine to change anything
-    if (!Number.isSafeInteger(request.expectedVersion)) return reject("A valid match version is required.");
-    if (request.expectedVersion !== match.gameVersion) return this.rememberAction(match, player.id, requestId, reject("This action is based on an old match state."));
-    if (!match.gameState || !this.processGameAction) return this.rememberAction(match, player.id, requestId, reject("Game actions are not available yet."));
-    if (match.status !== "ready") return this.rememberAction(match, player.id, requestId, reject("This match is not active."));
+    if (!Number.isSafeInteger(request.expectedVersion))
+      return reject("A valid match version is required.");
+    if (request.expectedVersion !== match.gameVersion)
+      return this.rememberAction(
+        match,
+        player.id,
+        requestId,
+        reject("This action is based on an old match state."),
+      );
+    if (!match.gameState || !this.processGameAction)
+      return this.rememberAction(
+        match,
+        player.id,
+        requestId,
+        reject("Game actions are not available yet."),
+      );
+    if (match.status !== "ready")
+      return this.rememberAction(match, player.id, requestId, reject("This match is not active."));
 
     try {
       //Engine mutators change their input
@@ -240,7 +302,12 @@ export class MatchService {
       const candidate = structuredClone(match.gameState);
       const result = await this.processGameAction(candidate, player.enginePlayerId, request.action);
       if (result?.ok === false) {
-        return this.rememberAction(match, player.id, requestId, reject(result.error ?? "The engine rejected this action."));
+        return this.rememberAction(
+          match,
+          player.id,
+          requestId,
+          reject(result.error ?? "The engine rejected this action."),
+        );
       }
 
       match.gameState = result?.gameState ?? candidate;
@@ -248,6 +315,24 @@ export class MatchService {
       match.gameVersion += 1;
       for (const event of result?.events ?? []) {
         this.appendLog(match, event);
+      }
+      const leaveSocketIds = [];
+      if (match.gameState.gamePhase === "gameOver" && match.gameState.winner) {
+        const winner = match.players.find(
+          (entry) => entry.enginePlayerId === match.gameState.winner,
+        );
+        const loser = match.players.find((entry) => entry !== winner);
+        match.status = "completed";
+        match.result = { winnerId: winner.id, loserId: loser.id, reason: "life" };
+        this.appendLog(match, `${winner.username} won the match.`);
+        for (const participant of match.players) {
+          this.clearDisconnectTimer(participant);
+          this.userMatch.delete(participant.id);
+          for (const socketId of participant.socketIds) {
+            this.socketMatch.delete(socketId);
+            leaveSocketIds.push(socketId);
+          }
+        }
       }
       const response = {
         ok: true,
@@ -257,10 +342,15 @@ export class MatchService {
         events: result?.events ?? [],
       };
       this.rememberAction(match, player.id, requestId, response);
-      this.publishChange(match, [], [], response.events);
+      this.publishChange(match, [], leaveSocketIds, response.events);
       return response;
     } catch (error) {
-      return this.rememberAction(match, player.id, requestId, reject(error.message || "The engine rejected this action."));
+      return this.rememberAction(
+        match,
+        player.id,
+        requestId,
+        reject(error.message || "The engine rejected this action."),
+      );
     }
   }
 
@@ -296,7 +386,10 @@ export class MatchService {
   }
 
   createMatchForPlayers(players, matchType = "private") {
-    if (players.length !== MAX_PLAYERS || new Set(players.map(({ id }) => id)).size !== MAX_PLAYERS) {
+    if (
+      players.length !== MAX_PLAYERS ||
+      new Set(players.map(({ id }) => id)).size !== MAX_PLAYERS
+    ) {
       throw new Error("A match requires two different players.");
     }
 
@@ -380,7 +473,7 @@ export class MatchService {
     if (existingEntry) return { queued: true };
 
     const opponentIndex = this.publicQueue.findIndex(
-      (entry) => entry.userId !== userId && entry.mode === mode
+      (entry) => entry.userId !== userId && entry.mode === mode,
     );
     if (opponentIndex === -1) {
       const entry = { socketId, userId, username, mode };
@@ -391,10 +484,13 @@ export class MatchService {
 
     const [opponent] = this.publicQueue.splice(opponentIndex, 1);
     this.queuedUser.delete(opponent.userId);
-    const match = this.createMatchForPlayers([
-      { id: opponent.userId, username: opponent.username, socketIds: [opponent.socketId] },
-      { id: userId, username, socketIds: [socketId] },
-    ], mode);
+    const match = this.createMatchForPlayers(
+      [
+        { id: opponent.userId, username: opponent.username, socketIds: [opponent.socketId] },
+        { id: userId, username, socketIds: [socketId] },
+      ],
+      mode,
+    );
     return { queued: false, match };
   }
 
@@ -569,7 +665,7 @@ export class MatchService {
 
   leaveSocket(socketId) {
     const queuedUserId = [...this.queuedUser.entries()].find(
-      ([, entry]) => entry.socketId === socketId
+      ([, entry]) => entry.socketId === socketId,
     )?.[0];
     if (queuedUserId) this.cancelPublicSearch(socketId, queuedUserId);
 

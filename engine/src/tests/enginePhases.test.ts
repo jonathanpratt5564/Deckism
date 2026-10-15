@@ -107,15 +107,15 @@ describe('engine phase progression', () => {
 
     expect(game.gamePhase).toBe('drawSecondPlayer')
     expect(game.activePlayer).toBe('player2')
-    expect(game.turn).toBe(1)
-    expect(game.round).toBe(0)
+    expect(game.turn).toBe(2)
+    expect(game.round).toBe(1)
 
     game.gamePhase = 'endSecondPlayer'
     nextPhase(game)
 
     expect(game.gamePhase).toBe('drawFirstPlayer')
     expect(game.activePlayer).toBe('player1')
-    expect(game.turn).toBe(2)
-    expect(game.round).toBe(1)
+    expect(game.turn).toBe(3)
+    expect(game.round).toBe(2)
   })
 })

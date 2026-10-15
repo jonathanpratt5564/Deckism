@@ -4,8 +4,9 @@
   "description": "'client/' - game ui incoming",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "demo:game": "tsc && node dist/engine/src/tests/terminalGameDemo.js"
+    "test": "vitest run --config engine/vitest.config.mts",
+    "demo:game": "tsc && node dist/engine/src/tests/terminalGameDemo.js",
+    "test:socket": "npm --prefix server test"
   },
   "repository": {
     "type": "git",
