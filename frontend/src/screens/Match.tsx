@@ -667,24 +667,6 @@ function Match() {
                                 </>
                             )}
                             {serverError && <p className="prompt-error">{serverError}</p>}
-                            <div className="prompt-actions">
-                                {connectionStatus === "disconnected" && (
-                                    <button className="mbtn" onClick={() => socket.connect()}>
-                                        Reconnect
-                                    </button>
-                                )}
-                                {serverMatch?.status !== "completed" && (
-                                    <button
-                                        className="mbtn"
-                                        onClick={forfeitServerMatch}
-                                        disabled={forfeiting || connectionStatus !== "connected"}
-                                    >
-                                        {forfeiting ? "Forfeiting..." : "Concede"}
-                                    </button>
-                                )}
-                            </>
-                        )}
-                        {serverError && <p className="prompt-error">{serverError}</p>}
                         {serverMatch?.status === "completed" ? renderRematchActions() : (
                             <div className="prompt-actions">
                                 {connectionStatus === "disconnected" && (
@@ -701,7 +683,8 @@ function Match() {
                         )}
                     </section>
                     <p className="match-session-note">The server connection is active. Game actions will be enabled when server-side gameplay is connected.</p>
-                </main> : (
+                </main>
+                ) : (
                     <>
                         <div className="phasebar">
                             {["draw", "move", "main", "attack", "end"].map((phase) => (
@@ -1071,36 +1054,6 @@ function Match() {
                                             </div>
                                         )}
                                     {serverError && <p className="prompt-error">{serverError}</p>}
-                                    <div className="prompt-actions">
-                                        {connectionStatus === "disconnected" && (
-                                            <button
-                                                className="mbtn"
-                                                onClick={() => socket.connect()}
-                                            >
-                                                Reconnect
-                                            </button>
-                                        )}
-                                        {serverMatch?.status !== "completed" && (
-                                            <button
-                                                className="mbtn"
-                                                onClick={forfeitServerMatch}
-                                                disabled={
-                                                    forfeiting || connectionStatus !== "connected"
-                                                }
-                                            >
-                                                {forfeiting ? "Forfeiting..." : "Concede"}
-                                            </button>
-                                        )}
-                                        {serverMatch?.status === "completed" && (
-                                            <button
-                                                className="mbtn primary"
-                                                onClick={() => navigate("/lobbies")}
-                                            >
-                                                Return to Play
-                                            </button>
-                                        </div>
-                                    )}
-                                {serverError && <p className="prompt-error">{serverError}</p>}
                                 {serverMatch?.status === "completed" ? renderRematchActions() : (
                                     <div className="prompt-actions">
                                         {connectionStatus === "disconnected" && <button className="mbtn" onClick={() => socket.connect()}>Reconnect</button>}
@@ -1128,30 +1081,6 @@ function Match() {
                             </section>
                         </aside>
                     </div>
-                                        )}
-                                    </div>
-                                </section>
-                                <details className="panel match-player-status">
-                                    <summary>Player connections</summary>
-                                    <ul>
-                                        {serverMatch?.players.map((player) => (
-                                            <li key={player.id}>
-                                                {player.username}:{" "}
-                                                {player.connected ? "Connected" : "Disconnected"}
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </details>
-                                <section className="panel log">
-                                    <div className="panel-title">Match Log</div>
-                                    <ul className="log-list">
-                                        {[...onlineView.log].reverse().map((entry, index) => (
-                                            <li key={index}>{entry}</li>
-                                        ))}
-                                    </ul>
-                                </section>
-                            </aside>
-                        </div>
                     </>
                 )}
             </div>
