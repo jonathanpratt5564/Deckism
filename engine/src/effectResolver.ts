@@ -1,566 +1,1293 @@
-import {
-    Modifier
-} from "../../shared/src/card.js";
+// Interpret the shared ability data. Choices pause a serializable queue, so completed steps never replay.
 import type {
-    CardEffect,
-    CardEffectId,
-    CardEffectTiming,
-    CardInstance
-} from "../../shared/src/card.js";
-import type { GameState, PlayerState } from "../../shared/src/gameTypes.js";
-
-import {
-    ap,
-    draw,
-    modify,
-    move,
-    state
-} from "./gameActions.js";
-
-export type PlayerId = "player1" | "player2";
-
-export interface EffectChoice {
-    targetInstanceIds?: string[];
-    option?: string;
-    options?: string[];
-    stage?: string;
-}
-
-export interface EffectResolution {
-    effectId: CardEffectId;
-    timing: CardEffectTiming;
-    status:
-        | "resolved"
-        | "notImplemented"
-        | "requiresTarget"
-        | "requiresChoice"
-        | "invalidChoice";
-    message?: string;
-    targetInstanceIds?: string[];
-    minimumTargets?: number;
-    maximumTargets?: number;
-    optional?: boolean;
-    choices?: { id: string; label: string }[];
-    choiceCards?: CardInstance[];
-    effectIndex?: number;
-    resumeStage?: string;
-    resumeOptions?: string[];
-    choiceController?: PlayerId;
-}
+    Ability,
+    CardAction,
+    CardFilter,
+    Condition,
+    ContinuousMod,
+    Duration,
+    Side,
+    Step,
+    TargetRef,
+    Value,
+    ZoneName,
+} from "../../shared/src/abilityTypes";
+import type { CardInstance } from "../../shared/src/card";
+import type { GameState, PlayerState } from "../../shared/src/gameTypes";
+import type {
+    AbilityExecution,
+    EffectChoice,
+    EffectResolution,
+    PlayerId,
+} from "../../shared/src/effectTypes";
+import { SHARED_TRIGGERS } from "../../shared/src/triggers";
+import { move, state } from "./gameActions";
+export type { EffectChoice, EffectResolution, PlayerId } from "../../shared/src/effectTypes";
 
 export interface EffectContext {
     game: GameState;
     controllerId: PlayerId;
-    controller: PlayerState;
-    opponent: PlayerState;
     source: CardInstance;
-    effect: CardEffect;
-    choice: EffectChoice;
+    execution?: AbilityExecution;
 }
-
-export type EffectHandler = (context: EffectContext) => EffectResolution;
-
-function resolved(context: EffectContext): EffectResolution {
-    return {
-        effectId: context.effect.effectId,
-        timing: context.effect.timing,
-        status: "resolved"
-    };
-}
-
-function notImplemented(effectId: CardEffectId): EffectHandler {
-    return (context) => ({
-        effectId,
-        timing: context.effect.timing,
-        status: "notImplemented",
-        message: `No engine handler has been implemented for ${effectId}.`
+const seats: PlayerId[] = ["player1", "player2"];
+const zones = [
+    "deck",
+    "hand",
+    "life",
+    "frontLine",
+    "energyLine",
+    "sideline",
+    "removal",
+    "event",
+    "ap",
+] as const;
+export function runtime(game: GameState) {
+    return (game.effects ??= {
+        queue: [],
+        used: [],
+        history: [],
+        playedEvents: [],
+        timed: [],
+        nextId: 1,
     });
 }
-
-function getPlayers(
-    game: GameState,
-    controllerId: PlayerId
-): { controller: PlayerState; opponent: PlayerState } {
-    return controllerId === "player1"
-        ? { controller: game.player1, opponent: game.player2 }
-        : { controller: game.player2, opponent: game.player1 };
-}
-
 export function getPlayerId(game: GameState, player: PlayerState): PlayerId {
-    if (player === game.player1) return "player1";
-    if (player === game.player2) return "player2";
-    throw new Error("Player is not part of this game.");
+    const id = seats.find((id) => game[id] === player);
+    if (!id) throw new Error("Player is not part of this game.");
+    return id;
 }
-
-function effectEnabled(source: CardInstance, effect: CardEffect): boolean {
-    return !effect.requiresRaid || source.raided === true;
+export function allInstances(game: GameState): CardInstance[] {
+    return seats.flatMap((id) => zones.flatMap((zone) => game[id][zone]));
 }
-
-export function nameMatches(cardName: string, expectedName: string): boolean {
-    return cardName.toLowerCase().includes(expectedName.toLowerCase());
+export function findInstance(game: GameState, id: string): CardInstance {
+    const card = allInstances(game).find((card) => card.instanceId === id);
+    if (!card) throw new Error("Ability source or target no longer exists.");
+    return card;
 }
-
+function owner(game: GameState, card: CardInstance): PlayerId {
+    const id = seats.find((id) => zones.some((zone) => game[id][zone].includes(card)));
+    if (!id) throw new Error("Card does not belong to this game.");
+    return id;
+}
+function sideId(side: Side, context: EffectContext): PlayerId {
+    return side === "self"
+        ? context.controllerId
+        : context.controllerId === "player1"
+          ? "player2"
+          : "player1";
+}
+export function nameMatches(name: string, expected: string): boolean {
+    return name.toLowerCase() === expected.toLowerCase();
+}
 export function hasCharacter(player: PlayerState, name: string): boolean {
-    return [...player.frontLine, ...player.energyLine].some((card) =>
-        card.card.type === "Character" &&
-        nameMatches(card.card.name, name)
+    return [...player.frontLine, ...player.energyLine].some(
+        (card) => card.card.type === "Character" && nameMatches(card.card.name, name),
     );
 }
-
-function areaCards(player: PlayerState): CardInstance[] {
-    return [...player.frontLine, ...player.energyLine, ...player.event];
-}
-
-function characterCards(cards: CardInstance[]): CardInstance[] {
-    return cards.filter((card) => card.card.type === "Character");
-}
-
-function charactersWithMaxBp(cards: CardInstance[], maxBp: number): CardInstance[] {
-    return characterCards(cards).filter((card) => card.bp <= maxBp);
-}
-
-function charactersWithMinBp(cards: CardInstance[], minBp: number): CardInstance[] {
-    return characterCards(cards).filter((card) => card.bp >= minBp);
-}
-
-function moveTargets(
-    targets: CardInstance[],
-    to: CardInstance[],
-    position: "top" | "bottom"
-): void {
-    for (const target of targets) {
-        move(target, target.location, to, position);
-    }
-}
-
-function sidelineTopDeck(player: PlayerState): void {
-    const card = player.deck[player.deck.length - 1];
-    if (card) move(card, card.location, player.sideline, "top");
-}
-
-function fingerCount(player: PlayerState): number {
-    return player.sideline.filter((card) =>
-        card.card.effects?.some((effect) => effect.effectId === "sukunaFinger") ||
-        nameMatches(card.card.name, "Sukuna's Finger")
-    ).length;
-}
-
-function chooseTargets(
+export function getZoneCards(
+    side: Side,
+    names: ZoneName[],
     context: EffectContext,
-    candidates: CardInstance[],
-    minimumTargets: number,
-    maximumTargets: number,
-    message: string,
-    apply: (targets: CardInstance[]) => void
-): EffectResolution {
-    if (candidates.length === 0 && minimumTargets === 0) return resolved(context);
-    if (context.choice.option === "skip" && minimumTargets === 0) return resolved(context);
-
-    const targetIds = context.choice.targetInstanceIds;
-    if (targetIds === undefined) {
-        return {
-            effectId: context.effect.effectId,
-            timing: context.effect.timing,
-            status: "requiresTarget",
-            targetInstanceIds: candidates.map((card) => card.instanceId),
-            minimumTargets,
-            maximumTargets,
-            optional: minimumTargets === 0,
-            message
-        };
-    }
-
-    if (
-        targetIds.length < minimumTargets ||
-        targetIds.length > maximumTargets ||
-        new Set(targetIds).size !== targetIds.length
-    ) {
-        return {
-            effectId: context.effect.effectId,
-            timing: context.effect.timing,
-            status: "invalidChoice",
-            message: `Choose between ${minimumTargets} and ${maximumTargets} legal targets.`
-        };
-    }
-
-    const selected = targetIds.map((id) => candidates.find((card) => card.instanceId === id));
-    if (selected.some((card) => !card)) {
-        return {
-            effectId: context.effect.effectId,
-            timing: context.effect.timing,
-            status: "invalidChoice",
-            message: "The selected card is not a legal effect target."
-        };
-    }
-
-    apply(selected as CardInstance[]);
-    return resolved(context);
+): CardInstance[] {
+    const player = context.game[sideId(side, context)];
+    return [
+        ...new Set(
+            names.flatMap((zone) =>
+                zone === "area" ? [...player.frontLine, ...player.energyLine] : player[zone],
+            ),
+        ),
+    ];
 }
-
-const optionalDrawOne: EffectHandler = (context) => {
-    if (context.choice.option === undefined) {
-        return {
-            effectId: context.effect.effectId,
-            timing: context.effect.timing,
-            status: "requiresChoice",
-            message: "Draw 1 card?",
-            choices: [
-                { id: "yes", label: "Yes" },
-                { id: "no", label: "No" }
-            ]
-        };
+function compare(a: number, op: "<=" | ">=" | "==" | "<", b: number): boolean {
+    return op === "<=" ? a <= b : op === ">=" ? a >= b : op === "==" ? a === b : a < b;
+}
+export function evaluateValue(value: Value, context: EffectContext): number {
+    if (typeof value === "number") return value;
+    if ("if" in value)
+        return evaluateValue(
+            evaluateCondition(value.if, context) ? value.then : value.else,
+            context,
+        );
+    return (
+        getZoneCards(value.count.side, value.count.zones, context).filter((card) =>
+            matchesCardFilter(card, value.count.filter, context),
+        ).length *
+            value.times +
+        (value.plus ?? 0)
+    );
+}
+export function matchesCardFilter(
+    card: CardInstance,
+    filter: CardFilter = {},
+    context: EffectContext,
+): boolean {
+    const range = (n: number, bounds?: { min?: Value; max?: Value }) =>
+        !bounds ||
+        ((bounds.min === undefined || n >= evaluateValue(bounds.min, context)) &&
+            (bounds.max === undefined || n <= evaluateValue(bounds.max, context)));
+    return (
+        (!filter.types || filter.types.includes(card.card.type)) &&
+        (!filter.colors || filter.colors.some((color) => color === card.card.color)) &&
+        (!filter.names || filter.names.some((name) => nameMatches(card.card.name, name))) &&
+        (!filter.traits || filter.traits.some((trait) => card.card.traits?.includes(trait))) &&
+        range(card.bp, filter.bp) &&
+        range(card.card.baseBp ?? 0, filter.originalBp) &&
+        range(card.energyRequired, filter.energy) &&
+        (!filter.state || card.active === (filter.state === "active")) &&
+        (!filter.other || card !== context.source) &&
+        (!filter.notTriggers || !filter.notTriggers.includes(card.card.trigger ?? "")) &&
+        (!filter.onLine || context.game[owner(context.game, card)][filter.onLine].includes(card)) &&
+        (!filter.raidTargetOfSource ||
+            (card.card.type === "Character" &&
+                nameMatches(card.card.name, context.source.card.raidTarget ?? "")))
+    );
+}
+export function evaluateCondition(cond: Condition, context: EffectContext): boolean {
+    const game = context.game;
+    switch (cond.condition) {
+        case "and":
+            return cond.all.every((c) => evaluateCondition(c, context));
+        case "or":
+            return cond.any.some((c) => evaluateCondition(c, context));
+        case "count":
+            return compare(
+                getZoneCards(cond.spec.side, cond.spec.zones, context).filter((card) =>
+                    matchesCardFilter(card, cond.spec.filter, context),
+                ).length,
+                cond.op,
+                evaluateValue(cond.n, context),
+            );
+        case "life":
+        case "deck":
+            return compare(
+                game[sideId(cond.side, context)][cond.condition].length,
+                cond.op,
+                evaluateValue(cond.n, context),
+            );
+        case "selfIn":
+            return game[context.controllerId][cond.zone].includes(context.source);
+        case "selfState":
+            return context.source.active === (cond.state === "active");
+        case "did":
+            return context.execution?.did ?? false;
+        case "history":
+            return compare(
+                runtime(game).history.filter(
+                    (h) =>
+                        h.turn === game.turn &&
+                        h.key === cond.key &&
+                        h.side === sideId(cond.side, context) &&
+                        h.caused === sideId(cond.caused, context),
+                ).length,
+                cond.op,
+                cond.n,
+            );
+        case "playedEventThisTurn":
+            return runtime(game).playedEvents.some(
+                (h) => h.turn === game.turn && h.side === context.controllerId,
+            );
+        case "sentToSidelineThisTurn":
+            return runtime(game).history.some(
+                (h) => h.turn === game.turn && h.side === context.controllerId,
+            );
+        case "meetsEnergy":
+            return (
+                game[context.controllerId].energyLine.reduce(
+                    (n, card) => n + card.energyGeneration,
+                    0,
+                ) >= context.source.energyRequired
+            );
     }
-
-    if (context.choice.option === "yes") draw(context.controller, 1);
-    if (context.choice.option === "yes" || context.choice.option === "no") return resolved(context);
-
-    return {
-        effectId: context.effect.effectId,
-        timing: context.effect.timing,
-        status: "invalidChoice",
-        message: "Choose yes or no."
-    };
-};
-
-/*
-    The updated vision for effect handlers is that each ID in here has a script, that runs
-    through a series of the smaller building block functions, like draw, move, modify, etc.
-    I don't think all the common building block functions are consolidated into one place, will need
-    to sort later - Jonathan
-
-*/
-export const effectHandlers: Partial<Record<CardEffectId, EffectHandler>> = {
-    gain1000BPIfSukunaFingerOnYourTurn: (context) => {
-        if (context.game.activePlayer === context.controllerId && fingerCount(context.controller) >= 1) {
-            modify(context.source, "bp", 1000, "yourTurn");
-        }
-
-        return resolved(context);
-    },
-    impactIfTwoSukunaFingersOnYourTurn: (context) => {
-        if (context.game.activePlayer === context.controllerId && fingerCount(context.controller) >= 2) {
-            context.source.card.numericModifiers.set(Modifier.Impact, 1);
-        }
-
-        return resolved(context);
-    },
-    drawOnPlay: (context) => {
-        draw(context.controller, 1);
-        return resolved(context);
-    },
-    drawOnSideline: (context) => {
-        draw(context.controller, 1);
-        return resolved(context);
-    },
-    drawOnAttack: (context) => {
-        draw(context.controller, 1);
-        return resolved(context);
-    },
-    drawTwoAndSidelineOnPlay: (context) => {
-        if (context.choice.targetInstanceIds === undefined) {
-            draw(context.controller, 2);
-        }
-
-        return chooseTargets(
-            context,
-            context.controller.hand,
-            1,
-            1,
-            "Choose 1 card from your hand to place in the Outside Area.",
-            (targets) => moveTargets(targets, context.controller.sideline, "top")
+}
+export function resolveTargetRef(target: TargetRef, context: EffectContext): CardInstance[] {
+    return target.ref === "self"
+        ? [context.source]
+        : target.ref === "saved"
+          ? (context.execution?.saved[target.key] ?? []).map((id) => findInstance(context.game, id))
+          : target.ref === "selected"
+            ? (context.execution?.selected ?? []).map((id) => findInstance(context.game, id))
+            : getZoneCards(target.side, target.zones, context).filter((card) =>
+                  matchesCardFilter(card, target.filter, context),
+              );
+}
+function eligible(ability: Ability, context: EffectContext): boolean {
+    const player = context.game[context.controllerId];
+    const inArea = [...player.frontLine, ...player.energyLine].includes(context.source);
+    return (
+        (!ability.requiresRaid || context.source.raided === true) &&
+        (!ability.turn ||
+            (context.game.activePlayer === context.controllerId) === (ability.turn === "self")) &&
+        (ability.zone === "hand"
+            ? player.hand.includes(context.source)
+            : ability.timing === "trigger" ||
+              ability.timing === "whenSidelined" ||
+              inArea ||
+              (ability.timing === "onPlay" && player.event.includes(context.source))) &&
+        (!ability.condition || evaluateCondition(ability.condition, context))
+    );
+}
+export function canActivateAbility(
+    source: CardInstance,
+    index: number,
+    context: EffectContext,
+): boolean {
+    const ability = source.card.abilities?.[index];
+    return (
+        !!ability &&
+        eligible(ability, context) &&
+        (!ability.oncePerTurn ||
+            !runtime(context.game).used.includes(`${source.instanceId}:${index}`)) &&
+        (ability.costs ?? []).every((cost) =>
+            cost.cost === "restSelf"
+                ? source.active
+                : [
+                      ...context.game[context.controllerId].frontLine,
+                      ...context.game[context.controllerId].energyLine,
+                  ].includes(source),
+        )
+    );
+}
+export function payAbilityCosts(ability: Ability, context: EffectContext): void {
+    for (const cost of ability.costs ?? []) {
+        if (cost.cost === "restSelf") state(context.source, "resting");
+        else
+            moveWithEffects(
+                context.source,
+                context.game[context.controllerId].sideline,
+                "top",
+                context,
+            );
+    }
+}
+export function recordEffectHistory(
+    card: CardInstance,
+    to: CardInstance[],
+    context: EffectContext,
+): void {
+    const id = owner(context.game, card),
+        player = context.game[id];
+    if (to === player.sideline && (card.location === player.hand || card.location === player.deck))
+        runtime(context.game).history.push({
+            key: card.location === player.hand ? "handToSideline" : "deckToSideline",
+            side: id,
+            caused: context.controllerId,
+            turn: context.game.turn,
+        });
+}
+export function moveWithEffects(
+    card: CardInstance,
+    to: CardInstance[],
+    position: "top" | "bottom",
+    context: EffectContext,
+): void {
+    const id = owner(context.game, card),
+        player = context.game[id];
+    const wasArea = [...player.frontLine, ...player.energyLine].includes(card);
+    recordEffectHistory(card, to, context);
+    move(card, card.location, to, position);
+    if (wasArea && ![player.frontLine, player.energyLine].includes(to)) {
+        card.statModifiers = [];
+        card.frozen = false;
+        runtime(context.game).timed = runtime(context.game).timed.filter(
+            (effect) => effect.targetId !== card.instanceId,
         );
-    },
-    playSetToActive: (context) => {
-        state(context.source, "active");
-        return resolved(context);
-    },
-    domainExpansion: (context) => {
-        ap(context.controller, 2);
-        return resolved(context);
-    },
-    sidelineTopDeckOnPlay: (context) => {
-        sidelineTopDeck(context.controller);
-        return resolved(context);
-    },
-    optionalSidelineTopDeckOnAttack: (context) => {
-        sidelineTopDeck(context.controller);
-        return resolved(context);
-    },
-    drawOnPlayIfNanami: (context) => {
-        if (hasCharacter(context.controller, "Nanami")) {
-            draw(context.controller, 1);
-        }
-
-        return resolved(context);
-    },
-    drawAndSidelineOnPlay: (context) => {
-        if (context.choice.targetInstanceIds === undefined) {
-            draw(context.controller, 1);
-        }
-
-        return chooseTargets(
-            context,
-            context.controller.hand,
-            1,
-            1,
-            "Choose 1 card from your hand to place in the Outside Area.",
-            (targets) => moveTargets(targets, context.controller.sideline, "top")
-        );
-    },
-    drawAndSidelineOnAttack: (context) => {
-        if (context.choice.targetInstanceIds === undefined) {
-            draw(context.controller, 1);
-        }
-
-        return chooseTargets(
-            context,
-            context.controller.hand,
-            1,
-            1,
-            "Choose 1 card from your hand to place in the Outside Area.",
-            (targets) => moveTargets(targets, context.controller.sideline, "top")
-        );
-    },
-    minus1000BPOnPlay: (context) => chooseTargets(
-        context,
-        charactersWithMinBp(areaCards(context.opponent), 1500),
-        0,
-        1,
-        "Choose up to 1 opposing character with at least 1500 BP to give -1000 BP.",
-        (targets) => {
-            for (const target of targets) {
-                modify(target, "bp", -1000, "thisTurn");
+        if (card.stackedInstances?.length) {
+            for (const stacked of card.stackedInstances) {
+                stacked.cardStack = undefined;
+                stacked.stackedInstances = undefined;
+                stacked.statModifiers = [];
+                stacked.raided = false;
+                stacked.location = player.sideline;
+                player.sideline.push(stacked);
             }
+            card.stackedInstances = undefined;
         }
-    ),
-    bounceOnPlay: (context) => {
-        const candidates = areaCards(context.controller).filter(
-            (card) =>
-                card.instanceId !== context.source.instanceId &&
-                card.card.type === "Character" &&
-                card.energyRequired <= 1
-        );
-
-        if (context.choice.targetInstanceIds === undefined && candidates.length === 0) {
-            move(context.source, context.source.location, context.controller.hand, "top");
-            return resolved(context);
+        card.cardStack = undefined;
+    }
+    if (wasArea && to === player.sideline)
+        queueTriggeredAbilities(context.game, id, card, "whenSidelined");
+    if (wasArea && ![player.frontLine, player.energyLine].includes(to)) card.raided = false;
+}
+export function queueTriggeredAbilities(
+    game: GameState,
+    controllerId: PlayerId,
+    source: CardInstance,
+    timing: Ability["timing"],
+): void {
+    const orderGroup = runtime(game).nextId++;
+    (source.card.abilities ?? []).forEach((ability, index) => {
+        const context = { game, controllerId, source };
+        if (ability.timing === timing && canActivateAbility(source, index, context)) {
+            if (ability.oncePerTurn) runtime(game).used.push(`${source.instanceId}:${index}`);
+            runtime(game).queue.push({
+                sourceInstanceId: source.instanceId,
+                controllerId,
+                abilityIndex: index,
+                ability,
+                steps: [...(ability.steps ?? [])],
+                selected: [],
+                saved: {},
+                did: false,
+                orderGroup,
+            });
         }
-
-        return chooseTargets(
-            context,
-            candidates,
-            0,
-            1,
-            "Choose up to 1 other character on your area with required energy 1 or less to return to hand.",
-            (targets) => {
-                if (targets.length === 0) {
-                    move(context.source, context.source.location, context.controller.hand, "top");
-                } else {
-                    moveTargets(targets, context.controller.hand, "top");
+    });
+}
+export function activateAbility(
+    game: GameState,
+    controllerId: PlayerId,
+    source: CardInstance,
+    index: number,
+): EffectResolution[] {
+    const context = { game, controllerId, source };
+    if (
+        runtime(game).queue.length ||
+        source.card.abilities?.[index]?.timing !== "main" ||
+        !game.gamePhase.startsWith("main") ||
+        game.activePlayer !== controllerId ||
+        !canActivateAbility(source, index, context)
+    )
+        throw new Error("This ability cannot be activated now.");
+    const ability = source.card.abilities[index];
+    const execution: AbilityExecution = {
+        sourceInstanceId: source.instanceId,
+        controllerId,
+        abilityIndex: index,
+        ability,
+        steps: [...(ability.steps ?? [])],
+        selected: [],
+        saved: {},
+        did: false,
+        costsPaid: true,
+    };
+    runtime(game).queue.push(execution);
+    payAbilityCosts(ability, context);
+    refreshContinuousEffects(game);
+    runtime(game).used.push(`${source.instanceId}:${index}`);
+    return resolveAbilityQueue(game);
+}
+export function addTimedEffect(
+    card: CardInstance,
+    action: CardAction,
+    duration: Duration | undefined,
+    context: EffectContext,
+): void {
+    runtime(context.game).timed.push({
+        targetId: card.instanceId,
+        controllerId: context.controllerId,
+        action,
+        ...(duration === "untilNextTurn"
+            ? { expiresAtStartOf: context.controllerId }
+            : { expiresTurn: context.game.turn }),
+    });
+}
+export function expireTimedEffects(game: GameState, boundary: "start" | "end"): void {
+    const effects = runtime(game);
+    effects.timed = effects.timed.filter((effect) =>
+        boundary === "end"
+            ? effect.expiresTurn !== game.turn
+            : effect.expiresAtStartOf !== game.activePlayer,
+    );
+    if (boundary === "end") {
+        for (const card of allInstances(game))
+            card.statModifiers = card.statModifiers.filter(
+                (mod) => mod.duration === "permanent" || mod.duration === "whileActive",
+            );
+    } else {
+        effects.used = [];
+        effects.history = [];
+        effects.playedEvents = [];
+        for (const card of allInstances(game)) card.blocksThisTurn = 0;
+    }
+    refreshContinuousEffects(game);
+}
+export function applyCardAction(
+    targets: CardInstance[],
+    action: CardAction,
+    context: EffectContext,
+): void {
+    if (action.action === "swapChosenPair") {
+        if (targets.length !== 2) return;
+        const [a, b] = targets,
+            first = a.location,
+            second = b.location;
+        if (first === second) return;
+        move(a, first, second, "top");
+        move(b, second, first, "top");
+        return;
+    }
+    for (const card of targets) {
+        const player = context.game[owner(context.game, card)];
+        switch (action.action) {
+            case "rest":
+                state(card, "resting");
+                break;
+            case "activate":
+                state(card, "active");
+                break;
+            case "stayStuck":
+                state(card, "frozen");
+                break;
+            case "sideline":
+                moveWithEffects(card, player.sideline, "top", context);
+                break;
+            case "toHand":
+                moveWithEffects(card, player.hand, "top", context);
+                card.faceUp = true;
+                break;
+            case "toDeckBottom":
+                moveWithEffects(card, player.deck, "bottom", context);
+                break;
+            case "toLife":
+                moveWithEffects(card, player.life, "top", context);
+                break;
+            case "toFrontLine":
+                if (player.frontLine.length < 4)
+                    moveWithEffects(card, player.frontLine, "top", context);
+                break;
+            case "raidOnto": {
+                const base = context.execution?.selected[0];
+                if (!base) break;
+                const target = findInstance(context.game, base);
+                if (!matchesCardFilter(target, { raidTargetOfSource: true, other: true }, context))
+                    throw new Error("Invalid raid target.");
+                const line = target.location;
+                card.cardStack = [...(target.cardStack ?? []), target.card];
+                card.stackedInstances = [...(target.stackedInstances ?? []), target];
+                line.splice(line.indexOf(target), 1);
+                move(card, card.location, line, "top");
+                card.raided = true;
+                card.active = true;
+                queueTriggeredAbilities(context.game, context.controllerId, card, "onPlay");
+                break;
+            }
+            case "sidelineAtEndOfMain":
+                runtime(context.game).timed.push({
+                    targetId: card.instanceId,
+                    controllerId: context.controllerId,
+                    action: { action: "sideline" },
+                    endOfMain: true,
+                });
+                break;
+            case "bp":
+                addTimedEffect(
+                    card,
+                    { ...action, n: evaluateValue(action.n, context) },
+                    action.duration,
+                    context,
+                );
+                break;
+            case "keyword":
+            case "energyGen":
+            case "grant":
+                addTimedEffect(card, action, action.duration, context);
+                break;
+        }
+    }
+}
+export function applyContinuousMod(mod: ContinuousMod, context: EffectContext): void {
+    const source = context.source;
+    switch (mod.mod) {
+        case "bp":
+            for (const card of resolveTargetRef(mod.target, context))
+                card.bp += evaluateValue(mod.n, context);
+            break;
+        case "keyword":
+            for (const card of resolveTargetRef(mod.target, context))
+                (card.effectiveKeywords ??= {})[mod.k] = mod.v;
+            break;
+        case "energyGen":
+            source.energyGeneration += evaluateValue(mod.n, context);
+            break;
+        case "costReduction":
+            source.energyRequired = Math.max(
+                0,
+                source.energyRequired - evaluateValue(mod.n, context),
+            );
+            break;
+        case "handCostReduction":
+            for (const card of context.game[context.controllerId].hand.filter((card) =>
+                matchesCardFilter(card, mod.filter, context),
+            ))
+                card.energyRequired = Math.max(0, card.energyRequired - mod.n);
+            break;
+        case "playsActive":
+            source.playsActive = true;
+            break;
+        case "cannotAttack":
+            source.cannotAttack = true;
+            break;
+    }
+}
+export function refreshContinuousEffects(game: GameState): void {
+    const cards = allInstances(game);
+    for (const card of cards) {
+        card.bp = card.card.baseBp ?? 0;
+        card.apCost = card.card.baseAp ?? 0;
+        card.energyRequired = card.card.baseEnergyRequired ?? 0;
+        card.energyGeneration = card.card.baseEnergyGeneration ?? 0;
+        card.effectiveKeywords = Object.fromEntries([
+            ...card.card.numericModifiers.entries(),
+            ...[...card.card.booleanModifiers].map((k) => [k, true]),
+        ]);
+        card.cannotAttack = false;
+        card.playsActive = false;
+        for (const mod of card.statModifiers) {
+            const id = owner(game, card);
+            if (
+                (mod.duration === "yourTurn" && id !== game.activePlayer) ||
+                (mod.duration === "opponentTurn" && id === game.activePlayer) ||
+                (mod.duration === "whileActive" && !card.active)
+            )
+                continue;
+            if (mod.stat === "bp") card.bp += mod.value;
+            if (mod.stat === "ap") card.apCost += mod.value;
+            if (mod.stat === "cost") card.energyRequired += mod.value;
+            if (mod.stat === "gen") card.energyGeneration += mod.value;
+        }
+    }
+    for (const effect of runtime(game).timed) {
+        const card = cards.find((card) => card.instanceId === effect.targetId);
+        if (!card) continue;
+        const action = effect.action,
+            context = { game, source: card, controllerId: effect.controllerId };
+        if (action.action === "bp") card.bp += evaluateValue(action.n, context);
+        if (action.action === "energyGen") card.energyGeneration += action.n;
+        if (action.action === "keyword" && !action.add)
+            (card.effectiveKeywords ??= {})[action.k] = action.v;
+        if (action.action === "grant")
+            for (const mod of action.mods) applyContinuousMod(mod, context);
+    }
+    for (const card of cards) {
+        const context = { game, source: card, controllerId: owner(game, card) };
+        for (const ability of card.card.abilities ?? [])
+            if (!ability.timing && eligible(ability, context))
+                for (const mod of ability.mods ?? []) applyContinuousMod(mod, context);
+    }
+    for (const effect of runtime(game).timed) {
+        const action = effect.action;
+        if (action.action !== "keyword" || !action.add) continue;
+        const card = cards.find((card) => card.instanceId === effect.targetId);
+        if (card)
+            (card.effectiveKeywords ??= {})[action.k] =
+                Number(card.effectiveKeywords?.[action.k] ?? 0) + Number(action.v);
+    }
+}
+function result(
+    execution: AbilityExecution,
+    data: Partial<EffectResolution> = {},
+): EffectResolution {
+    return {
+        sourceInstanceId: execution.sourceInstanceId,
+        abilityIndex: execution.abilityIndex,
+        timing: execution.ability.timing,
+        status: "resolved",
+        ...data,
+    };
+}
+function selectCards(
+    cards: CardInstance[],
+    min: number,
+    max: number,
+    prompt: string,
+    chooser: PlayerId,
+    context: EffectContext,
+    choice?: EffectChoice,
+    exact = false,
+): CardInstance[] | EffectResolution {
+    const execution = context.execution!;
+    if (exact && cards.length < min) throw new Error("The full cost cannot be paid.");
+    min = Math.min(min, cards.length);
+    max = Math.min(max, cards.length);
+    if (choice === undefined && max > 0)
+        return result(execution, {
+            status: "requiresTarget",
+            message: prompt,
+            targetInstanceIds: cards.map((c) => c.instanceId),
+            choiceCards: cards.map((c) => ({ instanceId: c.instanceId, cardId: c.card.id })),
+            minimumTargets: min,
+            maximumTargets: max,
+            optional: min === 0,
+            choiceController: chooser,
+        });
+    const ids = choice?.option === "skip" && min === 0 ? [] : (choice?.targetInstanceIds ?? []);
+    if (
+        ids.length < min ||
+        ids.length > max ||
+        new Set(ids).size !== ids.length ||
+        ids.some((id) => !cards.some((card) => card.instanceId === id))
+    )
+        throw new Error(`Choose between ${min} and ${max} legal targets.`);
+    return ids.map((id) => cards.find((card) => card.instanceId === id)!);
+}
+function canPaySteps(steps: Step[], context: EffectContext): boolean {
+    return steps.every((step) =>
+        step.do === "mill"
+            ? context.game[context.controllerId].deck.length >= evaluateValue(step.n, context)
+            : step.do === "recover"
+              ? context.game[context.controllerId].sideline.filter((card) =>
+                    matchesCardFilter(card, step.filter, context),
+                ).length >= evaluateValue(step.min, context)
+              : step.do === "fromHand"
+                ? context.game[sideId(step.side ?? "self", context)].hand.length >=
+                  evaluateValue(step.min, context)
+                : true,
+    );
+}
+function matchesGroups(
+    cards: CardInstance[],
+    groups: CardFilter[],
+    context: EffectContext,
+): boolean {
+    if (!groups.length) return true;
+    return cards.some(
+        (card, index) =>
+            matchesCardFilter(card, groups[0], context) &&
+            matchesGroups(
+                cards.filter((_card, i) => i !== index),
+                groups.slice(1),
+                context,
+            ),
+    );
+}
+export function executeStep(
+    step: Step,
+    context: EffectContext,
+    choice?: EffectChoice,
+): EffectResolution | void {
+    const execution = context.execution!,
+        player = context.game[context.controllerId];
+    const value = (v: Value) => Math.max(0, Math.floor(evaluateValue(v, context)));
+    const prepend = (steps: Step[]) => execution.steps.splice(1, 0, ...steps);
+    switch (step.do) {
+        case "if":
+            prepend(evaluateCondition(step.cond, context) ? step.then : (step.else ?? []));
+            break;
+        case "may": {
+            if (!canPaySteps(step.cost ?? [], context)) {
+                execution.did = false;
+                break;
+            }
+            if (!choice)
+                return result(execution, {
+                    status: "requiresChoice",
+                    message: step.prompt,
+                    choices: [
+                        { id: "yes", label: "Yes" },
+                        { id: "no", label: "No" },
+                    ],
+                    choiceController: context.controllerId,
+                });
+            if (!["yes", "no"].includes(choice.option ?? "")) throw new Error("Choose yes or no.");
+            execution.did = choice.option === "yes";
+            if (execution.did) {
+                execution.costRemaining = step.cost?.length ?? 0;
+                prepend([...(step.cost ?? []), ...step.then]);
+            }
+            break;
+        }
+        case "modes": {
+            const count = Math.min(
+                step.modes.length,
+                step.countValue === undefined ? step.count : value(step.countValue),
+            );
+            if (!choice)
+                return result(execution, {
+                    status: "requiresChoice",
+                    message: `Choose ${count} different abilities in resolution order.`,
+                    choices: step.modes.map((mode, i) => ({ id: String(i), label: mode.label })),
+                    minimumTargets: count,
+                    maximumTargets: count,
+                    choiceController: context.controllerId,
+                });
+            const ids = choice.options ?? (choice.option === undefined ? [] : [choice.option]);
+            if (
+                ids.length !== count ||
+                new Set(ids).size !== count ||
+                ids.some((id) => !/^\d+$/.test(id) || !step.modes[Number(id)])
+            )
+                throw new Error("Choose the required number of different abilities.");
+            prepend(ids.flatMap((id) => step.modes[Number(id)].steps));
+            break;
+        }
+        case "draw":
+        case "mill":
+        case "deckToLife":
+        case "lifeToSideline": {
+            const from = step.do === "lifeToSideline" ? player.life : player.deck;
+            const to =
+                step.do === "draw"
+                    ? player.hand
+                    : step.do === "deckToLife"
+                      ? player.life
+                      : player.sideline;
+            let moved = 0;
+            for (let n = value(step.n); n > 0 && from.length; n--) {
+                const card = from[from.length - 1];
+                moveWithEffects(card, to, "top", context);
+                if (to === player.hand) card.faceUp = true;
+                moved++;
+            }
+            execution.did = moved > 0;
+            break;
+        }
+        case "apActivate": {
+            let n = value(step.n);
+            for (const card of player.ap)
+                if (n > 0 && card.faceUp && !card.active) {
+                    card.active = true;
+                    n--;
+                }
+            break;
+        }
+        case "select":
+        case "fromHand":
+        case "recover": {
+            const side = step.do === "recover" ? "self" : (step.side ?? "self"),
+                id = sideId(side, context),
+                affected = context.game[id];
+            const cards =
+                step.do === "select"
+                    ? getZoneCards(side, step.zones, context).filter((card) =>
+                          matchesCardFilter(card, step.filter, context),
+                      )
+                    : step.do === "fromHand"
+                      ? affected.hand
+                      : affected.sideline.filter((card) =>
+                            matchesCardFilter(card, step.filter, context),
+                        );
+            if (
+                step.do === "select" &&
+                step.groups &&
+                !matchesGroups(cards, step.groups, context)
+            ) {
+                execution.selected = [];
+                execution.did = false;
+                break;
+            }
+            if (step.do === "select" && step.groups) {
+                for (let index = cards.length - 1; index >= 0; index--) {
+                    if (
+                        !step.groups.some((filter) =>
+                            matchesCardFilter(cards[index], filter, context),
+                        )
+                    )
+                        cards.splice(index, 1);
                 }
             }
-        );
-    },
-    bounce4000BPOnPlay: (context) => chooseTargets(
-        context,
-        charactersWithMaxBp(context.opponent.frontLine, 4000),
-        0,
-        1,
-        "Choose up to 1 opposing Front Line character with 4000 BP or less to return to hand.",
-        (targets) => moveTargets(targets, context.opponent.hand, "top")
-    ),
-    bounce3500BPOrSidelineOnPlay: (context) => {
-        const fingers = fingerCount(context.controller);
-        if (fingers === 0) return resolved(context);
-
-        return chooseTargets(
-            context,
-            charactersWithMaxBp(context.opponent.frontLine, 3500),
-            0,
-            1,
-            "Choose up to 1 opposing Front Line character with 3500 BP or less.",
-            (targets) => moveTargets(
-                targets,
-                fingers >= 3 ? context.opponent.sideline : context.opponent.hand,
-                "top"
+            const chooser =
+                step.do === "select"
+                    ? step.chooser === "opponent"
+                        ? sideId("opponent", context)
+                        : context.controllerId
+                    : step.do === "fromHand"
+                      ? id
+                      : context.controllerId;
+            const selected = selectCards(
+                cards,
+                value(step.min),
+                value(step.max),
+                step.prompt ?? "Choose cards",
+                chooser,
+                context,
+                choice,
+                step.do !== "select" && (step.exact || !!execution.costRemaining),
+            );
+            if (!Array.isArray(selected)) return selected;
+            if (
+                step.do === "select" &&
+                step.groups &&
+                (selected.length !== step.groups.length ||
+                    !matchesGroups(selected, step.groups, context))
             )
+                throw new Error("Choose one card from each required group.");
+            execution.selected = selected.map((card) => card.instanceId);
+            execution.did = selected.length > 0;
+            if (step.do === "select" && step.saveAs)
+                execution.saved[step.saveAs] = [...execution.selected];
+            if (step.do === "fromHand")
+                for (const card of selected)
+                    moveWithEffects(
+                        card,
+                        step.to === "sideline" ? affected.sideline : affected.deck,
+                        step.to === "sideline" ? "top" : "bottom",
+                        context,
+                    );
+            if (step.do === "recover")
+                for (const card of selected)
+                    moveWithEffects(card, affected[step.to], "top", context);
+            break;
+        }
+        case "act":
+            applyCardAction(resolveTargetRef(step.target, context), step.action, context);
+            break;
+        case "tieredSteps":
+            prepend(
+                step.tiers
+                    .filter((tier) => value(step.value) >= tier.min)
+                    .flatMap((tier) => tier.steps),
+            );
+            break;
+        case "topOrBottom": {
+            const chooser =
+                step.chooser === "opponent" ? sideId("opponent", context) : context.controllerId;
+            if (!choice)
+                return result(execution, {
+                    status: "requiresChoice",
+                    message: "Place the selected card on top or bottom of its owner's deck?",
+                    choices: [
+                        { id: "top", label: "Top" },
+                        { id: "bottom", label: "Bottom" },
+                    ],
+                    choiceController: chooser,
+                });
+            if (choice.option !== "top" && choice.option !== "bottom")
+                throw new Error("Choose top or bottom.");
+            for (const id of execution.selected) {
+                const card = findInstance(context.game, id);
+                moveWithEffects(
+                    card,
+                    context.game[owner(context.game, card)].deck,
+                    choice.option,
+                    context,
+                );
+            }
+            break;
+        }
+        case "look": {
+            execution.lookIds ??= player.deck
+                .slice(-value(step.n))
+                .reverse()
+                .map((card) => card.instanceId);
+            const cards = execution.lookIds.map((id) => findInstance(context.game, id));
+            if (step.pick && !execution.lookPicked) {
+                const selected = selectCards(
+                    cards.filter((card) => matchesCardFilter(card, step.pick?.filter, context)),
+                    step.pick.min ?? 0,
+                    value(step.pick.max),
+                    "Choose cards to add to your hand.",
+                    context.controllerId,
+                    context,
+                    choice,
+                );
+                if (!Array.isArray(selected)) return selected;
+                execution.selected = selected.map((card) => card.instanceId);
+                execution.did = selected.length > 0;
+                for (const card of selected) moveWithEffects(card, player.hand, "top", context);
+                execution.lookIds = execution.lookIds.filter(
+                    (id) => !execution.selected.includes(id),
+                );
+                execution.lookPicked = true;
+                if (step.rest === "arrange" && execution.lookIds.length)
+                    return result(execution, {
+                        status: "requiresChoice",
+                        message: "Arrange the remaining cards (first card is nearest the top).",
+                        choiceController: context.controllerId,
+                        arrange: true,
+                        bottomOnly: !!step.pick,
+                        choiceCards: execution.lookIds.map((id) => ({
+                            instanceId: id,
+                            cardId: findInstance(context.game, id).card.id,
+                        })),
+                        targetInstanceIds: execution.lookIds,
+                        choices: [],
+                    });
+            }
+            const rest = execution.lookIds.map((id) => findInstance(context.game, id));
+            if (step.rest === "sideline")
+                for (const card of rest) moveWithEffects(card, player.sideline, "top", context);
+            else if (rest.length) {
+                if (
+                    !choice ||
+                    (choice.topInstanceIds === undefined && choice.bottomInstanceIds === undefined)
+                )
+                    return result(execution, {
+                        status: "requiresChoice",
+                        message: "Arrange cards on top or bottom (first card is nearest the top).",
+                        choiceController: context.controllerId,
+                        arrange: true,
+                        bottomOnly: !!step.pick,
+                        choiceCards: rest.map((card) => ({
+                            instanceId: card.instanceId,
+                            cardId: card.card.id,
+                        })),
+                        targetInstanceIds: rest.map((card) => card.instanceId),
+                        choices: [],
+                    });
+                const top = choice.topInstanceIds ?? [],
+                    bottom = choice.bottomInstanceIds ?? [],
+                    ids = [...top, ...bottom];
+                if (step.pick && top.length)
+                    throw new Error("Place the remaining cards on the bottom of your deck.");
+                if (
+                    ids.length !== rest.length ||
+                    new Set(ids).size !== ids.length ||
+                    ids.some((id) => !execution.lookIds!.includes(id))
+                )
+                    throw new Error("Arrange every looked-at card exactly once.");
+                for (const id of [...top].reverse())
+                    moveWithEffects(findInstance(context.game, id), player.deck, "top", context);
+                for (const id of bottom)
+                    moveWithEffects(findInstance(context.game, id), player.deck, "bottom", context);
+            }
+            execution.lookIds = undefined;
+            execution.lookPicked = undefined;
+            break;
+        }
+    }
+}
+export function executeSteps(context: EffectContext, choice?: EffectChoice): EffectResolution {
+    const execution = context.execution!;
+    while (execution.steps.length) {
+        const costRemaining = execution.costRemaining;
+        const prompt = executeStep(execution.steps[0], context, choice);
+        choice = undefined;
+        if (prompt) return prompt;
+        execution.steps.shift();
+        if (costRemaining) execution.costRemaining = costRemaining - 1;
+        refreshContinuousEffects(context.game);
+        // BP reductions can sideline a character and create more triggered abilities.
+        for (const id of seats)
+            for (const card of [...context.game[id].frontLine, ...context.game[id].energyLine]) {
+                if (card.card.type === "Character" && (card.card.baseBp ?? 0) > 0 && card.bp <= 0)
+                    moveWithEffects(card, context.game[id].sideline, "top", context);
+            }
+    }
+    return result(execution);
+}
+export function resolveAbilityQueue(game: GameState, choice?: EffectChoice): EffectResolution[] {
+    const effects = runtime(game),
+        results: EffectResolution[] = [];
+    const previousPrompt = effects.pending;
+    delete effects.pending;
+    while (effects.queue.length || effects.combat) {
+        if (!effects.queue.length) {
+            advanceCombat(game);
+            if (effects.pending) return [...results, effects.pending];
+            continue;
+        }
+        let execution = effects.queue[0];
+        const siblings = effects.queue.filter(
+            (item) => item.orderGroup !== undefined && item.orderGroup === execution.orderGroup,
         );
-    },
-    bounce3000BPOnPlay: (context) => chooseTargets(
-        context,
-        charactersWithMaxBp(areaCards(context.opponent), 3000),
-        0,
-        1,
-        "Choose up to 1 opposing character with 3000 BP or less to return to hand.",
-        (targets) => moveTargets(targets, context.opponent.hand, "top")
-    ),
-    freezeOnPlay: (context) => chooseTargets(
-        context,
-        characterCards(context.opponent.frontLine),
-        1,
-        1,
-        "Choose 1 opposing Front Line character to rest and freeze.",
-        (targets) => {
-            for (const target of targets) {
-                state(target, "resting");
-                state(target, "frozen");
+        if (siblings.length > 1 && !execution.orderReady) {
+            if (effects.ordering !== undefined && choice) {
+                const chosen = siblings.find(
+                    (item) => String(item.abilityIndex) === choice?.option,
+                );
+                if (!chosen) throw new Error("Choose one available ability.");
+                effects.queue.splice(effects.queue.indexOf(chosen), 1);
+                effects.queue.unshift(chosen);
+                execution = chosen;
+                execution.orderReady = true;
+                choice = undefined;
+                delete effects.ordering;
+            } else {
+                effects.ordering = execution.orderGroup;
+                const prompt = result(execution, {
+                    status: "requiresChoice",
+                    message: "Choose the next ability to resolve.",
+                    choices: siblings.map((item) => ({
+                        id: String(item.abilityIndex),
+                        label: `Ability ${item.abilityIndex + 1}`,
+                    })),
+                    choiceController: execution.controllerId,
+                });
+                effects.pending = prompt;
+                return [...results, prompt];
             }
         }
-    ),
-    sukunaBounceCards: (context) => {
-        const fingers = fingerCount(context.controller);
-        if (fingers === 0) return resolved(context);
-
-        return chooseTargets(
-            context,
-            charactersWithMaxBp(context.opponent.frontLine, 3500),
-            0,
-            1,
-            "Choose up to 1 opposing Front Line character with 3500 BP or less.",
-            (targets) => moveTargets(
-                targets,
-                fingers >= 3 ? context.opponent.sideline : context.opponent.hand,
-                "top"
-            )
-        );
-    },
-    bottomDeckFieldOnPlay: (context) => chooseTargets(
-        context,
-        areaCards(context.opponent).filter((card) => card.card.type === "Field"),
-        0,
-        1,
-        "Choose up to 1 opposing Field card to place on the bottom of its owner's deck.",
-        (targets) => moveTargets(targets, context.opponent.deck, "bottom")
-    ),
-    discardSevenSidelinedCardsOnPlay: (context) => chooseTargets(
-        context,
-        context.controller.sideline,
-        7,
-        7,
-        "Choose 7 cards from your Outside Area to remove from the game.",
-        (targets) => {
-            moveTargets(targets, context.controller.removal, "top");
-            draw(context.controller, 3);
+        const source = findInstance(game, execution.sourceInstanceId);
+        if (!execution.costsPaid) {
+            execution.costsPaid = true;
+            payAbilityCosts(execution.ability, {
+                game,
+                source,
+                controllerId: execution.controllerId,
+            });
         }
-    ),
-    recoverNonFinalOrSpecialEventOnPlay: (context) => chooseTargets(
-        context,
-        context.controller.sideline.filter(
-            (card) =>
-                card.card.type === "Event" &&
-                card.card.trigger !== "final" &&
-                card.card.trigger !== "special"
-        ),
-        0,
-        1,
-        "Choose up to 1 non-Special, non-Final Event from your Outside Area to add to hand.",
-        (targets) => moveTargets(targets, context.controller.hand, "top")
-    )
-};
-
-function describeEffect(effect: CardEffect, index: number): { id: string; label: string } {
-    return {
-        id: String(index),
-        label: effect.effectId.replace(/([A-Z])/g, " $1").replace(/^./, (first) => first.toUpperCase())
-    };
+        let resolution: EffectResolution;
+        try {
+            resolution = executeSteps(
+                { game, source, controllerId: execution.controllerId, execution },
+                choice,
+            );
+        } catch (error) {
+            if (!choice) throw error;
+            if (previousPrompt) effects.pending = previousPrompt;
+            return [
+                ...results,
+                result(execution, {
+                    status: "invalidChoice",
+                    message: error instanceof Error ? error.message : "Invalid ability choice.",
+                }),
+            ];
+        }
+        choice = undefined;
+        results.push(resolution);
+        if (resolution.status !== "resolved") {
+            effects.pending = resolution;
+            return results;
+        }
+        effects.queue.shift();
+        if (
+            execution.cleanupTrigger &&
+            !effects.queue.some(
+                (item) => item.sourceInstanceId === source.instanceId && item.cleanupTrigger,
+            ) &&
+            game[execution.controllerId].event.includes(source)
+        )
+            moveWithEffects(source, game[execution.controllerId].sideline, "top", {
+                game,
+                source,
+                controllerId: execution.controllerId,
+            });
+        if (
+            source.card.type === "Event" &&
+            execution.ability.timing === "onPlay" &&
+            !effects.queue.some((item) => item.sourceInstanceId === source.instanceId) &&
+            game[execution.controllerId].event.includes(source)
+        )
+            moveWithEffects(source, game[execution.controllerId].sideline, "top", {
+                game,
+                source,
+                controllerId: execution.controllerId,
+            });
+    }
+    refreshContinuousEffects(game);
+    return results;
 }
-
+export function resumeAbilityResolution(
+    game: GameState,
+    playerId: PlayerId,
+    choice: EffectChoice,
+): EffectResolution[] {
+    const effects = runtime(game);
+    if (!effects.pending || effects.pending.choiceController !== playerId)
+        throw new Error("This game is not waiting for your choice.");
+    if (effects.combat?.stage === "block" && effects.pending.abilityIndex === -2) {
+        resolveCombatChoice(game, choice);
+        delete effects.pending;
+        return resolveAbilityQueue(game);
+    }
+    const resolutions = resolveAbilityQueue(game, choice);
+    const invalid = resolutions.find((resolution) => resolution.status === "invalidChoice");
+    if (invalid) throw new Error(invalid.message);
+    return resolutions;
+}
 export function resolveCardEffects(
     game: GameState,
     controllerId: PlayerId,
     source: CardInstance,
-    timing: CardEffectTiming,
-    choice: EffectChoice = {},
-    startIndex = 0
+    timing: Ability["timing"],
+    choice?: EffectChoice,
 ): EffectResolution[] {
-    const { controller, opponent } = getPlayers(game, controllerId);
-    const effects = (source.card.effects ?? []).filter(
-        (effect) => effect.timing === timing && effectEnabled(source, effect)
-    );
-
-    const orderMatch = choice.stage?.match(/^order-effects:(.*)$/);
-    if (effects.length > 1 && !choice.stage) {
-        return [{
-            effectId: effects[0].effectId,
-            timing,
-            status: "requiresChoice",
-            message: `Choose the first ${source.card.name} ability to resolve.`,
-            choices: effects.map(describeEffect),
-            minimumTargets: 1,
-            maximumTargets: 1,
-            effectIndex: 0,
-            resumeStage: `order-effects:${effects.map((_effect, index) => index).join(",")}`
-        }];
-    }
-
-    if (orderMatch) {
-        const remaining = orderMatch[1].split(",").filter(Boolean).map(Number);
-        const selectedIndex = Number(choice.option ?? choice.options?.[0]);
-
-        if (!Number.isInteger(selectedIndex) || !remaining.includes(selectedIndex)) {
-            return [{
-                effectId: effects[0]?.effectId ?? "drawOnPlay",
-                timing,
-                status: "invalidChoice",
-                message: "Choose one available ability."
-            }];
-        }
-
-        const results = resolveOneEffect(game, controllerId, controller, opponent, source, effects[selectedIndex], choice, selectedIndex);
-        const last = results[results.length - 1];
-        const stillNeedsInput = last?.status === "requiresChoice" || last?.status === "requiresTarget";
-        if (stillNeedsInput) {
-            return results.map((result) => ({
-                ...result,
-                resumeStage: result.resumeStage ?? `continue-ordered:${selectedIndex}:${remaining.filter((index) => index !== selectedIndex).join(",")}`
-            }));
-        }
-
-        const nextRemaining = remaining.filter((index) => index !== selectedIndex);
-        if (nextRemaining.length === 0) return results;
-        return [...results, {
-            effectId: effects[nextRemaining[0]].effectId,
-            timing,
-            status: "requiresChoice",
-            message: `Choose the next ${source.card.name} ability to resolve.`,
-            choices: nextRemaining.map((index) => describeEffect(effects[index], index)),
-            effectIndex: nextRemaining[0],
-            resumeStage: `order-effects:${nextRemaining.join(",")}`
-        }];
-    }
-
-    const results: EffectResolution[] = [];
-    for (let index = startIndex; index < effects.length; index++) {
-        const effect = effects[index];
-        const result = resolveOneEffect(game, controllerId, controller, opponent, source, effect, index === startIndex ? choice : {}, index);
-        results.push(...result);
-        const last = result[result.length - 1];
-        if (last?.status !== "resolved") return results;
-    }
-
+    if (runtime(game).pending)
+        return choice
+            ? resumeAbilityResolution(game, controllerId, choice)
+            : [runtime(game).pending!];
+    queueTriggeredAbilities(game, controllerId, source, timing);
+    const results = resolveAbilityQueue(game);
+    if (choice && runtime(game).pending) return resolveAbilityQueue(game, choice);
     return results;
 }
-
-function resolveOneEffect(
+export function resolveLifeTrigger(
     game: GameState,
     controllerId: PlayerId,
-    controller: PlayerState,
-    opponent: PlayerState,
     source: CardInstance,
-    effect: CardEffect,
-    choice: EffectChoice,
-    effectIndex: number
+    drain = true,
 ): EffectResolution[] {
-    const handler = effectHandlers[effect.effectId] ?? notImplemented(effect.effectId);
-    const result = handler({
-        game,
-        controllerId,
-        controller,
-        opponent,
-        source,
-        effect,
-        choice
+    const player = game[controllerId];
+    moveWithEffects(source, player.event, "top", { game, source, controllerId });
+    source.faceUp = true;
+    const custom = source.card.abilities?.filter((ability) => ability.timing === "trigger") ?? [];
+    const abilities = custom.length
+        ? custom
+        : source.card.trigger && SHARED_TRIGGERS[source.card.trigger]
+          ? [SHARED_TRIGGERS[source.card.trigger]!]
+          : [];
+    if (!abilities.length)
+        moveWithEffects(source, player.sideline, "top", { game, source, controllerId });
+    const orderGroup = runtime(game).nextId++;
+    abilities.forEach((ability, index) => {
+        if (!eligible(ability, { game, source, controllerId })) return;
+        runtime(game).queue.push({
+            sourceInstanceId: source.instanceId,
+            controllerId,
+            abilityIndex: index,
+            ability,
+            steps: [...(ability.steps ?? [])],
+            selected: [],
+            saved: {},
+            did: false,
+            cleanupTrigger: true,
+            orderGroup,
+        });
     });
+    if (
+        !runtime(game).queue.some((item) => item.sourceInstanceId === source.instanceId) &&
+        player.event.includes(source)
+    )
+        moveWithEffects(source, player.sideline, "top", { game, source, controllerId });
+    return drain ? resolveAbilityQueue(game) : [];
+}
+export function resolveEndOfMain(game: GameState): EffectResolution[] {
+    const effects = runtime(game),
+        due = effects.timed.filter(
+            (effect) => effect.endOfMain && effect.controllerId === game.activePlayer,
+        );
+    effects.timed = effects.timed.filter((effect) => !due.includes(effect));
+    for (const effect of due) {
+        const source = findInstance(game, effect.targetId);
+        applyCardAction([source], effect.action, {
+            game,
+            source,
+            controllerId: effect.controllerId,
+        });
+    }
+    return resolveAbilityQueue(game);
+}
 
-    return [{ ...result, effectIndex }];
+// Combat pauses for the defender just like a card ability. Life triggers resolve one at a time.
+export function beginCombat(
+    game: GameState,
+    controllerId: PlayerId,
+    attacker: CardInstance,
+    snipeTargetId?: string,
+): void {
+    const defenderId = controllerId === "player1" ? "player2" : "player1";
+    if (
+        snipeTargetId &&
+        (!attacker.effectiveKeywords?.snipe ||
+            !game[defenderId].frontLine.some(
+                (card) => card.instanceId === snipeTargetId && card.card.type === "Character",
+            ))
+    )
+        throw new Error("Choose a front line character for Snipe.");
+    runtime(game).combat = {
+        attackerId: attacker.instanceId,
+        controllerId,
+        defenderId,
+        stage: "effects",
+        damageRemaining: 0,
+        snipeTargetId,
+    };
+}
+function advanceCombat(game: GameState): void {
+    const effects = runtime(game),
+        combat = effects.combat;
+    if (!combat) return;
+    const attacker = game[combat.controllerId].frontLine.find(
+        (card) => card.instanceId === combat.attackerId,
+    );
+    if (!attacker || game.gamePhase === "gameOver") {
+        delete effects.combat;
+        return;
+    }
+    if (combat.stage === "effects" || combat.stage === "block") {
+        if (combat.snipeTargetId) {
+            const target = game[combat.defenderId].frontLine.find(
+                (card) => card.instanceId === combat.snipeTargetId,
+            );
+            if (target) {
+                combat.damageRemaining = resolveBattle(
+                    game,
+                    attacker,
+                    target,
+                    combat.controllerId,
+                    false,
+                );
+                combat.snipeTargetId = undefined;
+                combat.stage = "damage";
+            } else delete effects.combat;
+            return;
+        }
+        combat.stage = "block";
+        const blockers = game[combat.defenderId].frontLine.filter(
+            (card) => card.card.type === "Character" && card.active,
+        );
+        effects.pending = {
+            sourceInstanceId: attacker.instanceId,
+            abilityIndex: -2,
+            status: "requiresTarget",
+            message: "Choose a character to block, or take the attack.",
+            targetInstanceIds: blockers.map((card) => card.instanceId),
+            choiceCards: blockers.map((card) => ({
+                instanceId: card.instanceId,
+                cardId: card.card.id,
+            })),
+            minimumTargets: 0,
+            maximumTargets: 1,
+            optional: true,
+            choiceController: combat.defenderId,
+        };
+        return;
+    }
+    if (combat.stage === "damage") {
+        if (combat.damageRemaining <= 0) {
+            delete effects.combat;
+            return;
+        }
+        const player = game[combat.defenderId];
+        if (!player.life.length) {
+            game.gamePhase = "gameOver";
+            game.winner = combat.controllerId;
+            delete effects.combat;
+            return;
+        }
+        combat.damageRemaining--;
+        resolveLifeTrigger(game, combat.defenderId, player.life[player.life.length - 1], false);
+    }
+}
+function resolveCombatChoice(game: GameState, choice: EffectChoice): void {
+    const combat = runtime(game).combat!;
+    const attacker = findInstance(game, combat.attackerId),
+        player = game[combat.defenderId];
+    const ids = choice.option === "skip" ? [] : (choice.targetInstanceIds ?? []);
+    if (
+        ids.length > 1 ||
+        ids.some(
+            (id) =>
+                !player.frontLine.some(
+                    (card) =>
+                        card.instanceId === id && card.active && card.card.type === "Character",
+                ),
+        )
+    )
+        throw new Error("Choose one active character to block, or skip.");
+    if (!ids.length) combat.damageRemaining = Number(attacker.effectiveKeywords?.damage ?? 1);
+    else {
+        const blocker = findInstance(game, ids[0]);
+        combat.damageRemaining = resolveBattle(game, attacker, blocker, combat.controllerId, true);
+    }
+    combat.stage = "damage";
+    refreshContinuousEffects(game);
+}
+
+function resolveBattle(
+    game: GameState,
+    attacker: CardInstance,
+    defender: CardInstance,
+    controllerId: PlayerId,
+    blocked: boolean,
+): number {
+    const impact = defender.effectiveKeywords?.nullifyImpact
+        ? 0
+        : Number(attacker.effectiveKeywords?.impact ?? 0);
+    if (blocked) defender.blocksThisTurn = (defender.blocksThisTurn ?? 0) + 1;
+    if (defender.bp <= attacker.bp) {
+        applyCardAction(
+            [defender],
+            { action: "sideline" },
+            { game, source: attacker, controllerId },
+        );
+        return impact;
+    }
+    if (
+        blocked &&
+        (!defender.effectiveKeywords?.doubleBlock || (defender.blocksThisTurn ?? 0) >= 2)
+    )
+        state(defender, "resting");
+    return 0;
 }

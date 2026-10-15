@@ -46,6 +46,7 @@ export type Duration = "turn" | "untilNextTurn"; // - permanent
 
 export type TargetRef =
     | { ref: "self" }
+    | { ref: "saved"; key: string }
     | { ref: "selected" } // cards picked by the most recent select step
     | { ref: "all"; side: Side; zones: ZoneName[]; filter?: CardFilter };
 
@@ -115,6 +116,7 @@ export type Cost =
     | { cost: "sidelineSelf" };
 
 export interface Ability {
+    requiresRaid?: boolean;      // only abilities explicitly gated by a successful raid
     timing?: AbilityTiming;     // omit for continuous
     zone?: "hand";              // "while in hand"
     turn?: "self" | "opponent"; // [During Your / Opponent's Turn]

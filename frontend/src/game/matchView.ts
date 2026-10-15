@@ -29,6 +29,7 @@ export interface SideView {
 }
 
 export interface MatchView {
+    engineState?: import("../../../shared/src/gameTypes").GameState;
     turn: number;
     phase: string;          
     yourTurn: boolean;
@@ -42,20 +43,8 @@ export interface MatchView {
 }
 
 
-export interface MatchPrompt {
-    status: "requiresTarget" | "requiresChoice";
-    message: string;
-    targetInstanceIds?: string[];
-    minimumTargets?: number;
-    maximumTargets?: number;
-    optional?: boolean;
-    choices?: { id: string; label: string }[];
-}
-
-export interface MatchChoice {
-    targetInstanceIds?: string[];
-    option?: string;
-}
+export type MatchPrompt = Omit<import("../../../shared/src/effectTypes").EffectResolution, "sourceInstanceId" | "abilityIndex" | "status" | "message"> & { status: "requiresTarget" | "requiresChoice"; message: string };
+export type MatchChoice = import("../../../shared/src/effectTypes").EffectChoice;
 
 
 function slots(prefix: string, cardIds: string[]): SlotView[] {

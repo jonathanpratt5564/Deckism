@@ -1,19 +1,8 @@
 // This is what will handle phases of the game after setup
 
-import { 
-    GameState, 
-    PlayerState
-} from "../../shared/src/gameTypes.js"
+import type { GameState, PlayerState } from "../../shared/src/gameTypes.js";
 
-import { CardInstance, Modifier } from "../../shared/src/card.js"
-
-import {
-    startTurn,
-    move,
-    play,
-    attack,
-    endTurn
-} from "./gameActions.js"
+import { Modifier } from "../../shared/src/card.js";
 
 /*
 drawFirstPlayer
@@ -28,38 +17,36 @@ endFirstPlayer
 endSecondPlayer
  */
 
-export function canMove(
-    player: PlayerState
-): boolean { // Can the player move
-    const fromEnergy = player.energyLine.some(card => card.card.type === "Character");
-    const fromFront = player.frontLine.some(card => card.card.type === "Character" && card.card.booleanModifiers.has(Modifier.Step));
+export function canMove(player: PlayerState): boolean {
+    // Can the player move
+    const fromEnergy = player.energyLine.some((card) => card.card.type === "Character");
+    const fromFront = player.frontLine.some(
+        (card) => card.card.type === "Character" && card.card.booleanModifiers.has(Modifier.Step),
+    );
     return fromEnergy || fromFront;
 }
 
-export function canAttack(
-    player: PlayerState
-): boolean { // Can the player attack
-    return player.frontLine.some(card => card.card.type === "Character" && card.active);
+export function canAttack(player: PlayerState): boolean {
+    // Can the player attack
+    return player.frontLine.some(
+        (card) => card.card.type === "Character" && card.active && !card.cannotAttack,
+    );
 }
 
-
-export function nextPhase(
-    game: GameState
-): void { // This will handle the transition between phases of the game, moving to the next phase in the game loop
+export function nextPhase(game: GameState): void {
+    // This will handle the transition between phases of the game, moving to the next phase in the game loop
+    if (game.effects?.pending)
+        throw new Error("Resolve the pending ability before advancing the phase.");
     const firstPlayer = game.firstPlayer === "player1" ? game.player1 : game.player2;
     const secondPlayer = game.secondPlayer === "player1" ? game.player1 : game.player2;
     switch (game.gamePhase) {
         case "drawFirstPlayer":
             // Handle the draw phase to move or main phase for the first player
-            game.gamePhase = canMove(firstPlayer) 
-                ? "moveFirstPlayer" 
-                : "mainFirstPlayer";
+            game.gamePhase = canMove(firstPlayer) ? "moveFirstPlayer" : "mainFirstPlayer";
             return;
         case "drawSecondPlayer":
             // Handle the draw phase to move or main phase for the second player
-            game.gamePhase = canMove(secondPlayer) 
-                ? "moveSecondPlayer" 
-                : "mainSecondPlayer";
+            game.gamePhase = canMove(secondPlayer) ? "moveSecondPlayer" : "mainSecondPlayer";
             return;
         case "moveFirstPlayer":
             // Handle the move phase to main phase for the first player
@@ -71,15 +58,11 @@ export function nextPhase(
             return;
         case "mainFirstPlayer":
             // Handle the main phase to attack or end phase for the first player
-            game.gamePhase = canAttack(firstPlayer) 
-                ? "attackFirstPlayer" 
-                : "endFirstPlayer";
+            game.gamePhase = canAttack(firstPlayer) ? "attackFirstPlayer" : "endFirstPlayer";
             return;
         case "mainSecondPlayer":
             // Handle the main phase to attack or end phase for the second player
-            game.gamePhase = canAttack(secondPlayer) 
-                ? "attackSecondPlayer" 
-                : "endSecondPlayer";
+            game.gamePhase = canAttack(secondPlayer) ? "attackSecondPlayer" : "endSecondPlayer";
             return;
         case "attackFirstPlayer":
             // Handle the attack phase to end phase for the first player

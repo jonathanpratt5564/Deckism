@@ -1,7 +1,7 @@
 10/11 (Jonathan Pratt) - scrape UA cards off the website so we don't have to deal with adding each one, and make the starter deck 
 https://chatgpt.com/s/cx_6acbe39c86348191bd277e16c3d3005a
 
-also used codex in a different VS code view to generate unit test files, but for some reason
+also used codex in a different VS code view to generate unit test files (chat tab?), but for some reason
 the chat is not exportable in this view, so here are the copy pasted chats:
 
 i want to implement some unit testing. i set up the repo with testing tools so take a look at that, then write unit test fiels in the tests folder for each of these tasks:
@@ -24,3 +24,14 @@ Validation: Both new suites pass: 9 tests. The full suite and frontend build rem
 
 
 2 files changed: +226 -2
+
+10/14/2026 - Jonathan Pratt. https://chatgpt.com/s/cx_6ad012c4d8388191a7cbbe37cd75e03e
+
+Used codex to refine our effect -> ability rework and implement its functionality, detailed in this paragraph:
+
+I implemented the ability interpreter that executes the build, onPlay, and other ability data stored on cards, replacing the old effect-ID mappings.
+ It now handles conditions, target filtering, costs, optional choices, modes, deck searches and ordering, continuous bonuses, temporary effects, main abilities, raids, and life triggers,
+  with saved progress so responding to a choice does not repeat earlier actions. I also connected it to online play, opponent-controlled choices, combat, phase cleanup, and the practice UI. 
+To make effects fully reliable, the remaining work is to verify every card against its printed rules, strengthen ordering when several cards trigger simultaneously, handle more complex nested 
+or combined costs atomically, and complete edge cases around interacting continuous effects, state-based checks, and deck-out/game-over behavior. The current tests cover the main flows, but broader
+ card-combination and full-match tests are still needed; the standard frontend build also has an unrelated existing login-test error.
