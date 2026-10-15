@@ -96,8 +96,9 @@ export class MatchService {
       players: match.players.map(({ id, username, socketIds }) => ({
         id,
         username,
-        connected: socketIds.size > 0,
+        connected: socketIds.size > 0 || Boolean(match.rematchSocketIds?.get(id)?.size),
       })),
+      rematchRequestedBy: [...(match.rematchRequests ?? [])],
       logEntries,
       log: logEntries.map((entry) => entry.message),
       result: match.result,
@@ -493,15 +494,32 @@ export class MatchService {
     return { queued: false, match };
   }
 
-  reconnectMatch(socketId, userId, username) {
+  reconnectMatch(socketId, userId, username, requestedMatchId) {
     const matchId = this.userMatch.get(userId);
     const match = matchId ? this.matches.get(matchId) : null;
-    if (!match) throw new Error("You do not have an active match to reconnect to.");
-    if (match.status === "completed") throw new Error("This match has already ended.");
+    if (match && match.status !== "completed") {
+      if (requestedMatchId && requestedMatchId !== match.id) {
+        throw new Error("You are not a participant in this match.");
+      }
 
-    this.attachSocket(match, socketId, userId, username);
-    this.publishChange(match, [socketId]);
-    return this.getMatchState(match);
+      this.attachSocket(match, socketId, userId, username);
+      this.publishChange(match, [socketId]);
+      return this.getMatchState(match);
+    }
+
+    //A completed match can still be reopened to request a rematch.
+    const completedMatch = requestedMatchId ? this.matches.get(requestedMatchId) : null;
+    const completedPlayer = completedMatch?.players.find((entry) => entry.id === userId);
+    if (completedMatch?.status === "completed" && completedPlayer) {
+      completedMatch.rematchSocketIds ??= new Map();
+      const socketIds = completedMatch.rematchSocketIds.get(userId) ?? new Set();
+      socketIds.add(socketId);
+      completedMatch.rematchSocketIds.set(userId, socketIds);
+      completedPlayer.username = username;
+      return this.getMatchState(completedMatch);
+    }
+
+    throw new Error("You do not have an active match to reconnect to.");
   }
 
   forfeitUser(userId, reason = "resigned") {
@@ -515,6 +533,10 @@ export class MatchService {
 
     const winner = match.players.find((player) => player.id !== userId);
     match.status = "completed";
+    match.rematchSocketIds = new Map(
+      match.players.map((player) => [player.id, new Set(player.socketIds)]),
+    );
+    match.rematchRequests = new Set();
     match.result = {
       winnerId: winner?.id ?? null,
       loserId: userId,
@@ -542,6 +564,78 @@ export class MatchService {
 
     this.publishChange(match, [], leaveSocketIds);
     return this.getMatchState(match);
+  }
+
+  requestRematch(matchId, userId, socketId) {
+    const match = this.matches.get(matchId);
+    if (!match || match.status !== "completed") {
+      throw new Error("A rematch can only be requested after the match ends.");
+    }
+
+    const player = match.players.find((entry) => entry.id === userId);
+    if (!player) throw new Error("You are not a participant in this match.");
+    if (!socketId) throw new Error("A connected player session is required to request a rematch.");
+
+    if (match.rematchMatchId) {
+      const rematch = this.matches.get(match.rematchMatchId);
+      if (rematch) {
+        return {
+          started: true,
+          previousMatchId: match.id,
+          match: this.getMatchState(rematch),
+          socketIds: [...(match.rematchSocketIds?.values() ?? [])].flatMap((ids) => [...ids]),
+        };
+      }
+    }
+
+    match.rematchSocketIds ??= new Map();
+    const playerSockets = match.rematchSocketIds.get(userId) ?? new Set();
+    playerSockets.add(socketId);
+    match.rematchSocketIds.set(userId, playerSockets);
+    match.rematchRequests ??= new Set();
+    match.rematchRequests.add(userId);
+
+    const opponent = match.players.find((entry) => entry.id !== userId);
+    if (match.rematchRequests.size < match.players.length) {
+      return {
+        started: false,
+        opponentSocketIds: [...(match.rematchSocketIds.get(opponent?.id) ?? [])],
+      };
+    }
+
+    const rematchPlayers = match.players.map((entry) => ({
+      id: entry.id,
+      username: entry.username,
+      socketIds: [...(match.rematchSocketIds.get(entry.id) ?? [])],
+    }));
+    const rematchState = this.createMatchForPlayers(rematchPlayers, match.matchType);
+    match.rematchMatchId = rematchState.id;
+
+    return {
+      started: true,
+      previousMatchId: match.id,
+      match: rematchState,
+      socketIds: rematchPlayers.flatMap((entry) => entry.socketIds),
+    };
+  }
+
+  hasOpponentRequestedRematch(matchId, userId) {
+    const match = this.matches.get(matchId);
+    return [...(match?.rematchRequests ?? [])].some((requesterId) => requesterId !== userId);
+  }
+
+  hasRequestedRematch(matchId, userId) {
+    return this.matches.get(matchId)?.rematchRequests?.has(userId) ?? false;
+  }
+
+  //Keep completed-match rematch invitations current after a socket disconnects.
+  leaveRematchSocket(socketId) {
+    for (const match of this.matches.values()) {
+      for (const [userId, socketIds] of match.rematchSocketIds ?? []) {
+        socketIds.delete(socketId);
+        if (socketIds.size === 0) match.rematchRequests?.delete(userId);
+      }
+    }
   }
 
   clearDisconnectTimer(player) {

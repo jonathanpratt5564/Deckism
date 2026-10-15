@@ -226,18 +226,29 @@ io.on("connection", (socket) => {
   });
 
   //Restore a disconnected player during the grace period
-  socket.on("match:reconnect", (callback) => {
+  socket.on("match:reconnect", (request, callback) => {
+    if (typeof request === "function") {
+      callback = request;
+      request = {};
+    }
     try {
       const match = matchService.reconnectMatch(
         socket.id,
         socket.user.id,
-        socket.user.username
+        socket.user.username,
+        request?.matchId,
       );
       const gameView = matchService.getPlayerGameView(
         matchService.matches.get(match.id),
         socket.user.id,
       );
-      reply(callback, { ok: true, match, gameView });
+      reply(callback, {
+        ok: true,
+        match,
+        gameView,
+        opponentRequestedRematch: matchService.hasOpponentRequestedRematch(match.id, socket.user.id),
+        rematchRequested: matchService.hasRequestedRematch(match.id, socket.user.id),
+      });
     } catch (error) {
       reply(callback, { ok: false, error: error.message || "Could not reconnect to match." });
     }
@@ -256,6 +267,37 @@ io.on("connection", (socket) => {
     }
   });
 
+  //Both authenticated participants must request a rematch before a new match is created.
+  socket.on("match:rematchRequest", ({ matchId } = {}, callback) => {
+    try {
+      const result = matchService.requestRematch(matchId, socket.user.id, socket.id);
+      if (result.started) {
+        for (const socketId of result.socketIds) {
+          if (io.sockets.sockets.has(socketId)) {
+            io.to(socketId).emit("match:rematchStarted", {
+              previousMatchId: result.previousMatchId,
+              match: result.match,
+            });
+          }
+        }
+        reply(callback, { ok: true, waiting: false, match: result.match });
+        return;
+      }
+
+      for (const socketId of result.opponentSocketIds) {
+        if (io.sockets.sockets.has(socketId)) {
+          io.to(socketId).emit("match:rematchRequested", {
+            matchId,
+            username: socket.user.username,
+          });
+        }
+      }
+      reply(callback, { ok: true, waiting: true });
+    } catch (error) {
+      reply(callback, { ok: false, error: error.message || "Could not request a rematch." });
+    }
+  });
+
   // GUI: emit match:get with matchId when opening or reloading the match screen.
   socket.on("match:get", (matchId, callback) => {
     const match = matchService.getMatch(matchId);
@@ -268,6 +310,7 @@ io.on("connection", (socket) => {
   socket.on("disconnect", () => {
     lobbyService.leaveLobby(socket.id);
     matchService.leaveSocket(socket.id);
+    matchService.leaveRematchSocket(socket.id);
     console.log(`${socket.user.username} disconnected`);
   });
 });
