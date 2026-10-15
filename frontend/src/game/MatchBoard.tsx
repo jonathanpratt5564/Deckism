@@ -714,11 +714,12 @@ export function MatchBoard({
                                     <span>BP {inspected.bp}</span>
                                     <span>AP {inspected.apCost ?? definition.baseAp ?? 0}</span>
                                     <span>
-                                        Energy{" "}
+                                        Energy required{" "}
                                         {inspected.energyRequired ??
                                             definition.baseEnergyRequired ??
                                             0}
                                     </span>
+                                    <span>Energy generation {inspected.gen}</span>
                                 </div>
                                 {definition.abilityText && definition.abilityText !== "-" && (
                                     <p className="inspect-effect">{definition.abilityText}</p>

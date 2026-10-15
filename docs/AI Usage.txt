@@ -37,3 +37,4 @@ or combined costs atomically, and complete edge cases around interacting continu
  card-combination and full-match tests are still needed; the standard frontend build also has an unrelated existing login-test error.
 
 https://chatgpt.com/s/cx_6ad033e03e4481919b82b6862d1b0a25 (includes previous chat I think) - Jonathan Pratt. used codex to assist in wiring practice GUI functionality to real lobby game functionality.
+https://chatgpt.com/s/cx_6ad033e03e4481919b82b6862d1b0a25 card scrape to fix energy gen values
