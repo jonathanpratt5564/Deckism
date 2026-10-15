@@ -4,6 +4,7 @@ import {
     refreshContinuousEffects,
     resolveEndOfMain,
     beginCombat,
+    evaluateCondition,
 } from "./effectResolver";
 import type { GameState } from "../../shared/src/gameTypes.js";
 import type { MatchAction } from "../../shared/src/match.js";
@@ -277,6 +278,21 @@ export function processGameAction(
                 ok: false,
                 gameState,
                 error: "That card is not in your hand or cannot be played.",
+                events: [],
+            };
+        }
+        if (
+            card.card.playCondition &&
+            !evaluateCondition(card.card.playCondition, {
+                game: gameState,
+                source: card,
+                controllerId: playerId,
+            })
+        ) {
+            return {
+                ok: false,
+                gameState,
+                error: "This card's play condition is not met.",
                 events: [],
             };
         }

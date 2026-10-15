@@ -303,7 +303,12 @@ describe("ability interpreter", () => {
         ]);
         put(g.player1.deck, card("bottom"), card("a"), card("keep"), card("b"));
         resolveCardEffects(g, "player1", s, "onPlay");
-        expect(runtime(g).pending?.choiceCards?.map((c) => c.instanceId)).toEqual(["keep"]);
+        expect(runtime(g).pending?.choiceCards?.map((c) => c.instanceId)).toEqual([
+            "b",
+            "keep",
+            "a",
+        ]);
+        expect(runtime(g).pending?.targetInstanceIds).toEqual(["keep"]);
         resumeAbilityResolution(g, "player1", { targetInstanceIds: ["keep"] });
         expect(runtime(g).pending?.arrange).toBe(true);
         expect(() =>
@@ -828,4 +833,91 @@ describe("modifier and choice edge cases", () => {
         expect(g.player1.sideline[0]).toBe(base);
         expect(g.player1.hand[0]).toBe(raider);
     });
+});
+
+describe("search and event payment regressions", () => {
+    it("looking at zero cards does not inspect the entire deck", () => {
+        const { g, s } = source([
+            { do: "look", n: 0, pick: { max: 1, to: "hand" }, rest: "arrange" },
+        ]);
+        put(g.player1.deck, card("secret"));
+        expect(resolveCardEffects(g, "player1", s, "onPlay")[0].status).toBe("resolved");
+        expect(runtime(g).pending).toBeUndefined();
+        expect(g.player1.hand).toHaveLength(0);
+    });
+    it("does not repeat a search when fewer than five cards remain", () => {
+        const { g, s } = source([
+            { do: "look", n: 5, pick: { max: 1, to: "hand" }, rest: "sideline" },
+        ]);
+        put(g.player1.deck, card("a"), card("b"));
+        resolveCardEffects(g, "player1", s, "onPlay");
+        expect(runtime(g).pending?.choiceCards).toHaveLength(2);
+        resumeAbilityResolution(g, "player1", { targetInstanceIds: ["a"] });
+        expect(g.player1.hand[0].instanceId).toBe("a");
+        expect(g.player1.sideline[0].instanceId).toBe("b");
+        expect(runtime(g).pending).toBeUndefined();
+    });
+    it("rejects Sukuna's Finger before paying AP when neither payment is possible", () => {
+        const g = game(),
+            definition = cards.find((card) => card.id === "JJK-1-063")!;
+        const event = card("finger", definition.abilities, definition);
+        put(g.player1.hand, event);
+        put(g.player1.energyLine, card("energy"));
+        put(g.player1.ap, card("ap", [], { type: "AP" }));
+        const result = processGameAction(g, "player1", {
+            type: "playCard",
+            instanceId: event.instanceId,
+        });
+        expect(result.ok).toBe(false);
+        expect(g.player1.hand).toContain(event);
+        expect(g.player1.ap[0].active).toBe(true);
+    });
+    it("does not offer an unpaid Yuji option when only life can be paid", () => {
+        const g = game(),
+            definition = cards.find((card) => card.id === "JJK-1-063")!;
+        const event = card("finger", definition.abilities, definition);
+        put(g.player1.hand, event);
+        put(g.player1.energyLine, card("energy"));
+        put(g.player1.ap, card("ap", [], { type: "AP" }));
+        put(g.player1.life, card("life"));
+        put(g.player1.deck, card("drawn"));
+        expect(
+            processGameAction(g, "player1", { type: "playCard", instanceId: event.instanceId }).ok,
+        ).toBe(true);
+        expect(runtime(g).pending?.choices?.map((choice) => choice.id)).toEqual(["0"]);
+        const rejected = processGameAction(structuredClone(g), "player1", {
+            type: "resolveEffect",
+            choice: { options: ["1"] },
+        });
+        expect(rejected.ok).toBe(false);
+        expect(
+            processGameAction(g, "player1", { type: "resolveEffect", choice: { options: ["0"] } })
+                .ok,
+        ).toBe(true);
+        expect(g.player1.life).toHaveLength(0);
+        expect(g.player1.hand[0].instanceId).toBe("drawn");
+        expect(g.player1.ap[0].active).toBe(true);
+    });
+});
+
+it("requires the active-Yuji payment when no life can be paid", () => {
+    const g = game(),
+        definition = cards.find((card) => card.id === "JJK-1-063")!;
+    const event = card("finger", definition.abilities, definition),
+        yuji = card("yuji", [], { name: "Yuji Itadori" });
+    put(g.player1.hand, event);
+    put(g.player1.energyLine, card("energy"));
+    put(g.player1.frontLine, yuji);
+    put(g.player1.ap, card("ap", [], { type: "AP" }));
+    put(g.player1.deck, card("drawn"));
+    expect(
+        processGameAction(g, "player1", { type: "playCard", instanceId: event.instanceId }).ok,
+    ).toBe(true);
+    expect(runtime(g).pending?.choices?.map((choice) => choice.id)).toEqual(["1"]);
+    resumeAbilityResolution(g, "player1", { options: ["1"] });
+    expect(yuji.active).toBe(true);
+    expect(g.player1.hand).toHaveLength(0);
+    resumeAbilityResolution(g, "player1", { targetInstanceIds: ["yuji"] });
+    expect(yuji.active).toBe(false);
+    expect(g.player1.hand[0].instanceId).toBe("drawn");
 });

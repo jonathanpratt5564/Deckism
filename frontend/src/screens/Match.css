@@ -354,19 +354,22 @@
     outline-offset: 2px;
   }
   
-  .match .mslot.target {
+  .match .mslot.target,
+  .match .hcard.target {
     border-color: var(--m-text);
     box-shadow: 0 0 12px var(--m-glow);
     animation: m-pulse 1.2s ease-in-out infinite;
   }
   
-  .match .mslot.picked {
+  .match .mslot.picked,
+  .match .hcard.picked {
     border-color: var(--m-text);
     background: var(--m-accent);
     box-shadow: 0 0 16px var(--m-glow);
   }
   
-  .match .mslot.dim {
+  .match .mslot.dim,
+  .match .hcard.dim {
     opacity: 0.25;
     cursor: default;
   }
@@ -471,6 +474,8 @@
   
   /* ---------- Sidebar ---------- */
   .match .sidebar {
+    overflow-y: auto;
+    overscroll-behavior: contain;
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
@@ -480,6 +485,10 @@
     border-left: 1px solid var(--m-border);
   }
   
+  .match .sidebar > .panel {
+    flex-shrink: 0;
+  }
+
   .match .panel {
     background: var(--m-bg);
     border: 1px solid var(--m-border);

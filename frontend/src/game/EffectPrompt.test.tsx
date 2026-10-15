@@ -60,8 +60,70 @@ describe("EffectPrompt", () => {
             />,
         );
         expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-        await user.click(screen.getAllByRole("button", { name: "Down" })[0]);
+        await user.click(screen.getAllByRole("button", { name: /, down$/ })[0]);
         await user.click(screen.getByRole("button", { name: "Confirm order" }));
         expect(submit).toHaveBeenCalledWith({ topInstanceIds: [], bottomInstanceIds: ["b", "a"] });
     });
+});
+
+it("shows the whole looked-at group but only enables eligible picks", async () => {
+    const user = userEvent.setup(),
+        submit = vi.fn();
+    render(
+        <EffectPrompt
+            prompt={{
+                status: "requiresTarget",
+                targetInstanceIds: ["finger"],
+                choiceCards: [
+                    { instanceId: "shoko", cardId: "JJK-1-035" },
+                    { instanceId: "finger", cardId: "JJK-1-063" },
+                ],
+                minimumTargets: 0,
+                maximumTargets: 1,
+            }}
+            onSubmit={submit}
+        />,
+    );
+    expect(screen.getByRole("img", { name: "Shoko Ieiri" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Select Shoko/ })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: /Select Sukuna's Finger/ }));
+    await user.click(screen.getByRole("button", { name: "Confirm selection" }));
+    expect(submit).toHaveBeenCalledWith({ targetInstanceIds: ["finger"] });
+});
+it("shows a Continue action for a search with no legal picks", async () => {
+    const user = userEvent.setup(),
+        submit = vi.fn();
+    render(
+        <EffectPrompt
+            prompt={{
+                status: "requiresTarget",
+                targetInstanceIds: [],
+                choiceCards: [{ instanceId: "shoko", cardId: "JJK-1-035" }],
+                minimumTargets: 0,
+                maximumTargets: 0,
+            }}
+            onSubmit={submit}
+        />,
+    );
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(submit).toHaveBeenCalledWith({ targetInstanceIds: [] });
+});
+it("uses board-controlled selections when submitting a target choice", async () => {
+    const user = userEvent.setup(),
+        submit = vi.fn();
+    render(
+        <EffectPrompt
+            prompt={{
+                status: "requiresTarget",
+                targetInstanceIds: ["target"],
+                minimumTargets: 1,
+                maximumTargets: 1,
+            }}
+            selectedIds={["target"]}
+            onSelectionChange={vi.fn()}
+            onSubmit={submit}
+        />,
+    );
+    await user.click(screen.getByRole("button", { name: "Confirm selection" }));
+    expect(submit).toHaveBeenCalledWith({ targetInstanceIds: ["target"] });
 });

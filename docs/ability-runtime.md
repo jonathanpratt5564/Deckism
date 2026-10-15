@@ -27,7 +27,7 @@ The match service applies actions to a structured clone and commits only success
 
 Selections use `targetInstanceIds`. Optional choices use `option`; modes use ordered, distinct `options`. Deck arrangement uses `topInstanceIds` and `bottomInstanceIds`, each ordered with the first card nearest the top. A look-and-pick ability places the remaining cards on the bottom. A pure rearrangement may split cards between top and bottom.
 
-The designated chooser alone receives `pendingEffect`, its private candidates, and any looked-at card identities. Both players receive `waitingForEffect`. `EffectPrompt` renders the shared choice contract in online and practice matches. Practice uses the same engine, with deterministic filler cards for the placeholder opponent hand and deck.
+The designated chooser alone receives `pendingEffect`, its private candidates, and any looked-at card identities. Both players receive `waitingForEffect`. `EffectPrompt` renders the shared choice contract in online and practice matches. Practice uses the same engine with real 50-card decks and a repeatable mid-game position. Both players are controlled manually so events, main abilities, raids, attacks, and defender/life-trigger decisions can be tested locally. Reset practice restores the position and a known, mixed top-five group containing one Finger.
 
 ## Modifiers, turns and combat
 
@@ -45,7 +45,17 @@ Run from the repository root:
 npm test
 npm run test:socket
 npx tsc --noEmit
-frontend/node_modules/.bin/vitest.cmd run --config frontend/vite.config.ts frontend/src/game/EffectPrompt.test.tsx
+npm run test:effects-ui
 ```
 
 The engine suite covers resumable choices, invalid responses, costs, opponent choices, continuous and timed modifiers, modes, deck ordering, triggers, raids, combat, phase cleanup and registered card definitions. The server tests cover private projections, failed-action rollback and duplicate requests.
+
+Look-and-pick prompts include all inspected card identities in `choiceCards`, but only eligible picks in `targetInstanceIds`. The UI displays ineligible cards disabled. A search with no matches still shows the inspected cards and a Continue action before bottom ordering. Card names, IDs and per-instance positions distinguish duplicate copies; images are optional fallbacks. Board picks and prompt picks share one selection state in practice.
+
+`Card.playCondition` rejects an illegal play before spending AP. A mode can also have a condition; unavailable payment modes are omitted and rejected if a client submits their IDs. Sukuna's Finger uses both to require an actual life or active-Yuji payment.
+
+## Shared match interactions
+
+Practice, casual, ranked and private games render `frontend/src/game/MatchBoard.tsx`. Selecting a hand card highlights legal empty slots; selecting an energy-line character in move phase highlights front-line destinations. Raid and effect targets are highlighted on the board, and board picks use the same selection state as the ability prompt. Hover inspection, event plays, main abilities, attacks and the action log are shared as well.
+
+The engine's `getLegalGameActions` supplies play destinations, raid targets, moves, abilities and attacks using effective stats and play conditions. Practice calls it locally. Online matches receive only their own `legalActions` in the server projection. The client sends an action with the current match version and waits for the server response before moving cards. Highlighting is a convenience; the action processor still validates every command. Online-only connection, setup and rematch controls stay in the screen wrapper.

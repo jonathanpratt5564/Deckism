@@ -1,4 +1,4 @@
-import { canActivateAbility } from "../../engine/src/effectResolver.ts";
+import { getLegalGameActions } from "../../engine/src/legalActions.ts";
 import { randomUUID } from "node:crypto";
 
 const MAX_PLAYERS = 2;
@@ -116,6 +116,7 @@ export class MatchService {
     const player = match.players.find((entry) => entry.id === userId);
     if (!player || !match.gameState) return null;
 
+    const legalActions = getLegalGameActions(match.gameState, player.enginePlayerId);
     const ownState = match.gameState[player.enginePlayerId];
     const opponentState =
       match.gameState[player.enginePlayerId === "player1" ? "player2" : "player1"];
@@ -124,7 +125,19 @@ export class MatchService {
     const toApView = (cards) => cards.map(({ faceUp, active }) => ({ faceUp, active }));
     const toBoardView = (cards) =>
       cards.map(
-        ({ instanceId, card, bp, energyGeneration, active, effectiveKeywords, cannotAttack }) => ({
+        ({
+          instanceId,
+          card,
+          bp,
+          energyGeneration,
+          active,
+          effectiveKeywords,
+          cannotAttack,
+          apCost,
+          energyRequired,
+        }) => ({
+          apCost,
+          energyRequired,
           keywords: effectiveKeywords,
           cannotAttack,
           instanceId,
@@ -149,28 +162,11 @@ export class MatchService {
           ? structuredClone(match.gameState.effects.pending)
           : undefined,
       waitingForEffect: !!match.gameState.effects?.pending,
-      availableAbilities: match.gameState.effects?.pending
-        ? []
-        : [...ownState.frontLine, ...ownState.energyLine].flatMap((source) =>
-            (source.card.abilities ?? []).flatMap((ability, abilityIndex) =>
-              ability.timing === "main" &&
-              match.gameState.activePlayer === player.enginePlayerId &&
-              match.gameState.gamePhase.startsWith("main") &&
-              canActivateAbility(source, abilityIndex, {
-                game: match.gameState,
-                source,
-                controllerId: player.enginePlayerId,
-              })
-                ? [
-                    {
-                      instanceId: source.instanceId,
-                      abilityIndex,
-                      label: `${source.card.name}: ability ${abilityIndex + 1}`,
-                    },
-                  ]
-                : [],
-            ),
-          ),
+      legalActions:
+        match.status === "completed"
+          ? { plays: [], moves: [], abilities: [], attacks: [] }
+          : legalActions,
+      availableAbilities: match.status === "completed" ? [] : legalActions.abilities,
       version: match.gameVersion,
       phase: match.gameState.gamePhase,
       turn: match.gameState.turn,
@@ -185,13 +181,17 @@ export class MatchService {
       // Send the user's entire hand, but only public board cards for either player.
       you: {
         name: player.username,
-        hand: ownState.hand.map(({ instanceId, card, bp, energyGeneration, active }) => ({
-          instanceId,
-          cardId: card.id,
-          bp,
-          gen: energyGeneration,
-          active,
-        })),
+        hand: ownState.hand.map(
+          ({ instanceId, card, bp, energyGeneration, active, apCost, energyRequired }) => ({
+            apCost,
+            energyRequired,
+            instanceId,
+            cardId: card.id,
+            bp,
+            gen: energyGeneration,
+            active,
+          }),
+        ),
         deckCount: ownState.deck.length,
         lifeCount: ownState.life.length,
         ap: toApView(ownState.ap),
@@ -227,6 +227,7 @@ export class MatchService {
         if (!player.socketIds.size || !match.gameState) return [];
         return [
           {
+            matchId: match.id,
             socketIds: [...player.socketIds],
             view: this.getPlayerGameView(match, player.id),
             events,

@@ -132,7 +132,7 @@ function Lobbies() {
                 <div className="queue-grid">
                     <button className = {"queue-button" + (queuing === "casual" ? " active" : "")} onClick={() => findMatch("casual")} disabled={!!queuing || !socketConnected}>CASUAL</button>
                     <button className = {"queue-button" + (queuing === "ranked" ? " active" : "")} onClick={() => findMatch("ranked")} disabled={!!queuing || !socketConnected}>RANKED</button>
-                    <button className="queue-button practice" onClick={() => navigate("/match")}>PRACTICE VS BOT</button>
+                    <button className="queue-button practice" onClick={() => navigate("/match")}>LOCAL EFFECT PRACTICE</button>
                 </div>
 
                 <section

@@ -70,7 +70,7 @@ export type CardAction =
 export type Step =
     | { do: "if"; cond: Condition; then: Step[]; else?: Step[] }
     | { do: "may"; prompt: string; cost?: Step[]; then: Step[] }
-    | { do: "modes"; count: number; countValue?: Value; modes: { label: string; steps: Step[] }[] }
+    | { do: "modes"; count: number; countValue?: Value; modes: { label: string; steps: Step[]; condition?: Condition }[] }
     | { do: "draw"; n: Value }
     | { do: "fromHand"; min: Value; max: Value; to: "sideline" | "deckBottom"; prompt?: string; side?: Side; exact?: boolean }
     | { do: "select"; side: Side; zones: ZoneName[]; filter?: CardFilter; min: Value; max: Value; prompt: string; chooser?: "opponent"; saveAs?: string; groups?: CardFilter[] }

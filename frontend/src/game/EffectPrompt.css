@@ -1,0 +1,57 @@
+.effect-card-list {
+    display: grid;
+    gap: 10px;
+    margin: 12px 0;
+    max-height: min(48vh, 480px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.effect-card-row {
+    display: grid;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid #414452;
+    border-radius: 8px;
+    background: #202330;
+    color: inherit;
+    text-align: left;
+    width: 100%;
+}
+.effect-card-content {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    min-width: 0;
+}
+.effect-card-content img {
+    width: 70px;
+    height: 98px;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+.effect-card-content strong,
+.effect-card-content small {
+    display: block;
+    overflow-wrap: anywhere;
+}
+.effect-card-content small {
+    margin-top: 5px;
+    opacity: 0.75;
+}
+.effect-card-controls {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.effect-card-choice {
+    cursor: pointer;
+}
+.effect-card-choice[aria-pressed="true"] {
+    border-color: #95bcff;
+    background: #283b58;
+}
+.effect-card-choice:disabled {
+    cursor: default;
+    opacity: 0.65;
+}

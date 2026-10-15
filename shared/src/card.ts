@@ -84,6 +84,7 @@ export interface Card {
   
   // abilities and effects
   abilities?: Ability[];
+  playCondition?: import("./abilityTypes").Condition; // legality checked before paying AP
   trigger?: CardTrigger;
   abilityText?: string;
   triggerText?: string;
