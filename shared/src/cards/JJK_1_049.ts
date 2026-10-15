@@ -9,7 +9,7 @@ export const JJK_1_049: Card = {
   "baseBp": 3000,
   "baseAp": 1,
   "baseEnergyRequired": 3,
-  "baseEnergyGeneration": 1,
+  "baseEnergyGeneration": 2,
   abilities: [
     build(
       continuous([selfBp(1000)]),

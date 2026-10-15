@@ -9,7 +9,7 @@ export const JJK_1_044: Card = {
   "baseBp": 1500,
   "baseAp": 1,
   "baseEnergyRequired": 1,
-  "baseEnergyGeneration": 1,
+  "baseEnergyGeneration": 2,
   abilities: [
     onPlay([
      ownField({ other: true, energy: { max: 1 } }, 1, 1, "Choose one other character on your field with 1 or less required energy"),

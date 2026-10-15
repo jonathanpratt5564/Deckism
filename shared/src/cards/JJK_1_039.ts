@@ -9,7 +9,7 @@ export const JJK_1_039: Card = {
   "baseBp": 3000,
   "baseAp": 2,
   "baseEnergyRequired": 3,
-  "baseEnergyGeneration": 1,
+  "baseEnergyGeneration": 2,
   abilities: [
     onPlay([
       oppFront({ bp: { max: 3500 } }, 0, 1, "Choose up to one character with 3500 or less BP on your opponent's front line"),
