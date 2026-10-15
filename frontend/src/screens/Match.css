@@ -946,3 +946,61 @@
     white-space: nowrap;
     padding-inline: 0.6rem;
   }
+
+  .match .kw-banner {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1.7rem;           /* sits just above the BP strip */
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 3px;
+  pointer-events: none;
+}
+
+/* Yellow tag with black text, like the printed card keywords */
+.match .kw-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 3px 1px 4px;
+  font-family: var(--font-display);
+  font-size: 0.55rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #111;
+  background: #ffe14a;
+  border: 1px solid #111;
+  border-radius: 3px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+}
+
+/* The number in a black circle, like the ❶ on the card */
+.match .kw-num {
+  display: inline-grid;
+  place-items: center;
+  width: 0.8rem;
+  height: 0.8rem;
+  font-size: 0.5rem;
+  color: #ffe14a;
+  background: #111;
+  border-radius: 50%;
+}
+.match .rematch-note {
+    margin: 0.4rem 0 0.2rem;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid var(--m-you);
+    border-radius: 6px;
+    color: var(--m-you);
+    font-family: var(--font-display);
+    letter-spacing: 0.04rem;
+    text-align: center;
+  }
+
+  .match .rematch-note.waiting {
+    border-color: var(--m-border);
+    color: var(--m-text-dim);
+  }

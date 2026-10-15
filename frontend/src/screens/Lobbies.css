@@ -69,6 +69,59 @@
     text-align: center;
 }
 
+.rejoin-banner {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    padding: 1rem 1.2rem;
+    border: 1px solid var(--red);
+    border-radius: 10px;
+    background: linear-gradient(90deg, rgba(225, 29, 42, 0.22), rgba(225, 29, 42, 0.05));
+}
+
+.rejoin-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.rejoin-text strong {
+    font-family: var(--font-display);
+    letter-spacing: 0.12rem;
+    color: var(--text-1);
+}
+
+.rejoin-text span {
+    font-size: 0.85rem;
+    color: var(--text-2);
+}
+
+.rejoin-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.rejoin-actions .queue-button {
+    flex: 1;
+    padding: 0.7rem;
+}
+
+.rejoin-actions .cancel-button {
+    margin-top: 0;
+}
+
+.queue-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.queue-button:disabled:hover {
+    background: var(--bg-2);
+    border-color: var(--border);
+}
+
 .queue-button.active {
     background: var(--red);
     border-color: var(--red);

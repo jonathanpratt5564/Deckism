@@ -10,6 +10,8 @@ function Lobbies() {
     const [joinErr, setJoinErr] = useState("");
     const [matchErr, setMatchErr] = useState("");
     const [socketConnected, setSocketConnected] = useState(socket.connected);
+    const [activeMatch, setActiveMatch] = useState<ServerMatchState | null>(null);
+    const [confirmForfeit, setConfirmForfeit] = useState(false);
     const queuedRef = useRef(false);
 
     useEffect(() => {
@@ -42,6 +44,31 @@ function Lobbies() {
             socket.off("connect_error", onConnectError);
         };
     }, []);
+
+    useEffect(() => {
+        if (!socketConnected) return;
+        let cancelled = false;
+        socket.emit("match:reconnect", {}, (reply: MatchReply) => {
+            if (!cancelled && reply.ok && reply.match && reply.match.status !== "completed") {
+                setActiveMatch(reply.match);
+            }
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [socketConnected]);
+
+    function forfeitActiveMatch() {
+        if (!confirmForfeit) {
+            setConfirmForfeit(true);
+            return;
+        }
+        socket.emit("match:forfeit", (res: MatchReply) => {
+            setConfirmForfeit(false);
+            if (res.ok) setActiveMatch(null);
+            else setMatchErr(res.error ?? "Could not forfeit the match.");
+        });
+    }
 
     useEffect(() => {
         if (!queuing) return;
@@ -128,10 +155,29 @@ function Lobbies() {
 
 
 
-            <div className="lobby-box"> 
+            <div className="lobby-box">
+                {activeMatch && (
+                    <div className="rejoin-banner" role="status">
+                        <div className="rejoin-text">
+                            <strong>MATCH IN PROGRESS</strong>
+                            <span>You're still in a {activeMatch.matchType} match.</span>
+                        </div>
+                        <div className="rejoin-actions">
+                            <button
+                                className="queue-button"
+                                onClick={() => navigate(`/match/${activeMatch.id}`)}
+                            >
+                                REJOIN
+                            </button>
+                            <button className="cancel-button" onClick={forfeitActiveMatch}>
+                                {confirmForfeit ? "CONFIRM FORFEIT" : "FORFEIT"}
+                            </button>
+                        </div>
+                    </div>
+                )} 
                 <div className="queue-grid">
-                    <button className = {"queue-button" + (queuing === "casual" ? " active" : "")} onClick={() => findMatch("casual")} disabled={!!queuing || !socketConnected}>CASUAL</button>
-                    <button className = {"queue-button" + (queuing === "ranked" ? " active" : "")} onClick={() => findMatch("ranked")} disabled={!!queuing || !socketConnected}>RANKED</button>
+                    <button className = {"queue-button" + (queuing === "casual" ? " active" : "")} onClick={() => findMatch("casual")} disabled={!!queuing || !socketConnected || !!activeMatch}>CASUAL</button>
+                    <button className = {"queue-button" + (queuing === "ranked" ? " active" : "")} onClick={() => findMatch("ranked")} disabled={!!queuing || !socketConnected || !!activeMatch}>RANKED</button>
                     <button className="queue-button practice" onClick={() => navigate("/match")}>LOCAL EFFECT PRACTICE</button>
                 </div>
 

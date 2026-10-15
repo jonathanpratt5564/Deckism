@@ -289,6 +289,17 @@ function Match() {
         );
     }
     const rematch = (
+        <>
+        {opponentRequestedRematch && !rematchRequested && (
+            <p className="rematch-note" role="status">
+                Your opponent wants a rematch!
+            </p>
+        )}
+        {rematchRequested && !opponentRequestedRematch && (
+            <p className="rematch-note waiting" role="status">
+                Rematch requested. Waiting for your opponent to accept...
+            </p>
+        )}
         <div className="prompt-actions">
             <button
                 className="mbtn primary"
@@ -307,6 +318,7 @@ function Match() {
                 Return to Play
             </button>
         </div>
+        </>
     );
     if (!serverView || !serverMatch || serverMatch.id !== matchId)
         return (

@@ -37,6 +37,26 @@ function CardArt({ cardId, className }: { cardId: string; className: string }) {
         />
     );
 }
+const KEYWORD_LABELS: Record<string, string> = {
+    impact: "Impact",
+    damage: "Damage",
+    snipe: "Snipe",
+    nullifyImpact: "Impact Negate",
+    doubleBlock: "Double Block",
+    step: "Step",
+    doubleAttack: "Double Attack",
+};
+
+// e.g. { impact: 1, snipe: true } -> ["Impact 1", "Snipe"]
+export function keywordLabels(keywords: SlotView["keywords"]): string[] {
+    return Object.entries(keywords ?? {})
+        .filter(([, value]) => value !== false && value !== 0 && value != null)
+        .map(([key, value]) => {
+            const name = KEYWORD_LABELS[key] ?? key;
+            return typeof value === "number" ? `${name} ${value}` : name;
+        });
+}
+
 
 function CardSlot({
     slot,
@@ -52,6 +72,7 @@ function CardSlot({
     onHover: Hover;
 }) {
     const base = cardsById[slot.cardId]?.baseBp ?? slot.bp;
+    const keywords = keywordLabels(slot.keywords);
     let cls = "mslot " + kind;
     if (!slot.active) cls += " rested";
     if (hl.selectedId === slot.instanceId) cls += " selected";
@@ -79,6 +100,20 @@ function CardSlot({
             onMouseLeave={() => onHover(null)}
         >
             <CardArt key={slot.cardId} cardId={slot.cardId} className="cart" />
+            {keywords.length > 0 && (
+                <span className="kw-banner" title={keywords.join(", ")}>
+                {keywords.map((label) => {
+                    // "Impact 1" -> name "Impact", number "1"
+                    const [name, num] = label.split(/ (?=\d+$)/);
+                    return (
+                        <span key={label} className="kw-chip">
+                            {name}
+                            {num && <b className="kw-num">{num}</b>}
+                        </span>
+                        );
+                    })}
+                </span>
+            )}
             {kind === "card" ? (
                 <span className={"cbp" + (slot.bp < base ? " down" : slot.bp > base ? " up" : "")}>
                     {slot.bp}
