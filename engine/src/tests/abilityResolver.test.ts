@@ -8,10 +8,13 @@ import { processGameAction } from "../actionProcessor";
 import { state } from "../gameActions";
 import {
     activateAbility,
+    canActivateAbility,
     evaluateCondition,
     evaluateValue,
     expireTimedEffects,
+    moveWithEffects,
     refreshContinuousEffects,
+    resolveAbilityQueue,
     resolveCardEffects,
     resolveLifeTrigger,
     resumeAbilityResolution,
@@ -68,6 +71,120 @@ function source(steps: Step[]) {
 }
 
 describe("ability interpreter", () => {
+    it("offers one move choice for a raid life trigger before its on-play draw", () => {
+        const g = game(),
+            base = card("base", [], { name: "Yuji Itadori" }),
+            raider = card("raider", [{ requiresRaid: true, timing: "onPlay", steps: [{ do: "draw", n: 1 }] }], {
+                trigger: "raid", raid: true, raidTarget: "Yuji Itadori",
+            });
+        put(g.player1.energyLine, base);
+        put(g.player1.life, raider);
+        put(g.player1.deck, card("drawn"));
+        resolveLifeTrigger(g, "player1", raider);
+        resumeAbilityResolution(g, "player1", { targetInstanceIds: ["base"] });
+        expect(runtime(g).pending?.message).toBe("Move to the front line?");
+        expect(g.player1.hand).toHaveLength(0);
+        resumeAbilityResolution(g, "player1", { option: "yes" });
+        expect(raider.location).toBe(g.player1.frontLine);
+        expect(g.player1.hand.map((card) => card.instanceId)).toEqual(["drawn"]);
+        expect(runtime(g).pending).toBeUndefined();
+    });
+    it.each([true, false])("checks Nanami's raid-only sideline ability before clearing raid state (%s)", (raided) => {
+        const g = game(),
+            definition = cards.find((card) => card.id === "JJK-1-054")!,
+            source = card("nanami", structuredClone(definition.abilities), structuredClone(definition));
+        source.raided = raided;
+        put(g.player1.frontLine, source);
+        put(g.player1.deck, card("a"), card("b"));
+        moveWithEffects(source, g.player1.sideline, "top", { game: g, source, controllerId: "player1" });
+        resolveAbilityQueue(g);
+        expect(source.raided).toBe(false);
+        expect(!!runtime(g).pending).toBe(raided);
+    });
+    it.each(["yes", "no"])("resumes the raid move choice with %s before checking front-line entry abilities", (option) => {
+        const g = game(),
+            base = card("base", [], { name: "Yuji Itadori" }),
+            raider = card("raider", [{
+                requiresRaid: true,
+                timing: "onPlay",
+                condition: { condition: "selfIn", zone: "frontLine" },
+                steps: [{ do: "draw", n: 1 }],
+            }], { raid: true, raidTarget: "Yuji Itadori" });
+        put(g.player1.energyLine, base);
+        put(g.player1.hand, raider);
+        put(g.player1.deck, card("drawn"));
+        expect(processGameAction(g, "player1", {
+            type: "playCard", instanceId: "raider", raidTargetId: "base",
+        }).ok).toBe(true);
+        const cloned = structuredClone(g);
+        expect(() => resumeAbilityResolution(cloned, "player2", { option })).toThrow();
+        resumeAbilityResolution(cloned, "player1", { option });
+        const result = [...cloned.player1.frontLine, ...cloned.player1.energyLine]
+            .find((card) => card.instanceId === "raider")!;
+        expect(result.location).toBe(option === "yes" ? cloned.player1.frontLine : cloned.player1.energyLine);
+        expect(cloned.player1.hand).toHaveLength(option === "yes" ? 1 : 0);
+        expect(runtime(cloned).pending).toBeUndefined();
+    });
+    it.each(["frontLine", "full"])("does not offer a raid move when the target is on %s", (setup) => {
+        const g = game(),
+            base = card("base", [], { name: "Yuji Itadori" }),
+            raider = card("raider", [{ timing: "onPlay", steps: [{ do: "draw", n: 1 }] }],
+                { raid: true, raidTarget: "Yuji Itadori" });
+        put(setup === "frontLine" ? g.player1.frontLine : g.player1.energyLine, base);
+        if (setup === "full")
+            for (let i = 0; i < 4; i++) put(g.player1.frontLine, card(`front-${i}`));
+        put(g.player1.hand, raider);
+        put(g.player1.deck, card("drawn"));
+        expect(processGameAction(g, "player1", {
+            type: "playCard", instanceId: "raider", raidTargetId: "base",
+        }).ok).toBe(true);
+        expect(runtime(g).pending).toBeUndefined();
+        expect(g.player1.hand[0].instanceId).toBe("drawn");
+    });
+    it("keeps ungated abilities on a raid card available during a normal play", () => {
+        const g = game(),
+            source = card("raider", [
+                { requiresRaid: true, timing: "onPlay", steps: [{ do: "draw", n: 2 }] },
+                { timing: "onPlay", steps: [{ do: "draw", n: 1 }] },
+                { requiresRaid: true, mods: [{ mod: "bp", target: { ref: "self" }, n: 1000 }] },
+                { requiresRaid: true, timing: "main", steps: [{ do: "draw", n: 1 }] },
+            ], { raid: true, raidTarget: "Yuji Itadori" });
+        put(g.player1.hand, source);
+        put(g.player1.deck, card("a"), card("b"), card("c"));
+        expect(processGameAction(g, "player1", {
+            type: "playCard", instanceId: "raider", line: "frontLine",
+        }).ok).toBe(true);
+        refreshContinuousEffects(g);
+        expect(g.player1.hand).toHaveLength(1);
+        expect(source.bp).toBe(3000);
+        expect(source.active).toBe(false);
+        expect(runtime(g).pending).toBeUndefined();
+        expect(canActivateAbility(source, 3, { game: g, source, controllerId: "player1" })).toBe(false);
+    });
+    it.each(cards.filter((definition) => definition.raid))("gates printed raid-box abilities on $id", (definition) => {
+        const g = game(),
+            source = card("printed-raider", structuredClone(definition.abilities), {
+                ...structuredClone(definition), baseAp: 0, baseEnergyRequired: 0,
+            });
+        put(g.player1.hand, source);
+        put(g.player2.frontLine, card("opponent"));
+        put(g.player1.deck, card("a"), card("b"), card("c"));
+        for (let i = 0; i < 4; i++)
+            put(g.player1.sideline, card(`finger-${i}`, [], { name: "Sukuna's Finger" }));
+        expect(definition.abilities?.every((ability) => ability.requiresRaid)).toBe(true);
+        expect(processGameAction(g, "player1", {
+            type: "playCard", instanceId: source.instanceId, line: "frontLine",
+        }).ok).toBe(true);
+        refreshContinuousEffects(g);
+        expect(runtime(g).pending).toBeUndefined();
+        expect(runtime(g).queue).toHaveLength(0);
+        expect(g.player1.hand).toHaveLength(0);
+        expect(g.player1.deck).toHaveLength(3);
+        expect(source.bp).toBe(definition.baseBp);
+        expect(source.effectiveKeywords).toEqual({});
+        for (let index = 0; index < source.card.abilities!.length; index++)
+            expect(canActivateAbility(source, index, { game: g, source, controllerId: "player1" })).toBe(false);
+    });
     it("resumes a cloned draw/discard resolution without drawing or paying twice", () => {
         const { g, s } = source([
             { do: "draw", n: 2 },
@@ -439,6 +556,10 @@ describe("ability interpreter", () => {
         expect(raider.raided).toBe(true);
         expect(raider.active).toBe(true);
         expect(raider.cardStack?.[0].name).toBe("Yuji Itadori");
+        expect(runtime(g).pending?.message).toBe("Move to the front line?");
+        expect(g.player1.hand).toHaveLength(0);
+        resumeAbilityResolution(g, "player1", { option: "yes" });
+        expect(raider.location).toBe(g.player1.frontLine);
         expect(g.player1.hand[0].instanceId).toBe("drawn");
     });
     it("evaluates values from counts and conditions", () => {
@@ -830,6 +951,7 @@ describe("modifier and choice edge cases", () => {
             instanceId: "raider",
             raidTargetId: "base",
         });
+        resumeAbilityResolution(g, "player1", { option: "no" });
         expect(g.player1.sideline[0]).toBe(base);
         expect(g.player1.hand[0]).toBe(raider);
     });

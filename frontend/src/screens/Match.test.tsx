@@ -122,6 +122,33 @@ function onlineFixture(
 }
 
 describe("casual match uses the practice board", () => {
+    it.each(["Yes", "No"])("offers the raid move and waits for the server after choosing %s", async (answer) => {
+        const fixture = onlineFixture((game) => {
+            const base = game.player1.hand.find((card) => card.card.id === "JJK-1-037")!;
+            move(base, base.location, game.player1.energyLine, "top");
+        });
+        const user = userEvent.setup();
+        await user.click(await screen.findByRole("button", {
+            name: "Select Yuji Itadori (JJK-1-040) from You hand",
+        }));
+        await user.click(screen.getAllByRole("button", {
+            name: "Select Yuji Itadori (JJK-1-037) on the energy line",
+        }).find((button) => button.classList.contains("target"))!);
+        await fixture.acknowledge();
+        let prompt = within(screen.getByRole("region", { name: "Ability choice" }));
+        expect(prompt.getByText("Move to the front line?")).toBeInTheDocument();
+        const raider = fixture.match.gameState.player1.energyLine.find((card: any) => card.card.id === "JJK-1-040")!;
+        expect(raider.active).toBe(true);
+        await user.click(prompt.getByRole("button", { name: answer, exact: true }));
+        expect(raider.location).toBe(fixture.match.gameState.player1.energyLine);
+        await fixture.acknowledge();
+        const game = fixture.match.gameState;
+        const line = answer === "Yes" ? "frontLine" : "energyLine";
+        expect(game.player1[line].some((card: any) => card.card.id === "JJK-1-040")).toBe(true);
+        prompt = within(screen.getByRole("region", { name: "Ability choice" }));
+        expect(prompt.queryByText("Move to the front line?")).not.toBeInTheDocument();
+        expect(prompt.getByText(/4000 or less BP/)).toBeInTheDocument();
+    });
     it.each(["casual", "ranked", "private"] as const)(
         "%s uses the same click-and-highlight interaction",
         async (matchType) => {

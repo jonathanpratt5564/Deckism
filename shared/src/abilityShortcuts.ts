@@ -55,6 +55,10 @@ export const lifeIs = (op: Compare, n: number): Condition => ({ condition: "life
 // =============================================================================
 type Extra = Partial<Omit<Ability, "timing" | "steps" | "mods">>;
 
+// Abilities printed inside the raid box require a successful raid, including keywords.
+export const raidAbilities = (abilities: Ability[]): Ability[] =>
+    abilities.map((ability) => ({ ...ability, requiresRaid: true }));
+
 export const onPlay        = (steps: Step[], extra: Extra = {}): Ability => ({ timing: "onPlay", steps, ...extra });
 export const whenAttacking = (steps: Step[], extra: Extra = {}): Ability => ({ timing: "whenAttacking", steps, ...extra });
 export const whenSidelined = (steps: Step[], extra: Extra = {}): Ability => ({ timing: "whenSidelined", steps, ...extra }); // rename in types.ts

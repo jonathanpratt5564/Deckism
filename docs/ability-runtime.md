@@ -11,6 +11,10 @@ abilities: [
 
 `engine/src/effectResolver.ts` interprets values, conditions, filters, steps, card actions, and continuous modifiers. It uses the same low-level movement and state functions as the rest of the engine. An ability without `timing` is continuous. A raid card's abilities are usable when played normally unless an ability explicitly sets `requiresRaid`.
 
+Wrap abilities printed inside a raid box with `raidAbilities([...])`. This sets `requiresRaid` for each ability, including continuous BP and keywords. Abilities outside the box remain ungated. All six current raid card definitions use this wrapper; JJK-3-015's Impact is a gated continuous keyword rather than an unconditional printed modifier.
+
+Normal raids and raid life triggers share `raidOnto`: stack the card, switch it active, offer “Move to the front line?” when raiding from the energy line with an open front slot, then resolve on-play abilities. The internal `onPlay` step delays entry checks until the move choice finishes. No move prompt appears when the raid target is already on the front line or the front line is full. Raid-only when-sidelined abilities are queued before the departing card loses its raid state.
+
 ## Resolving abilities
 
 Use `processGameAction` for player actions. It supports playing characters, events and fields, raids, activating main abilities, declaring attacks, and responding to choices. Fields enter the energy line; events stay in the event pile until their on-play abilities finish.

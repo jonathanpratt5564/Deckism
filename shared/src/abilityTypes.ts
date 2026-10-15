@@ -68,6 +68,7 @@ export type CardAction =
     | { action: "toFrontLine"};
 
 export type Step =
+    | { do: "onPlay" } // resolve entry abilities after the raid movement choice
     | { do: "if"; cond: Condition; then: Step[]; else?: Step[] }
     | { do: "may"; prompt: string; cost?: Step[]; then: Step[] }
     | { do: "modes"; count: number; countValue?: Value; modes: { label: string; steps: Step[]; condition?: Condition }[] }

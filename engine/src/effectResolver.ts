@@ -463,7 +463,25 @@ export function applyCardAction(
                 move(card, card.location, line, "top");
                 card.raided = true;
                 card.active = true;
-                queueTriggeredAbilities(context.game, context.controllerId, card, "onPlay");
+                // Raid movement resolves before entry abilities, including front-line conditions.
+                const steps: Step[] = [];
+                if (line === player.energyLine && player.frontLine.length < 4)
+                    steps.push({
+                        do: "may",
+                        prompt: "Move to the front line?",
+                        then: [{ do: "act", target: { ref: "self" }, action: { action: "toFrontLine" } }],
+                    });
+                steps.push({ do: "onPlay" });
+                runtime(context.game).queue.push({
+                    sourceInstanceId: card.instanceId,
+                    controllerId: context.controllerId,
+                    abilityIndex: -1,
+                    ability: {},
+                    steps,
+                    selected: [],
+                    saved: {},
+                    did: false,
+                });
                 break;
             }
             case "sidelineAtEndOfMain":
@@ -665,6 +683,9 @@ export function executeStep(
     const value = (v: Value) => Math.max(0, Math.floor(evaluateValue(v, context)));
     const prepend = (steps: Step[]) => execution.steps.splice(1, 0, ...steps);
     switch (step.do) {
+        case "onPlay":
+            queueTriggeredAbilities(context.game, context.controllerId, context.source, "onPlay");
+            break;
         case "if":
             prepend(evaluateCondition(step.cond, context) ? step.then : (step.else ?? []));
             break;
