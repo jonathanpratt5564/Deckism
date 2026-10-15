@@ -20,6 +20,9 @@ export type MatchReply = {
   error?: string;
   queued?: boolean;
   cancelled?: boolean;
+  waiting?: boolean;
+  opponentRequestedRematch?: boolean;
+  rematchRequested?: boolean;
   match?: ServerMatchState;
   gameView?: MatchGameView;
 };

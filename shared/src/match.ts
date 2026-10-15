@@ -92,6 +92,8 @@ export interface PublicMatchState {
   turn: number;
   phase: string;
   players: MatchPlayerSummary[];
+  // Player IDs that have already requested a rematch for this completed match.
+  rematchRequestedBy?: string[];
   log: string[];
   logEntries: MatchLogEntry[];
   result?: MatchResult;

@@ -229,6 +229,8 @@ function Match() {
     const [connectionStatus, setConnectionStatus] = useState<"connecting" | "connected" | "disconnected" | "error">("connecting");
     const [serverError, setServerError] = useState("");
     const [forfeiting, setForfeiting] = useState(false);
+    const [rematchRequested, setRematchRequested] = useState(false);
+    const [opponentRequestedRematch, setOpponentRequestedRematch] = useState(false);
     const [selected, setSelected] = useState<string | null>(null);
     const [hovered, setHovered] = useState<string | null>(null);
     const [pending, setPending] = useState<PendingEffect | null>(null);
@@ -257,7 +259,7 @@ function Match() {
         };
         const reconnectToMatch = () => {
             setConnectionStatus("connecting");
-            socket.emit("match:reconnect", (reply: MatchReply) => {
+            socket.emit("match:reconnect", { matchId }, (reply: MatchReply) => {
                 if (disposed) return;
                 if (!reply.ok || !reply.match) {
                     setConnectionStatus("error");
@@ -266,6 +268,8 @@ function Match() {
                 }
                 setServerMatch(reply.match);
                 setServerGameView(reply.gameView ?? null);
+                setOpponentRequestedRematch(reply.opponentRequestedRematch ?? false);
+                setRematchRequested(reply.rematchRequested ?? false);
                 setConnectionStatus("connected");
                 setServerError("");
             });
@@ -276,11 +280,29 @@ function Match() {
             setServerError(err.message === "unauthorized" ? "Your session is no longer authorized." : "Could not reach the match server.");
         };
 
+        const onRematchStarted = (payload: {
+            previousMatchId: string;
+            match: ServerMatchState;
+        }) => {
+            if (payload.previousMatchId !== matchId) return;
+            navigate(`/match/${payload.match.id}`)
+        };
+
+        const onOpponentRequestedRematch = (payload: {
+            matchId: string;
+            username: string;
+        }) => {
+            if (payload.matchId !== matchId) return;
+            setOpponentRequestedRematch(true);
+        };
+
         socket.on("match:updated", onMatchUpdated);
         socket.on("match:gameUpdated", onGameUpdated);
         socket.on("connect", reconnectToMatch);
         socket.on("disconnect", onDisconnect);
         socket.on("connect_error", onConnectError);
+        socket.on("match:rematchStarted", onRematchStarted);
+        socket.on("match:rematchRequested", onOpponentRequestedRematch);
 
         if (socket.connected) reconnectToMatch();
         else socket.connect();
@@ -292,15 +314,16 @@ function Match() {
             socket.off("connect", reconnectToMatch);
             socket.off("disconnect", onDisconnect);
             socket.off("connect_error", onConnectError);
+            socket.off("match:rematchStarted", onRematchStarted);
+            socket.off("match:rematchRequested", onOpponentRequestedRematch);
         };
-    }, [matchId]);
+    }, [matchId, navigate]);
 
     useEffect(() => {
-        if (!matchId || serverMatch?.status !== "completed") return;
-
-        const timer = window.setTimeout(() => navigate("/lobbies"), 3000);
-        return () => window.clearTimeout(timer);
-    }, [matchId, serverMatch?.status, navigate]);
+        setRematchRequested(false);
+        setOpponentRequestedRematch(false);
+        setShowDrawPhase(false);
+    }, [matchId]);
 
     useEffect(() => {
         if (!serverEvents.includes("Draw phase resolved.")) {
@@ -324,6 +347,41 @@ function Match() {
             }
             setServerMatch(reply.match);
         });
+    }
+
+    function requestRematch() {
+        if (!matchId || serverMatch?.status !== "completed" || connectionStatus !== "connected") return;
+
+        setRematchRequested(true);
+        setServerError("");
+
+        socket.emit(
+            "match:rematchRequest",
+            { matchId },
+            (reply: MatchReply) => {
+                if (!reply.ok) {
+                    setRematchRequested(false);
+                    setServerError(reply.error ?? "Could not request a rematch.");
+                }
+            },
+        );
+    }
+
+    function renderRematchActions() {
+        return (
+            <div className="prompt-actions">
+                <button
+                    className="mbtn primary"
+                    onClick={requestRematch}
+                    disabled={connectionStatus !== "connected" || rematchRequested}
+                >
+                    {rematchRequested
+                        ? opponentRequestedRematch ? "Starting rematch..." : "Waiting for opponent..."
+                        : opponentRequestedRematch ? "Accept rematch" : "Request rematch"}
+                </button>
+                <button className="mbtn" onClick={() => navigate("/lobbies")}>Return to Play</button>
+            </div>
+        );
     }
 
     function sendServerAction(action: MatchActionRequest["action"]) {
@@ -442,19 +500,20 @@ function Match() {
                             </>
                         )}
                         {serverError && <p className="prompt-error">{serverError}</p>}
-                        <div className="prompt-actions">
-                            {connectionStatus === "disconnected" && (
-                                <button className="mbtn" onClick={() => socket.connect()}>Reconnect</button>
-                            )}
-                            {serverMatch?.status !== "completed" && (
-                                <button className="mbtn" onClick={forfeitServerMatch} disabled={forfeiting || connectionStatus !== "connected"}>
+                        {serverMatch?.status === "completed" ? renderRematchActions() : (
+                            <div className="prompt-actions">
+                                {connectionStatus === "disconnected" && (
+                                    <button className="mbtn" onClick={() => socket.connect()}>Reconnect</button>
+                                )}
+                                <button
+                                    className="mbtn"
+                                    onClick={forfeitServerMatch}
+                                    disabled={forfeiting || connectionStatus !== "connected"}
+                                >
                                     {forfeiting ? "Forfeiting..." : "Concede"}
                                 </button>
-                            )}
-                            {serverMatch?.status === "completed" && (
-                                <button className="mbtn primary" onClick={() => navigate("/lobbies")}>Return to Play</button>
-                            )}
-                        </div>
+                            </div>
+                        )}
                     </section>
                     <p className="match-session-note">The server connection is active. Game actions will be enabled when server-side gameplay is connected.</p>
                 </main> : (
@@ -572,15 +631,14 @@ function Match() {
                                         </div>
                                     )}
                                 {serverError && <p className="prompt-error">{serverError}</p>}
-                                <div className="prompt-actions">
-                                    {connectionStatus === "disconnected" && <button className="mbtn" onClick={() => socket.connect()}>Reconnect</button>}
-                                    {serverMatch?.status !== "completed" && (
+                                {serverMatch?.status === "completed" ? renderRematchActions() : (
+                                    <div className="prompt-actions">
+                                        {connectionStatus === "disconnected" && <button className="mbtn" onClick={() => socket.connect()}>Reconnect</button>}
                                         <button className="mbtn" onClick={forfeitServerMatch} disabled={forfeiting || connectionStatus !== "connected"}>
                                             {forfeiting ? "Forfeiting..." : "Concede"}
                                         </button>
-                                    )}
-                                    {serverMatch?.status === "completed" && <button className="mbtn primary" onClick={() => navigate("/lobbies")}>Return to Play</button>}
-                                </div>
+                                    </div>
+                                )}
                             </section>
                             <details className="panel match-player-status">
                                 <summary>Player connections</summary>
