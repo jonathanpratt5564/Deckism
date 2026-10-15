@@ -831,3 +831,118 @@
      letter-spacing: 0.08rem;
      text-transform: uppercase;
    }
+  .match .badge.your-turn {
+    color: var(--m-text);
+    background: var(--m-accent);
+    border-color: var(--m-text-dim);
+  }
+
+  /* Waiting messages (opponent's turn, setup, responses) */
+  .match .hint.waiting {
+    padding: 0.6rem;
+    border: 1px dashed var(--m-border);
+    border-radius: 8px;
+  }
+
+  /* Block prompt: you're being attacked */
+  .match .panel.prompt.urgent {
+    border-color: var(--m-op);
+    box-shadow: 0 0 14px rgba(199, 92, 92, 0.35);
+  }
+
+  .match .panel.prompt.urgent .panel-title {
+    color: var(--m-op);
+  }
+
+  /* Profile sideline row is a button that looks like the other stat rows */
+  .match .pstat.pbtn {
+    width: 100%;
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    font-size: 0.68rem;
+    color: var(--m-text-dim);
+    cursor: pointer;
+  }
+
+  .match .pstat.pbtn:hover,
+  .match .pstat.pbtn:hover strong {
+    color: var(--m-text);
+  }
+
+  /* Game-over screen */
+  .match .match-result .prompt-actions {
+    justify-content: center;
+  }
+
+  .match .result-title {
+    margin: 0.3rem 0 0.4rem;
+    font-family: var(--font-display);
+    font-size: 2.6rem;
+    font-weight: 600;
+    letter-spacing: 0.3rem;
+    text-transform: uppercase;
+  }
+
+  .match .result-title.victory { color: var(--m-you); }
+  .match .result-title.defeat  { color: var(--m-op); }
+
+  .match .result-detail {
+    margin-bottom: 0.6rem;
+    color: var(--m-text-dim);
+  }
+
+  .match .mbtn.ghost {
+    margin-top: 0.75rem;
+    width: 100%;
+    background: transparent;
+    border-color: transparent;
+  }
+
+  /* Sideline popup */
+  .match .sideline-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 0.75rem;
+    margin-top: 1rem;
+    overflow-y: auto;
+  }
+
+  .match .sideline-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.68rem;
+    color: var(--m-text-dim);
+    text-align: center;
+  }
+
+  .match .sideline-art {
+    position: relative;
+    width: 96px;
+    aspect-ratio: 5 / 7;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--m-border);
+    border-radius: var(--m-radius);
+    background: var(--m-surface-2);
+  }
+
+  .match .sideline-empty {
+    margin-top: 1rem;
+    color: var(--m-text-dim);
+  }
+
+   .match .prompt-actions {
+    flex-wrap: wrap;
+  }
+
+  .match .prompt-actions .mbtn {
+    flex: 1 1 auto;
+    white-space: nowrap;
+    padding-inline: 0.6rem;
+  }

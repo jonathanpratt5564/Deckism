@@ -51,6 +51,8 @@ function project(view: MatchView, game: GameState): MatchView {
             frontLine: player.frontLine.map(slot),
             energyLine: player.energyLine.map(slot),
             ap: player.ap.map((card) => ({ faceUp: card.faceUp, active: card.active })),
+            sideline: player.sideline.map((card) => ({ instanceId: card.instanceId, cardId: card.card.id})),
+            sidelineCount: player.sideline.length,
             energyTotal: player.energyLine.reduce((n, card) => n + card.energyGeneration, 0),
             energyActive: player.energyLine
                 .filter((card) => card.active)
@@ -122,7 +124,7 @@ export function performAction(
 ): EngineResult {
     const candidate = structuredClone(gameFor(view));
     const result = processGameAction(candidate, chooser ?? candidate.activePlayer, action);
-    if (!result.ok) return { view, pending: pendingEffect(view), error: result.error };
+    if (result.ok === false) return { view, pending: pendingEffect(view), error: result.error };
     const next = project(
         {
             ...view,

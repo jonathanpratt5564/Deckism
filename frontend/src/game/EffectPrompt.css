@@ -10,9 +10,9 @@
     display: grid;
     gap: 8px;
     padding: 10px;
-    border: 1px solid #414452;
+    border: 1px solid var(--m-border);
     border-radius: 8px;
-    background: #202330;
+    background: var(--m-surface-2);
     color: inherit;
     text-align: left;
     width: 100%;
@@ -48,8 +48,8 @@
     cursor: pointer;
 }
 .effect-card-choice[aria-pressed="true"] {
-    border-color: #95bcff;
-    background: #283b58;
+    border-color: var(--m-text);
+    background: var(--m-accent);
 }
 .effect-card-choice:disabled {
     cursor: default;

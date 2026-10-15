@@ -4,6 +4,10 @@ export interface ApCard {
     faceUp: boolean;
     active: boolean;
 }
+export interface PublicCard {
+    instanceId: string;
+    cardId: string;
+}
 
 export interface SideView {
     name: string;
@@ -16,6 +20,8 @@ export interface SideView {
     energyActive: number;
     energyTotal: number;
     ap: ApCard[];
+    sideline?: PublicCard[];
+    sidelineCount?: number;
 }
 
 export interface MatchView {
@@ -35,5 +41,5 @@ export interface MatchView {
 export type MatchPrompt = Omit<
     import("../../../shared/src/effectTypes").EffectResolution,
     "sourceInstanceId" | "abilityIndex" | "status" | "message"
-> & { status: "requiresTarget" | "requiresChoice"; message: string };
+> & { status: "requiresTarget" | "requiresChoice"; message: string; abilityIndex?: number; };
 export type MatchChoice = import("../../../shared/src/effectTypes").EffectChoice;

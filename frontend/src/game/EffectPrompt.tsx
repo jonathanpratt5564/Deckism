@@ -32,6 +32,10 @@ export function EffectPrompt({
     onSubmit,
     selectedIds,
     onSelectionChange,
+    heading = "Ability choice",
+    confirmLabel = "Confirm selection",
+    skipLabel = "Skip",
+    urgent = false,
 }: {
     prompt: Pick<
         EffectResolution,
@@ -49,6 +53,10 @@ export function EffectPrompt({
     onSubmit: (choice: EffectChoice) => void;
     selectedIds?: string[];
     onSelectionChange?: (ids: string[]) => void;
+    heading?: string;
+    confirmLabel?: string;
+    skipLabel?: string;
+    urgent?: boolean;
 }) {
     const [localSelected, setLocalSelected] = useState<string[]>([]);
     const [ordered, setOrdered] = useState<string[]>(prompt.targetInstanceIds ?? []);
@@ -76,9 +84,9 @@ export function EffectPrompt({
         prompt.choiceCards ??
         (prompt.targetInstanceIds ?? []).map((instanceId) => ({ instanceId, cardId: undefined }));
     return (
-        <section className="panel prompt" aria-label="Ability choice">
-            <div className="panel-title">Ability choice</div>
-            <p>{prompt.message}</p>
+        <section className={"panel prompt" + (urgent ? " urgent" : "")} aria-label="Ability choice">
+            <div className="panel-title">{heading}</div>
+            <p className="prompt-msg">{prompt.message}</p>
             {prompt.arrange ? (
                 <>
                     <p>
@@ -187,22 +195,29 @@ export function EffectPrompt({
                             Selected {selected.length}; choose {min} to {max}.
                         </p>
                     )}
-                    <button
-                        className="mbtn primary"
-                        disabled={selected.length < min || selected.length > max}
-                        onClick={() => onSubmit({ targetInstanceIds: selected })}
-                    >
-                        {max === 0 ? "Continue" : "Confirm selection"}
-                    </button>
-                    {prompt.optional && max > 0 && (
+                    <div className="prompt-actions">
                         <button
-                            className="mbtn"
-                            onClick={() => onSubmit({ targetInstanceIds: [] })}
+                            className="mbtn primary"
+                            disabled={
+                                selected.length < min ||
+                                selected.length > max ||
+                                (!!prompt.optional && max > 0 && selected.length === 0)
+                            }
+                            onClick={() => onSubmit({ targetInstanceIds: selected })}
                         >
-                            Skip
+                            {max === 0 ? "Continue" : confirmLabel}
                         </button>
-                    )}
+                        {prompt.optional && max > 0 && (
+                            <button
+                                className="mbtn"
+                                onClick={() => onSubmit({ targetInstanceIds: [] })}
+                            >
+                                {skipLabel}
+                            </button>
+                        )}
+                    </div>
                 </>
+                    
             ) : prompt.minimumTargets !== undefined ? (
                 <>
                     {prompt.choices?.map((choice) => (

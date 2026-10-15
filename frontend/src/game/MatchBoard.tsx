@@ -6,6 +6,7 @@ import type { MatchView, MatchPrompt, SideView, SlotView, MatchChoice } from "./
 import { EffectPrompt } from "./EffectPrompt";
 import { apAvailable, type Line } from "./localEngine";
 import "../screens/Match.css";
+import { wait } from "@testing-library/user-event/dist/cjs/utils/index.js";
 
 interface Highlights {
     selectedId: string | null;
@@ -142,7 +143,8 @@ function CardLine({
     );
 }
 
-function Profile({ side, mine }: { side: SideView; mine: boolean }) {
+function Profile({ side, mine, onViewSideline}: { side: SideView; mine: boolean; onViewSideline: () => void }) {
+    const sidelineCount =side.sidelineCount ?? side.sideline?.length ?? 0;
     return (
         <div className="pinfo">
             <div className="phead">
@@ -172,6 +174,14 @@ function Profile({ side, mine }: { side: SideView; mine: boolean }) {
                     {side.energyActive}/{side.energyTotal}
                 </strong>
             </div>
+
+            <button className = "pstat pbtn"
+                onClick={onViewSideline}
+                aria-label={`View ${side.name} sideline (${sidelineCount} cards)`}
+            >
+                <span>Sideline</span>
+                <strong>{sidelineCount}</strong>
+            </button>
 
             <div className="pstat">
                 <span>AP</span>
@@ -203,6 +213,7 @@ function Band({
     onCard,
     onHover,
     onDrop,
+    onViewSideline,
 }: {
     side: SideView;
     mine: boolean;
@@ -211,6 +222,7 @@ function Band({
     onCard: (slot: SlotView) => void;
     onHover: Hover;
     onDrop: (line: Line) => void;
+    onViewSideline: () => void;
 }) {
     const front = (
         <CardLine
@@ -237,7 +249,7 @@ function Band({
 
     return (
         <div className="band" role="group" aria-label={`${side.name} board`}>
-            <Profile side={side} mine={mine} />
+            <Profile side={side} mine={mine} onViewSideline={onViewSideline} />
 
             <div className="rows">
                 {mine ? (
@@ -260,6 +272,52 @@ function Band({
     );
 }
 
+function SidelineModal({
+    side,
+    onClose,
+}: {
+    side: SideView;
+    onClose: () => void;
+}) {
+    const count = side.sidelineCount ?? side.sideline?.length ?? 0;
+    return (
+        <div className="log-modal-overlay" onClick={onClose}>
+            <div
+                className="log-modal"
+                role="dialog"
+                aria-modal
+                aria-label={`${side.name} sideline`} 
+                onClick={(event) => event.stopPropagation()}
+            >
+                <div className="log-modal-header">
+                    <span className="log-modal-title">{side.name} Sideline ({count})</span>
+                    <button className="log-toggle-btn" onClick={onClose}>
+                        Close
+                    </button>
+                </div>
+                {!side.sideline ? (
+                   <p className="sideline-empty">
+                        The server isn't sending sideline cards yet, only the count.
+                   </p>
+                   ) : side.sideline.length === 0 ? (
+                    <p className="sideline-empty">No cards in the sideline.</p>
+                ) : (
+                    <div className="sideline-grid">
+                        {side.sideline.map((card) => (
+                            <div key={card.instanceId} className="sideline-card">
+                                <div className="sideline-art">
+                                    <CardArt cardId={card.cardId} className="cart" />
+                                </div>
+                                <span>{cardsById[card.cardId]?.name ?? card.cardId}</span>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
 interface MatchBoardProps {
     view: MatchView;
     legal: LegalGameActions;
@@ -276,6 +334,12 @@ interface MatchBoardProps {
     extraActions?: ReactNode;
     finishedActions?: ReactNode;
     completed?: boolean;
+    result?: MatchOutcome;
+}
+
+export interface MatchOutcome {
+    outcome: "victory" | "defeat" | "ended";
+    detail: string;
 }
 
 export function MatchBoard({
@@ -294,7 +358,11 @@ export function MatchBoard({
     extraActions,
     finishedActions,
     completed = false,
+    result,
 }: MatchBoardProps) {
+    const [confirmConcede, setConfirmConcede] = useState(false);
+    const [resultDismissed, setResultDismissed] = useState(false);
+    const [sidelineOf, setSidelineOf] = useState<"you" | "opponent" | null>(null);
     const [selected, setSelected] = useState<string | null>(null);
     const [hovered, setHovered] = useState<string | null>(null);
     const [choiceSelection, setChoiceSelection] = useState<{ key: string; ids: string[] }>({
@@ -339,6 +407,13 @@ export function MatchBoard({
               }
             : undefined;
     const activePrompt = prompt ?? localPrompt;
+    const isBlock= prompt?.abilityIndex === -2;
+    const shownPrompt: MatchPrompt | undefined = isBlock && prompt && !(prompt.targetInstanceIds ?? []).length ? { ...prompt, message: "You're being attacked, and none of your characters can block." } : activePrompt;
+    const regularPhase = ["draw", "move", "main", "attack", "end"].some((phase) => view.phase.startsWith(phase),);
+    const waitingOnOpponent = !completed && !prompt && !waitingForEffect && !onReset && !view.yourTurn && regularPhase;
+    const showResult = completed && result && !resultDismissed;
+    const nameOf = (id: string, cards: SlotView[]) =>
+        cardsById[cards.find((card) => card.instanceId === id)?.cardId ?? ""]?.name ?? "a character";
     const targetIds =
         prompt?.status === "requiresTarget"
             ? (prompt.targetInstanceIds ?? [])
@@ -466,7 +541,9 @@ export function MatchBoard({
                 <div className="tb-left">
                     <span className="brand">DECKISM</span>
                     <span className="tag">{view.matchType}</span>
-                    <span className="badge">{view.yourTurn ? "Your turn" : "Opponent's turn"}</span>
+                    <span className={"badge" + (view.yourTurn ? "your-turn" : "")}>
+                        {view.yourTurn ? "Your turn" : "Opponent's Turn"}
+                    </span>
                 </div>
                 <div className="tb-right">
                     <span className="badge">Sidelines {view.sidelines}</span>
@@ -505,6 +582,7 @@ export function MatchBoard({
                             onCard={(slot) => clickBoard(slot, false)}
                             onHover={setHovered}
                             onDrop={drop}
+                            onViewSideline={() => setSidelineOf("opponent")}
                         />
                         <div className="combat">Combat Area</div>
                         <Band
@@ -515,6 +593,7 @@ export function MatchBoard({
                             onCard={(slot) => clickBoard(slot, true)}
                             onHover={setHovered}
                             onDrop={drop}
+                            onViewSideline={() => setSidelineOf("you")}
                         />
                     </div>
                     <div className="bottom">
@@ -554,26 +633,34 @@ export function MatchBoard({
                                     onMouseLeave={() => setHovered(null)}
                                 >
                                     <CardArt cardId={slot.cardId} className="cart" />
-                                    <span className="cbp">{slot.bp}</span>
                                 </div>
                             ))}
                         </div>
                     </div>
                 </div>
                 <aside className="sidebar">
-                    {activePrompt && (
+                    {shownPrompt && (
                         <fieldset disabled={!canAct} style={{ border: 0, padding: 0, minWidth: 0 }}>
                             <EffectPrompt
-                                key={JSON.stringify(activePrompt)}
-                                prompt={activePrompt}
+                                key={JSON.stringify(shownPrompt)}
+                                prompt={shownPrompt}
                                 onSubmit={submit}
                                 selectedIds={picked}
                                 onSelectionChange={setPicked}
+                                {...(isBlock && {
+                                    heading: "You're being attacked",
+                                    confirmLabel: "Block",
+                                    skipLabel: "Take the hit",
+                                    urgent: true
+                                })}
                             />
                         </fieldset>
                     )}
                     {waitingForEffect && !prompt && (
-                        <p>Waiting for the opponent to resolve an ability.</p>
+                        <p className="hint waiting">Waiting for your opponent to respond...</p>  
+                    )}
+                    {waitingOnOpponent && (
+                        <p className="hint waiting">Opponent's turn. Waiting for them to play...</p>
                     )}
                     {error && (
                         <p className="prompt-error" role="alert">
@@ -616,13 +703,7 @@ export function MatchBoard({
                                         }
                                     >
                                         Raid onto{" "}
-                                        {
-                                            cardsById[
-                                                activeSide.frontLine
-                                                    .concat(activeSide.energyLine)
-                                                    .find((card) => card.instanceId === id)!.cardId
-                                            ]?.name
-                                        }
+                                     {nameOf(id, activeSide.frontLine.concat(activeSide.energyLine))}
                                     </button>
                                 ))}
                                 {legal.abilities.map((ability) => (
@@ -652,14 +733,7 @@ export function MatchBoard({
                                             }
                                         >
                                             Attack with{" "}
-                                            {
-                                                cardsById[
-                                                    activeSide.frontLine.find(
-                                                        (card) =>
-                                                            card.instanceId === attack.instanceId,
-                                                    )!.cardId
-                                                ]?.name
-                                            }
+                                          {nameOf(attack.instanceId, activeSide.frontLine)}
                                         </button>
                                         {attack.snipeTargetIds.map((id) => (
                                             <button
@@ -674,13 +748,7 @@ export function MatchBoard({
                                                 }
                                             >
                                                 Snipe{" "}
-                                                {
-                                                    cardsById[
-                                                        otherSide.frontLine.find(
-                                                            (card) => card.instanceId === id,
-                                                        )!.cardId
-                                                    ]?.name
-                                                }
+                                                {nameOf(id, otherSide.frontLine)}
                                             </button>
                                         ))}
                                     </div>
@@ -750,7 +818,7 @@ export function MatchBoard({
                         </ul>
                     </section>
                     {completed ? (
-                        finishedActions
+                        !showResult && finishedActions
                     ) : (
                         <div className="ctrls">
                             <button
@@ -760,13 +828,64 @@ export function MatchBoard({
                             >
                                 {view.phase.startsWith("end") ? "End turn" : "End Phase"}
                             </button>
-                            <button className="mbtn" disabled={!canAct} onClick={onConcede}>
+                            <button
+                                className="mbtn"
+                                disabled={!canAct}
+                                onClick={() => setConfirmConcede(true)}
+                            >
                                 Concede
                             </button>
                         </div>
                     )}
                 </aside>
             </div>
+            {confirmConcede && !completed && (
+                <div className="match-overlay" role="dialog" aria-modal="true" aria-label="Concede match">
+                    <div className="match-dialog">
+                        <div className="panel-title">Concede match?</div>
+                        <p className="prompt-msg">This ends the match and counts as a loss.</p>
+                        <div className="prompt-actions">
+                            <button className="mbtn" onClick={() => setConfirmConcede(false)}>
+                                Keep playing
+                            </button>
+                            <button
+                                className="mbtn danger"
+                                onClick={() => {
+                                    setConfirmConcede(false);
+                                    onConcede();
+                                }}
+                            >
+                                Concede
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+            {showResult && result && (
+                <div className="match-overlay" role="dialog" aria-modal="true" aria-label="Match result">
+                    <div className="match-dialog match-result">
+                        <div className="result-label">Match over</div>
+                        <div className={"result-title " + result.outcome}>
+                            {result.outcome === "victory"
+                                ? "Victory"
+                                : result.outcome === "defeat"
+                                  ? "Defeat"
+                                  : "Game over"}
+                        </div>
+                        <p className="result-detail">{result.detail}</p>
+                        {finishedActions}
+                        <button className="mbtn ghost" onClick={() => setResultDismissed(true)}>
+                            View final board
+                        </button>
+                    </div>
+                </div>
+            )}
+            {sidelineOf && (
+                <SidelineModal
+                    side={sidelineOf === "you" ? view.you : view.opponent}
+                    onClose={() => setSidelineOf(null)}
+                />
+            )}
             {logOpen && (
                 <div className="log-modal-overlay" onClick={() => setLogOpen(false)}>
                     <div className="log-modal" onClick={(event) => event.stopPropagation()}>

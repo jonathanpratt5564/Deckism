@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { MatchAction, LegalGameActions } from "../../../shared/src/match";
 import { getLegalGameActions } from "../../../engine/src/legalActions";
-import { MatchBoard } from "../game/MatchBoard";
+import { MatchBoard, type MatchOutcome } from "../game/MatchBoard";
 import type { MatchView, MatchPrompt, SideView } from "../game/matchView";
 import { createPracticeMatch, performAction, pendingEffect } from "../game/localEngine";
 import {
@@ -27,8 +27,8 @@ function onlineBoard(view: MatchGameView, match: ServerMatchState): MatchView {
         phase: view.phase,
         yourTurn: view.yourTurn,
         matchType: match.matchType,
-        sidelines: view.you.sidelineCount + view.opponent.sidelineCount,
-        discards: view.you.removalCount + view.opponent.removalCount,
+        sidelines: view.you.sidelineCount,
+        discards: view.you.removalCount,
         log: match.log,
         abilitiesUsed: [],
         you: side(view.you),
@@ -45,6 +45,24 @@ function choicePrompt(view: MatchGameView): MatchPrompt | undefined {
           }
         : undefined;
 }
+function outcomeFor(match: ServerMatchState, view: MatchGameView): MatchOutcome | undefined {
+    const result = match.result;
+    if (!result) return undefined;
+    const me = match.players.filter((player) => player.username === view.you.name);
+    if (me.length !== 1 || !result.winnerId) {
+        const winner = match.players.find((player) => player.id === result.winnerId);
+        return { outcome: "ended", detail: winner ? `${winner.username} won.` : "The match has ended." };
+    }
+    const won = me[0].id === result.winnerId;
+    const reasons: Record<string, [string, string]> = {
+        life: ["Your opponent ran out of life.", "You ran out of life."],
+        resigned: ["Your opponent conceded.", "You conceded."],
+        disconnect_timeout: ["Your opponent disconnected.", "You were disconnected for too long."],
+    };
+    const [winText, loseText] = reasons[result.reason] ?? ["You won.", "You lost."];
+    return { outcome: won ? "victory" : "defeat", detail: won ? winText : loseText };
+}
+
 
 function Match() {
     const navigate = useNavigate();
@@ -223,6 +241,33 @@ function Match() {
                 canAct
                 error={practiceError}
                 completed={practice.phase === "gameOver"}
+                result={
+                    practice.phase === "gameOver"
+                        ? {
+                              outcome: "ended",
+                              detail:
+                                  game.winner === "player1"
+                                      ? "You won the practice game."
+                                      : "Your opponent won the practice game.",
+                          }
+                        : undefined
+                }
+                finishedActions={
+                    <div className="prompt-actions">
+                        <button
+                            className="mbtn primary"
+                            onClick={() => {
+                                setPractice(createPracticeMatch());
+                                setPracticeError("");
+                            }}
+                        >
+                            Play again
+                        </button>
+                        <button className="mbtn" onClick={() => navigate("/lobbies")}>
+                            Return to Play
+                        </button>
+                    </div>
+                }
                 onAction={(action) => {
                     const chooser =
                         action.type === "resolveEffect"
@@ -323,18 +368,16 @@ function Match() {
                     </button>
                 </div>
             )}
+             {serverView.phase === "decideFirstPlayer" && !serverView.canChooseFirstPlayer && (
+                <p className="hint waiting">Waiting for your opponent to choose who goes first...</p>
+            )}
+            {serverView.phase.startsWith("mulligan") && !serverView.canMulligan && (
+                <p className="hint waiting">Waiting for your opponent to decide on a mulligan...</p>
+            )}
             {connection === "disconnected" && (
                 <button className="mbtn" onClick={() => socket.connect()}>
                     Reconnect
                 </button>
-            )}
-            {serverMatch.status === "completed" && (
-                <p>
-                    {serverMatch.players.find(
-                        (player) => player.id === serverMatch.result?.winnerId,
-                    )?.username ?? "A player"}{" "}
-                    won.
-                </p>
             )}
         </>
     );
@@ -357,6 +400,7 @@ function Match() {
             onConcede={concede}
             extraActions={setup}
             completed={serverMatch.status === "completed"}
+            result={outcomeFor(serverMatch, serverView)}
             finishedActions={rematch}
         />
     );
