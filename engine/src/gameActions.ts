@@ -331,6 +331,8 @@ export function startTurn(
     if (game.round === 2 || game.round === 3) {
         flipAp(game, game.activePlayer);
     }
+
+
 }
 
 // Flip AP
@@ -382,7 +384,9 @@ export function ap(player: PlayerState, change: number): void {
 
 // Game Over
 
-export function gameOver(): void {}
+export function gameOver(): void {
+    
+}
 
 /* 
 

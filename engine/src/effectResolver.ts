@@ -1184,9 +1184,12 @@ export function resolveLifeTrigger(
         : source.card.trigger && SHARED_TRIGGERS[source.card.trigger]
           ? [SHARED_TRIGGERS[source.card.trigger]!]
           : [];
+          
     if (!abilities.length)
         moveWithEffects(source, player.sideline, "top", { game, source, controllerId });
+
     const orderGroup = runtime(game).nextId++;
+
     abilities.forEach((ability, index) => {
         if (!eligible(ability, { game, source, controllerId })) return;
         runtime(game).queue.push({
@@ -1303,6 +1306,11 @@ function advanceCombat(game: GameState): void {
     }
     if (combat.stage === "damage") {
         if (combat.damageRemaining <= 0) {
+            const player = game[combat.defenderId];
+            if (!player.life.length) {
+                game.gamePhase = "gameOver";
+                game.winner = combat.controllerId;
+            }
             delete effects.combat;
             return;
         }
