@@ -808,8 +808,8 @@ export function MatchBoard({
                     <section className={"panel inspect" + (definition ? "" : " empty")}>
                         <div className="panel-title">Card Inspect</div>
                         {definition && inspected ? (
-                            <>
-                                <div className="inspect-card">
+                            <>    
+                                <div key={inspected.instanceId} className="inspect-card">
                                     <CardArt cardId={definition.id} className="inspect-img" />
                                 </div>
                                 <div className="inspect-name">{definition.name}</div>

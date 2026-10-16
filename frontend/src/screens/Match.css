@@ -573,6 +573,15 @@
     border: 1px solid var(--m-border);
     border-radius: var(--m-radius);
     background: var(--m-surface);
+    animation: inspect-zoom 0.18s ease-out;
+  }
+  @keyframes inspect-zoom {
+  from { transform: scale(0.85); opacity: 0; }
+  to   { transform: scale(1);    opacity: 1; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+  .match .inspect-card { animation: none; }
   }
   
   .match .inspect-img {
