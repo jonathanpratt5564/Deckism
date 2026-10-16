@@ -119,12 +119,15 @@ export interface MatchPlayerSummary {
   id: string;
   username: string;
   connected: boolean;
+  disconnectCount?: number;
+  disconnectTimerDisabled?: boolean;
+  standardPlayTimerOnly?: boolean;
 }
 
 export interface MatchResult {
   winnerId: string | null;
   loserId: string;
-  reason: "resigned" | "disconnect_timeout" | "life";
+  reason: "resigned" | "disconnect_timeout" | "life" | "play_timeout";
 }
 
 export interface PublicMatchState {

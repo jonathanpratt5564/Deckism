@@ -2,7 +2,9 @@ import { getLegalGameActions } from "../../engine/src/legalActions.ts";
 import { randomUUID } from "node:crypto";
 
 const MAX_PLAYERS = 2;
-const DISCONNECT_FORFEIT_MS = 2 * 60 * 1000;
+const DISCONNECT_GRACE_MS = 20 * 1000;
+const PLAY_TIMER_MS = 60 * 1000;
+const MAX_DISCONNECT_COUNT = 5;
 
 function createLogger(initialEntries = []) {
   const entries = initialEntries.map((entry, index) => ({
@@ -70,8 +72,8 @@ function formatPublicEvent(event) {
 export class MatchService {
   constructor(
     onMatchChanged,
-    disconnectGraceMs = DISCONNECT_FORFEIT_MS,
-    { createGameState = null, processGameAction = null } = {},
+    disconnectGraceMs = DISCONNECT_GRACE_MS,
+    { createGameState = null, processGameAction = null, playTimerMs, maxDisconnectCount } = {},
   ) {
     this.matches = new Map();
     this.socketMatch = new Map();
@@ -82,6 +84,8 @@ export class MatchService {
     this.disconnectGraceMs = disconnectGraceMs;
     this.createGameState = createGameState;
     this.processGameAction = processGameAction;
+    this.playTimerMs = playTimerMs ?? PLAY_TIMER_MS;
+    this.maxDisconnectCount = maxDisconnectCount ?? MAX_DISCONNECT_COUNT;
   }
 
   getMatchState(match) {
@@ -93,10 +97,12 @@ export class MatchService {
       matchType: match.matchType ?? "private",
       turn: match.gameState?.turn ?? match.turn ?? 1,
       phase: match.gameState?.gamePhase ?? match.phase ?? "setup",
-      players: match.players.map(({ id, username, socketIds }) => ({
-        id,
-        username,
-        connected: socketIds.size > 0 || Boolean(match.rematchSocketIds?.get(id)?.size),
+      players: match.players.map((player) => ({
+        id: player.id,
+        username: player.username,
+        connected: player.socketIds.size > 0 || Boolean(match.rematchSocketIds?.get(player.id)?.size),
+        disconnectCount: player.disconnectCount ?? 0,
+        noGracePeriod: this.isDisconnectTimerDisabled(player),
       })),
       rematchRequestedBy: [...(match.rematchRequests ?? [])],
       logEntries,
@@ -328,12 +334,16 @@ export class MatchService {
         this.appendLog(match, `${winner.username} won the match.`);
         for (const participant of match.players) {
           this.clearDisconnectTimer(participant);
+          this.clearPlayTimer(participant);
           this.userMatch.delete(participant.id);
           for (const socketId of participant.socketIds) {
             this.socketMatch.delete(socketId);
             leaveSocketIds.push(socketId);
           }
         }
+        this.clearPlayTimer(match);
+      } else {
+        this.syncPlayTimer(match);
       }
       const response = {
         ok: true,
@@ -368,7 +378,14 @@ export class MatchService {
   attachSocket(match, socketId, userId, username) {
     let player = match.players.find((entry) => entry.id === userId);
     if (!player) {
-      player = { id: userId, username, socketIds: new Set() };
+      player = {
+        id: userId,
+        username,
+        socketIds: new Set(),
+        disconnectCount: 0,
+        disconnectTimerDisabled: false,
+        standardPlayTimerOnly: false,
+      };
       match.players.push(player);
     }
 
@@ -377,6 +394,7 @@ export class MatchService {
     player.socketIds.add(socketId);
     this.socketMatch.set(socketId, match.id);
     this.userMatch.set(userId, match.id);
+    this.syncPlayTimer(match);
   }
 
   createMatch(owner) {
@@ -434,10 +452,24 @@ export class MatchService {
       //Preserve the mapping needed to associate authenticated users with engine turns
       let matchPlayer = match.players.find((entry) => entry.id === player.id);
       if (!matchPlayer) {
-        matchPlayer = { id: player.id, username: player.username, socketIds: new Set() };
+        matchPlayer = {
+          id: player.id,
+          username: player.username,
+          socketIds: new Set(),
+          disconnectCount: 0,
+          disconnectTimerDisabled: false,
+          standardPlayTimerOnly: false,
+        };
         match.players.push(matchPlayer);
       }
       matchPlayer.enginePlayerId = index === 0 ? "player1" : "player2";
+      matchPlayer.disconnectCount ??= 0;
+      matchPlayer.disconnectTimerDisabled ??= false;
+      matchPlayer.standardPlayTimerOnly ??= false;
+    }
+
+    if (match.gameState) {
+      this.syncPlayTimer(match);
     }
 
     this.publishChange(match, joinSocketIds);
@@ -547,12 +579,15 @@ export class MatchService {
       match,
       reason === "disconnect_timeout"
         ? `${forfeitingPlayer.username} forfeited after disconnecting.`
-        : `${forfeitingPlayer.username} conceded.`,
+        : reason === "play_timeout"
+          ? `${forfeitingPlayer.username} forfeited after running out of turn time.`
+          : `${forfeitingPlayer.username} conceded.`,
     );
 
     const leaveSocketIds = [];
     for (const player of match.players) {
       this.clearDisconnectTimer(player);
+      this.clearPlayTimer(player);
       for (const socketId of player.socketIds) {
         if (this.socketMatch.get(socketId) === match.id) {
           this.socketMatch.delete(socketId);
@@ -562,6 +597,7 @@ export class MatchService {
       this.userMatch.delete(player.id);
       player.socketIds.clear();
     }
+    this.clearPlayTimer(match);
 
     this.publishChange(match, [], leaveSocketIds);
     return this.getMatchState(match);
@@ -638,6 +674,24 @@ export class MatchService {
       }
     }
   }
+  //--- Helpers ----------------------------------------------------------------
+
+  getActivePlayer(match) {
+    if (!match?.gameState || !match.players) return null;
+    return (
+      match.players.find(
+        (entry) => entry.enginePlayerId === match.gameState.activePlayer,
+      ) ?? null
+    );
+  }
+
+  isDisconnectTimerDisabled(player) {
+    return (player?.disconnectCount ?? 0) >= this.maxDisconnectCount;
+  }
+
+  //--- Disconnect grace timer ------------------------------------------------
+  // A short window (default 20 s) before the play timer starts after a
+  // disconnect.  Skipped entirely once a player has disconnected ≥ 5 times.
 
   clearDisconnectTimer(player) {
     if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
@@ -646,14 +700,74 @@ export class MatchService {
 
   startDisconnectTimer(match, player) {
     this.clearDisconnectTimer(player);
+
+    // ≥ 5 disconnects → no grace period, play timer starts right away.
+    if (this.isDisconnectTimerDisabled(player)) {
+      this.startPlayTimer(match, player);
+      return;
+    }
+
+    // Pause the normal play timer while the grace period runs.
+    this.clearPlayTimer(match);
+
     player.disconnectTimer = setTimeout(() => {
       player.disconnectTimer = null;
       if (player.socketIds.size === 0 && match.status !== "completed") {
-        this.forfeitUser(player.id, "disconnect_timeout");
+        // Grace period ended and still disconnected → start the full play timer.
+        // When *that* fires they auto-concede.
+        this.startPlayTimer(match, player);
       }
     }, this.disconnectGraceMs);
     player.disconnectTimer.unref?.();
   }
+
+  //--- Play timer (60 s per turn) --------------------------------------------
+
+  clearPlayTimer(matchOrPlayer) {
+    if (!matchOrPlayer) return;
+    if (matchOrPlayer.playTimer) {
+      clearTimeout(matchOrPlayer.playTimer);
+      matchOrPlayer.playTimer = null;
+    }
+  }
+
+  /** Start (or restart) the play timer for the given player inside `match`. */
+  startPlayTimer(match, player) {
+    const target = player ?? this.getActivePlayer(match);
+    if (!target || match.status === "completed") return;
+
+    this.clearPlayTimer(match);
+    this.clearPlayTimer(target);
+
+    const timer = setTimeout(() => {
+      match.playTimer = null;
+      target.playTimer = null;
+      if (match.status !== "completed") {
+        this.forfeitUser(target.id, "play_timeout");
+      }
+    }, this.playTimerMs);
+    timer.unref?.();
+
+    match.playTimer = timer;
+    target.playTimer = timer;
+  }
+
+  /**
+   * Called after every successful action and on reconnect.
+   * Ensures the active player has a running play timer.
+   */
+  syncPlayTimer(match) {
+    if (!match || match.status !== "ready" || !match.gameState) {
+      this.clearPlayTimer(match);
+      for (const p of match?.players ?? []) this.clearPlayTimer(p);
+      return;
+    }
+    const active = this.getActivePlayer(match);
+    if (!active) return;
+    this.startPlayTimer(match, active);
+  }
+
+  //--- Queue helpers ---------------------------------------------------------
 
   cancelPublicSearch(socketId, userId) {
     const entry = this.queuedUser.get(userId);
@@ -663,6 +777,8 @@ export class MatchService {
     this.publicQueue = this.publicQueue.filter((queued) => queued !== entry);
     return true;
   }
+
+  //--- Socket lifecycle ------------------------------------------------------
 
   leaveSocket(socketId) {
     const queuedUserId = [...this.queuedUser.entries()].find(
@@ -680,6 +796,8 @@ export class MatchService {
 
     player.socketIds.delete(socketId);
     if (player.socketIds.size === 0 && match.status !== "completed") {
+      // Track how many times this player has disconnected this match.
+      player.disconnectCount = (player.disconnectCount ?? 0) + 1;
       this.startDisconnectTimer(match, player);
     }
     this.publishChange(match);
