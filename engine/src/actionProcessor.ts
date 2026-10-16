@@ -536,7 +536,6 @@ export function processGameAction(
         startTurn(gameState, drawer);
         // Only offer AP Draw if a card was actually drawn (not on the very first turn).
         drawPhaseResolved = true;
-        nextPhase(gameState);
         const canApDraw =
           drawer.hand.length > handBefore &&
           drawer.ap.some((card) => card.faceUp && card.active) &&
