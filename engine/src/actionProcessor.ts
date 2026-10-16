@@ -466,12 +466,17 @@ export function processGameAction(
           game: gameState,
           controllerId: playerId,
         });
+      const eventText = /[a-z]/i.test(card.card.abilityText ?? "")
+        ? card.card.abilityText
+        : "";
+      const playedEvent =
+        card.card.type === "Event"
+          ? `Event played: ${card.card.name}${eventText ? ` - ${eventText}` : "."}`
+          : `${card.card.name} was played to the ${destination === player.frontLine ? "front line" : "energy line"}.`;
       return {
         ok: true,
         gameState,
-        events: [
-          `${card.card.name} was played${card.card.type === "Event" ? "." : ` to the ${destination === player.frontLine ? "front line" : "energy line"}.`}`,
-        ],
+        events: [playedEvent],
       };
     } catch (error) {
       return {

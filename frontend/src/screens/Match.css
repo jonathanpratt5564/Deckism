@@ -697,6 +697,12 @@
   border-bottom: 1px solid var(--m-surface-2);
 }
 
+.match .log-list li.log-event {
+  color: var(--m-text);
+  padding-left: 0.4rem;
+  border-left: 2px solid var(--m-accent);
+}
+
 .match .log-modal-overlay {
   position: fixed;
   inset: 0;
