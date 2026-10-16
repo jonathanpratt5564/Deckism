@@ -618,7 +618,7 @@ export function MatchBoard({
     ordinaryActions &&
     !localPrompt &&
     (controlOpponent || view.yourTurn) &&
-    ["move", "main", "attack", "end"].some((phase) =>
+    ["draw", "move", "main", "attack", "end"].some((phase) =>
       view.phase.startsWith(phase),
     );
   return (
@@ -938,7 +938,11 @@ export function MatchBoard({
                 disabled={!canAdvance}
                 onClick={() => dispatch({ type: "advancePhase" })}
               >
-                {view.phase.startsWith("end") ? "End turn" : "End Phase"}
+                {view.phase.startsWith("end")
+                  ? "End turn"
+                  : view.phase.startsWith("draw")
+                    ? "Skip AP Draw"
+                    : "End Phase"}{" "}
               </button>
               <button
                 className="mbtn"
