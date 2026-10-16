@@ -58,6 +58,7 @@ function outcomeFor(match: ServerMatchState, view: MatchGameView): MatchOutcome 
         life: ["Your opponent ran out of life.", "You ran out of life."],
         resigned: ["Your opponent conceded.", "You conceded."],
         disconnect_timeout: ["Your opponent disconnected.", "You were disconnected for too long."],
+        play_timeout: ["Your opponent ran out of turn time.", "You ran out of turn time."],
     };
     const [winText, loseText] = reasons[result.reason] ?? ["You won.", "You lost."];
     return { outcome: won ? "victory" : "defeat", detail: won ? winText : loseText };
