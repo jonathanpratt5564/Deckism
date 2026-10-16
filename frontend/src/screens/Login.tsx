@@ -1,5 +1,5 @@
 import "./Login.css"
-import { signIn, signInWithGoogle } from "../lib/auth";
+import { signIn, signInAsGuest, signInWithGoogle } from "../lib/auth";
 import { Link } from "react-router-dom";
 import {useEffect, useState, type SubmitEventHandler} from "react";
 
@@ -33,6 +33,20 @@ function Login() {
             if (authError) setError(authError.message);
         } catch (authError) {
             setError(authError instanceof Error ? authError.message : "Could not start Google sign in");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleGuestSignIn = async () => {
+        setError("");
+        setSuccess("");
+        setLoading(true);
+        try {
+            const { error: authError } = await signInAsGuest();
+            if (authError) setError(authError.message);
+        } catch (authError) {
+            setError(authError instanceof Error ? authError.message : "Could not continue as guest");
         } finally {
             setLoading(false);
         }
@@ -110,6 +124,10 @@ function Login() {
             <div className="login-divider">or</div>
             <button className="google-btn" type="button" onClick={handleGoogleSignIn} disabled={loading}>
                 {loading ? "Connecting..." : "Continue with Google"}
+            </button>
+
+            <button className="guest-btn" type="button" onClick={handleGuestSignIn} disabled={loading}>
+                {loading ? "Signing in..." : "Continue as guest"}
             </button>
 
             <p>
