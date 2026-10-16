@@ -1,10 +1,11 @@
 import {
-  activateAbility,
-  resumeAbilityResolution,
-  refreshContinuousEffects,
-  resolveEndOfMain,
-  beginCombat,
-  evaluateCondition,
+    activateAbility,
+    resumeAbilityResolution,
+    refreshContinuousEffects,
+    resolveEndOfMain,
+    queueEndTurnDiscard,
+    beginCombat,
+    evaluateCondition,
 } from "./effectResolver";
 import type { GameState } from "../../shared/src/gameTypes.js";
 import type { MatchAction } from "../../shared/src/match.js";
@@ -51,20 +52,65 @@ export function processGameAction(
   playerId: EnginePlayerId,
   action: GameAction,
 ): GameActionResult {
-  try {
-    if (gameState.gamePhase === "gameOver")
-      throw new Error("This game has ended.");
-    refreshContinuousEffects(gameState);
-    if (action?.type === "resolveEffect") {
-      resumeAbilityResolution(gameState, playerId, action.choice);
-      if (
-        gameState.effects?.advanceAfterEffects &&
-        !gameState.effects.pending
-      ) {
-        delete gameState.effects.advanceAfterEffects;
-        nextPhase(gameState);
-      }
-      return { ok: true, gameState, events: [] };
+    try {
+        if (gameState.gamePhase === "gameOver") throw new Error("This game has ended.");
+        refreshContinuousEffects(gameState);
+        if (action?.type === "resolveEffect") {
+            const discardedIds = action.choice?.targetInstanceIds;
+            resumeAbilityResolution(gameState, playerId, action.choice);
+            if (gameState.effects?.advanceAfterEffects && !gameState.effects.pending) {
+                delete gameState.effects.advanceAfterEffects;
+                if (gameState.gamePhase.startsWith("end")) {
+                    endTurn(gameState[playerId], gameState, discardedIds);
+                }
+                nextPhase(gameState);
+                if (
+                    gameState.gamePhase === "drawFirstPlayer" ||
+                    gameState.gamePhase === "drawSecondPlayer"
+                ) {
+                    startTurn(gameState, gameState[gameState.activePlayer]);
+                    nextPhase(gameState);
+                }
+            }
+            return { ok: true, gameState, events: [] };
+        }
+        if (gameState.effects?.pending)
+            return {
+                ok: false,
+                gameState,
+                error: "Resolve the pending ability first.",
+                events: [],
+            };
+        if (action?.type === "activateAbility") {
+            const source = [
+                ...gameState[playerId].frontLine,
+                ...gameState[playerId].energyLine,
+            ].find((card) => card.instanceId === action.instanceId);
+            if (!source) throw new Error("Choose one of your cards in the area.");
+            activateAbility(gameState, playerId, source, action.abilityIndex);
+            return { ok: true, gameState, events: [] };
+        }
+        if (action?.type === "attack") {
+            if (gameState.activePlayer !== playerId || !gameState.gamePhase.startsWith("attack"))
+                throw new Error("You can only attack during your attack phase.");
+            const source = gameState[playerId].frontLine.find(
+                (card) => card.instanceId === action.instanceId,
+            );
+            if (!source || source.card.type !== "Character")
+                throw new Error("Choose a front line character.");
+            if (!source.active || source.cannotAttack)
+                throw new Error("This character cannot attack.");
+            beginCombat(gameState, playerId, source, action.targetInstanceId);
+            attack(source, { game: gameState, controllerId: playerId });
+            return { ok: true, gameState, events: [`${source.card.name} declared an attack.`] };
+        }
+    } catch (error) {
+        return {
+            ok: false,
+            gameState,
+            error: error instanceof Error ? error.message : "Unable to resolve ability.",
+            events: [],
+        };
     }
     if (gameState.effects?.pending)
       return {
@@ -436,12 +482,33 @@ export function processGameAction(
     }
 
     try {
-      ap(player, -card.apCost);
-      if (target) raid(gameState, playerId, card, target);
+      const previousPhase = gameState.gamePhase;
+      let drawPhaseResolved = false;
+      if (previousPhase.startsWith("end")) {
+        if (gameState[playerId].hand.length > 8) {
+          queueEndTurnDiscard(gameState, playerId);
+          if (gameState.effects?.pending) {
+            gameState.effects.advanceAfterEffects = true;
+            return { ok: true, gameState, events: [] };
+          }
+        }
+        endTurn(gameState[playerId], gameState);
+      }
+      if (previousPhase.startsWith("main")) {
+        resolveEndOfMain(gameState);
+        if (gameState.effects?.pending) {
+          gameState.effects.advanceAfterEffects = true;
+          return { ok: true, gameState, events: [] };
+        }
+      }
+      nextPhase(gameState);
+      try {
+       ap(player, -card.apCost);
+       if (target) raid(gameState, playerId, card, target);
       else
         play(card, player.hand, destination, false, {
-          game: gameState,
-          controllerId: playerId,
+        game: gameState,
+        controllerId: playerId,
         });
       return {
         ok: true,

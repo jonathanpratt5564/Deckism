@@ -73,7 +73,7 @@ export type Step =
     | { do: "may"; prompt: string; cost?: Step[]; then: Step[] }
     | { do: "modes"; count: number; countValue?: Value; modes: { label: string; steps: Step[]; condition?: Condition }[] }
     | { do: "draw"; n: Value }
-    | { do: "fromHand"; min: Value; max: Value; to: "sideline" | "deckBottom"; prompt?: string; side?: Side; exact?: boolean }
+    | { do: "fromHand"; min: Value; max: Value; to: "sideline" | "deckBottom" | "removal"; prompt?: string; side?: Side; exact?: boolean }
     | { do: "select"; side: Side; zones: ZoneName[]; filter?: CardFilter; min: Value; max: Value; prompt: string; chooser?: "opponent"; saveAs?: string; groups?: CardFilter[] }
     | { do: "act"; target: TargetRef; action: CardAction }
     | { do: "look"; n: Value; pick?: { filter?: CardFilter; max: Value; min?: number; to: "hand" }; rest: "arrange" | "sideline" }

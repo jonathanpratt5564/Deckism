@@ -21,7 +21,7 @@ import type {
     PlayerId,
 } from "../../shared/src/effectTypes";
 import { SHARED_TRIGGERS } from "../../shared/src/triggers";
-import { move, state } from "./gameActions";
+import { move, state, gameOver } from "./gameActions";
 export type { EffectChoice, EffectResolution, PlayerId } from "../../shared/src/effectTypes";
 
 export interface EffectContext {
@@ -850,8 +850,12 @@ export function executeStep(
                 for (const card of selected)
                     moveWithEffects(
                         card,
-                        step.to === "sideline" ? affected.sideline : affected.deck,
-                        step.to === "sideline" ? "top" : "bottom",
+                        step.to === "sideline"
+                            ? affected.sideline
+                            : step.to === "removal"
+                              ? affected.removal
+                              : affected.deck,
+                        step.to === "deckBottom" ? "bottom" : "top",
                         context,
                     );
             if (step.do === "recover")
@@ -1184,9 +1188,12 @@ export function resolveLifeTrigger(
         : source.card.trigger && SHARED_TRIGGERS[source.card.trigger]
           ? [SHARED_TRIGGERS[source.card.trigger]!]
           : [];
+          
     if (!abilities.length)
         moveWithEffects(source, player.sideline, "top", { game, source, controllerId });
+
     const orderGroup = runtime(game).nextId++;
+
     abilities.forEach((ability, index) => {
         if (!eligible(ability, { game, source, controllerId })) return;
         runtime(game).queue.push({
@@ -1224,6 +1231,34 @@ export function resolveEndOfMain(game: GameState): EffectResolution[] {
         });
     }
     return resolveAbilityQueue(game);
+}
+
+export function queueEndTurnDiscard(game: GameState, playerId: PlayerId): boolean {
+    const player = game[playerId];
+    if (player.hand.length <= 8) return false;
+    const excess = player.hand.length - 8;
+    const source = player.hand[0];
+    runtime(game).queue.push({
+        sourceInstanceId: source.instanceId,
+        controllerId: playerId,
+        abilityIndex: -1,
+        ability: {},
+        steps: [
+            {
+                do: "fromHand",
+                min: excess,
+                max: excess,
+                to: "removal",
+                exact: true,
+                prompt: `Choose ${excess} card${excess === 1 ? "" : "s"} from your hand to place in your removal area`,
+            },
+        ],
+        selected: [],
+        saved: {},
+        did: false,
+    });
+    resolveAbilityQueue(game);
+    return true;
 }
 
 // Combat pauses for the defender just like a card ability. Life triggers resolve one at a time.
@@ -1303,13 +1338,16 @@ function advanceCombat(game: GameState): void {
     }
     if (combat.stage === "damage") {
         if (combat.damageRemaining <= 0) {
+            const player = game[combat.defenderId];
+            if (!player.life.length) {
+                gameOver(game, combat.controllerId);
+            }
             delete effects.combat;
             return;
         }
         const player = game[combat.defenderId];
         if (!player.life.length) {
-            game.gamePhase = "gameOver";
-            game.winner = combat.controllerId;
+            gameOver(game, combat.controllerId);
             delete effects.combat;
             return;
         }

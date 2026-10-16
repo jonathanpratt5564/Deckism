@@ -5,6 +5,8 @@ import type { Card, CardInstance } from '../../../shared/src/card.js'
 import { Modifier } from '../../../shared/src/card.js'
 import { createGame } from '../game.js'
 import { nextPhase } from '../phases.js'
+import { endTurn } from '../gameActions.js'
+import { processGameAction } from '../actionProcessor.js'
 
 function createCharacter(instanceId: string, active = false): CardInstance {
   const card: Card = {
@@ -117,5 +119,90 @@ describe('engine phase progression', () => {
     expect(game.activePlayer).toBe('player1')
     expect(game.turn).toBe(3)
     expect(game.round).toBe(2)
+  })
+
+  describe('endTurn hand limit discard', () => {
+    it('does not discard when hand has 8 or fewer cards', () => {
+      const game = createTestGame()
+      for (let i = 0; i < 8; i++) {
+        const card = createCharacter(`card-${i}`)
+        card.location = game.player1.hand
+        game.player1.hand.push(card)
+      }
+      endTurn(game.player1, game)
+      expect(game.player1.hand).toHaveLength(8)
+      expect(game.player1.removal).toHaveLength(0)
+      expect(game.player1.sideline).toHaveLength(0)
+    })
+
+    it('discards excess cards to removal (not sideline) down to 8 when hand exceeds 8', () => {
+      const game = createTestGame()
+      for (let i = 0; i < 11; i++) {
+        const card = createCharacter(`card-${i}`)
+        card.location = game.player1.hand
+        game.player1.hand.push(card)
+      }
+      endTurn(game.player1, game)
+      expect(game.player1.hand).toHaveLength(8)
+      expect(game.player1.removal).toHaveLength(3)
+      expect(game.player1.sideline).toHaveLength(0)
+      expect(game.player1.removal.map(c => c.instanceId)).toEqual(['card-10', 'card-9', 'card-8'])
+      for (const card of game.player1.removal) {
+        expect(card.location).toBe(game.player1.removal)
+      }
+    })
+
+    it('discards specified cards first to removal down to 8', () => {
+      const game = createTestGame()
+      for (let i = 0; i < 10; i++) {
+        const card = createCharacter(`card-${i}`)
+        card.location = game.player1.hand
+        game.player1.hand.push(card)
+      }
+      endTurn(game.player1, game, ['card-2', 'card-5'])
+      expect(game.player1.hand).toHaveLength(8)
+      expect(game.player1.removal).toHaveLength(2)
+      expect(game.player1.removal.map(c => c.instanceId)).toEqual(['card-2', 'card-5'])
+      expect(game.player1.hand.find(c => c.instanceId === 'card-2')).toBeUndefined()
+      expect(game.player1.hand.find(c => c.instanceId === 'card-5')).toBeUndefined()
+    })
+
+    it('prompts the player to discard to removal when advancing from end phase with > 8 cards', () => {
+      const game = createTestGame()
+      game.gamePhase = 'endFirstPlayer'
+      for (let i = 0; i < 11; i++) {
+        const card = createCharacter(`card-${i}`)
+        card.location = game.player1.hand
+        game.player1.hand.push(card)
+      }
+
+      // Advance phase should NOT immediately finish turn, but queue discard prompt
+      const result = processGameAction(game, 'player1', { type: 'advancePhase' })
+      expect(result.ok).toBe(true)
+      expect(game.effects?.pending).toBeDefined()
+      expect(game.effects?.pending?.message).toBe('Choose 3 cards from your hand to place in your removal area')
+      expect(game.effects?.pending?.minimumTargets).toBe(3)
+      expect(game.effects?.pending?.maximumTargets).toBe(3)
+      expect(game.effects?.pending?.choiceController).toBe('player1')
+      expect(game.gamePhase).toBe('endFirstPlayer')
+
+      // Submit chosen cards to discard
+      const resolveResult = processGameAction(game, 'player1', {
+        type: 'resolveEffect',
+        choice: { targetInstanceIds: ['card-1', 'card-4', 'card-9'] }
+      })
+      expect(resolveResult.ok).toBe(true)
+      expect(game.player1.hand).toHaveLength(8)
+      expect(game.player1.removal).toHaveLength(3)
+      expect(game.player1.sideline).toHaveLength(0)
+      expect(game.player1.removal.map(c => c.instanceId)).toEqual(['card-1', 'card-4', 'card-9'])
+      expect(game.player1.hand.find(c => c.instanceId === 'card-1')).toBeUndefined()
+      expect(game.player1.hand.find(c => c.instanceId === 'card-4')).toBeUndefined()
+      expect(game.player1.hand.find(c => c.instanceId === 'card-9')).toBeUndefined()
+
+      // Turn advanced to player 2
+      expect(game.activePlayer).toBe('player2')
+      expect(game.gamePhase).toBe('mainSecondPlayer')
+    })
   })
 })
