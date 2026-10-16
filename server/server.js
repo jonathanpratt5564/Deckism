@@ -90,6 +90,10 @@ const lobbyService = new LobbyService((change) => {
     io.sockets.sockets.get(socketId)?.leave(room);
   }
 
+  for (const socketId of change.kickedSocketIds) {
+    io.to(socketId).emit("lobby:kicked", { code: change.code });
+  }
+
   // Add connections that joined this lobby
   for (const socketId of change.joinSocketIds) {
     io.sockets.sockets.get(socketId)?.join(room);
@@ -183,6 +187,18 @@ io.on("connection", (socket) => {
   socket.on("lobby:leave", (callback) => {
     lobbyService.leaveAccount(socket.user.id);
     reply(callback, { ok: true });
+  });
+
+  socket.on("lobby:kick", (targetUserId, callback) => {
+    try {
+      lobbyService.kickMember(socket.user.id, targetUserId);
+      reply(callback, { ok: true });
+    } catch (error) {
+      reply(callback, {
+        ok: false,
+        error: error.message || "Could not kick player.",
+      });
+    }
   });
 
   //For public queue. Returns queued=true or the match created with the next player

@@ -12,6 +12,7 @@ function Lobby() {
   const [myId, setMyId] = useState<string | null>(null);
   const [startingMatch, setStartingMatch] = useState(false);
   const [matchError, setMatchError] = useState("");
+  const [kickError, setKickError] = useState("");
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setMyId(data.session?.user.id ?? null));
@@ -35,6 +36,12 @@ function Lobby() {
       navigate(`/match/${match.id}`);
     };
 
+    const onKicked = ({ code: kickedCode }: { code: string }) => {
+      if (kickedCode === normalizedCode) {
+        navigate("/lobbies", { state: { message: "You were removed from the lobby." } });
+      }
+    };
+
     // Joining a lobby you're already in is safe, so this also covers refreshes and shared links.
     const joinLobby = () =>
       socket.emit("lobby:join", normalizedCode, (res: LobbyReply) => {
@@ -56,6 +63,7 @@ function Lobby() {
 
     socket.on("lobby:updated", onUpdated);
     socket.on("match:updated", onMatchUpdated);
+    socket.on("lobby:kicked", onKicked);
     socket.on("connect", joinLobby); // Re-join after a reconnect.
     socket.on("connect_error", onConnectError);
 
@@ -73,6 +81,7 @@ function Lobby() {
     return () => {
       socket.off("lobby:updated", onUpdated);
       socket.off("match:updated", onMatchUpdated);
+      socket.off("lobby:kicked", onKicked);
       socket.off("connect", joinLobby);
       socket.off("connect_error", onConnectError);
     };
@@ -98,6 +107,13 @@ function Lobby() {
       setStartingMatch(false);
       if (res.ok && res.match) navigate(`/match/${res.match.id}`);
       else setMatchError(res.error ?? "Could not start the match.");
+    });
+  }
+
+  function kickMember(memberId: string) {
+    setKickError("");
+    socket.emit("lobby:kick", memberId, (res: LobbyReply) => {
+      if (!res.ok) setKickError(res.error ?? "Could not kick player.");
     });
   }
 
@@ -139,6 +155,11 @@ function Lobby() {
           {lobby.members.map((m) => (
             <li key={m.id}>
               {m.username} {m.isHost && "(HOST)"}
+              {isHost && !m.isHost && (
+                <button className="kick-button" onClick={() => kickMember(m.id)}>
+                  KICK
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -151,6 +172,7 @@ function Lobby() {
           </button>
         )}
         {matchError && <p className="lobby-error">{matchError}</p>}
+        {kickError && <p className="lobby-error">{kickError}</p>}
         {!isHost && lobbyFull && <p>Waiting for the host to start the match...</p>}
         <button className="cancel-button" onClick={leaveLobby}>LEAVE</button>
       </section>

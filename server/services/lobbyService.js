@@ -63,13 +63,14 @@ export class LobbyService {
   publishChange(
     code,
     lobby,
-    { joinSocketIds = [], leaveSocketIds = [] } = {}
+    { joinSocketIds = [], leaveSocketIds = [], kickedSocketIds = [] } = {}
   ) {
     this.onLobbyChanged?.({
       code,
       lobby: lobby ? this.getLobbyState(lobby) : null,
       joinSocketIds,
       leaveSocketIds,
+      kickedSocketIds,
     });
   }
 
@@ -263,6 +264,28 @@ export class LobbyService {
     }
 
     this.publishChange(code, lobby, { leaveSocketIds: socketIds });
+  }
+
+  kickMember(hostId, targetUserId) {
+    const code = this.userLobby.get(hostId);
+    const lobby = code ? this.lobbies.get(code) : null;
+
+    if (!lobby) throw new Error("Join a private lobby before kicking a player.");
+    if (lobby.hostId !== hostId) throw new Error("Only the lobby host can kick players.");
+    if (targetUserId === hostId) throw new Error("The host cannot kick themselves.");
+
+    const member = lobby.members.get(targetUserId);
+    if (!member) throw new Error("That player is no longer in the lobby.");
+
+    const socketIds = [...member.socketIds];
+    for (const socketId of socketIds) this.socketLobby.delete(socketId);
+    this.userLobby.delete(targetUserId);
+    lobby.members.delete(targetUserId);
+
+    this.publishChange(code, lobby, {
+      leaveSocketIds: socketIds,
+      kickedSocketIds: socketIds,
+    });
   }
 
   updateUsername(userId, username) {
