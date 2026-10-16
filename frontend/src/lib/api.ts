@@ -29,7 +29,19 @@ export async function apiFetch(
 
   //Handle unsuccessful HTTP responses
   if (!response.ok) {
-    throw new Error(`API request failed: ${response.status}`);
+    let message = `API request failed: ${response.status}`;
+    try {
+      const body: unknown = await response.json();
+      if (
+        typeof body === "object" && body !== null &&
+        "error" in body && typeof body.error === "string" && body.error.trim()
+      ) {
+        message = body.error;
+      }
+    } catch {
+      //Keep the status fallback when the server does not return JSON.
+    }
+    throw new Error(message);
   }
 
   //Return the response for the caller to process
