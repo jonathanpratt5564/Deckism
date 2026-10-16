@@ -68,7 +68,10 @@ export function processGameAction(
                     gameState.gamePhase === "drawFirstPlayer" ||
                     gameState.gamePhase === "drawSecondPlayer"
                 ) {
-                    startTurn(gameState, gameState[gameState.activePlayer]);
+                    const drawer = gameState[gameState.activePlayer];
+                    const handBefore = drawer.hand.length;
+                    startTurn(gameState, drawer);
+                    if (drawer.hand.length > handBefore) gameState.apDrawAvailable = true;
                     nextPhase(gameState);
                 }
             }
@@ -112,52 +115,6 @@ export function processGameAction(
             events: [],
         };
     }
-    if (gameState.effects?.pending)
-      return {
-        ok: false,
-        gameState,
-        error: "Resolve the pending ability first.",
-        events: [],
-      };
-    if (action?.type === "activateAbility") {
-      const source = [
-        ...gameState[playerId].frontLine,
-        ...gameState[playerId].energyLine,
-      ].find((card) => card.instanceId === action.instanceId);
-      if (!source) throw new Error("Choose one of your cards in the area.");
-      activateAbility(gameState, playerId, source, action.abilityIndex);
-      return { ok: true, gameState, events: [] };
-    }
-    if (action?.type === "attack") {
-      if (
-        gameState.activePlayer !== playerId ||
-        !gameState.gamePhase.startsWith("attack")
-      )
-        throw new Error("You can only attack during your attack phase.");
-      const source = gameState[playerId].frontLine.find(
-        (card) => card.instanceId === action.instanceId,
-      );
-      if (!source || source.card.type !== "Character")
-        throw new Error("Choose a front line character.");
-      if (!source.active || source.cannotAttack)
-        throw new Error("This character cannot attack.");
-      beginCombat(gameState, playerId, source, action.targetInstanceId);
-      attack(source, { game: gameState, controllerId: playerId });
-      return {
-        ok: true,
-        gameState,
-        events: [`${source.card.name} declared an attack.`],
-      };
-    }
-  } catch (error) {
-    return {
-      ok: false,
-      gameState,
-      error:
-        error instanceof Error ? error.message : "Unable to resolve ability.",
-      events: [],
-    };
-  }
   //Only the engine's active player may make the current decision.
   if (gameState.activePlayer !== playerId) {
     return {
@@ -482,33 +439,12 @@ export function processGameAction(
     }
 
     try {
-      const previousPhase = gameState.gamePhase;
-      let drawPhaseResolved = false;
-      if (previousPhase.startsWith("end")) {
-        if (gameState[playerId].hand.length > 8) {
-          queueEndTurnDiscard(gameState, playerId);
-          if (gameState.effects?.pending) {
-            gameState.effects.advanceAfterEffects = true;
-            return { ok: true, gameState, events: [] };
-          }
-        }
-        endTurn(gameState[playerId], gameState);
-      }
-      if (previousPhase.startsWith("main")) {
-        resolveEndOfMain(gameState);
-        if (gameState.effects?.pending) {
-          gameState.effects.advanceAfterEffects = true;
-          return { ok: true, gameState, events: [] };
-        }
-      }
-      nextPhase(gameState);
-      try {
-       ap(player, -card.apCost);
-       if (target) raid(gameState, playerId, card, target);
+      ap(player, -card.apCost);
+      if (target) raid(gameState, playerId, card, target);
       else
         play(card, player.hand, destination, false, {
-        game: gameState,
-        controllerId: playerId,
+          game: gameState,
+          controllerId: playerId,
         });
       return {
         ok: true,
@@ -550,8 +486,15 @@ export function processGameAction(
       const previousPhase = gameState.gamePhase;
       let drawPhaseResolved = false;
       // AP Draw is only offered in the first phase after drawing; leaving it ends the chance.
-      +delete gameState.apDrawAvailable;
+      delete gameState.apDrawAvailable;
       if (previousPhase.startsWith("end")) {
+        if (gameState[playerId].hand.length > 8) {
+          queueEndTurnDiscard(gameState, playerId);
+          if (gameState.effects?.pending) {
+            gameState.effects.advanceAfterEffects = true;
+            return { ok: true, gameState, events: [] };
+          }
+        }
         endTurn(gameState[playerId], gameState);
       }
       if (previousPhase.startsWith("main")) {
