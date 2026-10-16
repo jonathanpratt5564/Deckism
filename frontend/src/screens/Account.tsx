@@ -167,7 +167,8 @@ function Account() {
           {isEditing && (
             <form className="account-form" onSubmit={saveProfile}>
               <label htmlFor="display-name">DISPLAY NAME</label>
-              <input id="display-name" value={draftName} maxLength={15} onChange={(event) => setDraftName(event.target.value)} />
+              <input id="display-name" value={draftName} required minLength={3} maxLength={15} pattern="[A-Za-z0-9_]{3,15}" title="Use 3–15 letters, numbers, or underscores." aria-describedby="display-name-help" onChange={(event) => setDraftName(event.target.value)} />
+              <p id="display-name-help">Use 3–15 letters, numbers, or underscores.</p>
               <label htmlFor="profile-description">PROFILE DESCRIPTION</label>
               <textarea id="profile-description" value={draftDescription} maxLength={160} rows={3} onChange={(event) => setDraftDescription(event.target.value)} />
               {saveError && <p className="account-error">{saveError}</p>}
