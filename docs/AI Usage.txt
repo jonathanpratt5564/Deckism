@@ -38,3 +38,6 @@ or combined costs atomically, and complete edge cases around interacting continu
 
 https://chatgpt.com/s/cx_6ad033e03e4481919b82b6862d1b0a25 (includes previous chat I think) - Jonathan Pratt. used codex to assist in wiring practice GUI functionality to real lobby game functionality.
 https://chatgpt.com/s/cx_6ad033e03e4481919b82b6862d1b0a25 card scrape to fix energy gen values
+
+Chance Roth - ai usage document
+https://docs.google.com/document/d/1djf0clIcbHHDzxZoS6KftPxGPVgorks_DyWVlBd8xLw/edit?tab=t.0
