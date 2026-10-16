@@ -284,7 +284,20 @@ export function state(
 
 // End Turn
 
-export function endTurn(player: PlayerState, game?: GameState): void {
+export function endTurn(
+    player: PlayerState,
+    gameOrCards?: GameState | (CardInstance | string)[],
+    cardsToDiscard?: (CardInstance | string)[],
+): void {
+    let game: GameState | undefined;
+    let cards: (CardInstance | string)[] | undefined = cardsToDiscard;
+
+    if (Array.isArray(gameOrCards)) {
+        cards = gameOrCards;
+    } else {
+        game = gameOrCards;
+    }
+
     if (game) expireTimedEffects(game, "end");
     // Active any cards in energy line that are resting and not frozen
     for (const card of player.energyLine) {
@@ -305,6 +318,24 @@ export function endTurn(player: PlayerState, game?: GameState): void {
     for (const card of player.ap) {
         if (card.faceUp && !card.active) {
             state(card, "active");
+        }
+    }
+
+    // If hand exceeds 8 cards, discard (to removal, not sideline) down to 8
+    if (player.hand.length > 8) {
+        if (cards) {
+            for (const item of cards) {
+                if (player.hand.length <= 8) break;
+                const id = typeof item === "string" ? item : item.instanceId;
+                const card = player.hand.find((c) => c.instanceId === id);
+                if (card) {
+                    move(card, player.hand, player.removal, "top");
+                }
+            }
+        }
+        while (player.hand.length > 8) {
+            const card = player.hand[player.hand.length - 1];
+            move(card, player.hand, player.removal, "top");
         }
     }
 }
@@ -384,8 +415,9 @@ export function ap(player: PlayerState, change: number): void {
 
 // Game Over
 
-export function gameOver(): void {
-    
+export function gameOver(game: GameState, winner: PlayerId): void {
+    game.gamePhase = "gameOver";
+    game.winner = winner;
 }
 
 /* 

@@ -3,6 +3,7 @@ import {
     resumeAbilityResolution,
     refreshContinuousEffects,
     resolveEndOfMain,
+    queueEndTurnDiscard,
     beginCombat,
     evaluateCondition,
 } from "./effectResolver";
@@ -42,10 +43,21 @@ export function processGameAction(
         if (gameState.gamePhase === "gameOver") throw new Error("This game has ended.");
         refreshContinuousEffects(gameState);
         if (action?.type === "resolveEffect") {
+            const discardedIds = action.choice?.targetInstanceIds;
             resumeAbilityResolution(gameState, playerId, action.choice);
             if (gameState.effects?.advanceAfterEffects && !gameState.effects.pending) {
                 delete gameState.effects.advanceAfterEffects;
+                if (gameState.gamePhase.startsWith("end")) {
+                    endTurn(gameState[playerId], gameState, discardedIds);
+                }
                 nextPhase(gameState);
+                if (
+                    gameState.gamePhase === "drawFirstPlayer" ||
+                    gameState.gamePhase === "drawSecondPlayer"
+                ) {
+                    startTurn(gameState, gameState[gameState.activePlayer]);
+                    nextPhase(gameState);
+                }
             }
             return { ok: true, gameState, events: [] };
         }
@@ -389,6 +401,13 @@ export function processGameAction(
             const previousPhase = gameState.gamePhase;
             let drawPhaseResolved = false;
             if (previousPhase.startsWith("end")) {
+                if (gameState[playerId].hand.length > 8) {
+                    queueEndTurnDiscard(gameState, playerId);
+                    if (gameState.effects?.pending) {
+                        gameState.effects.advanceAfterEffects = true;
+                        return { ok: true, gameState, events: [] };
+                    }
+                }
                 endTurn(gameState[playerId], gameState);
             }
             if (previousPhase.startsWith("main")) {
