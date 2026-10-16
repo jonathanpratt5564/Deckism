@@ -13,8 +13,13 @@ export type MatchAction =
   | { type: "chooseFirstPlayer"; wantsFirst: boolean }
   | { type: "mulligan"; wantsMulligan: boolean }
   | { type: "advancePhase" }
+  | { type: "apDraw" }
   | { type: "moveToFront"; instanceId: string }
-  | { type: "playCharacter"; instanceId: string; line: "frontLine" | "energyLine" };
+  | {
+      type: "playCharacter";
+      instanceId: string;
+      line: "frontLine" | "energyLine";
+    };
 
 export interface MatchActionRequest {
   matchId: string;
@@ -34,13 +39,18 @@ export interface LegalGameActions {
   moves: string[];
   abilities: { instanceId: string; abilityIndex: number; label: string }[];
   attacks: { instanceId: string; snipeTargetIds: string[] }[];
+  apDraw?: boolean;
 }
 
 export interface MatchGameView {
   legalActions?: LegalGameActions;
   waitingForEffect?: boolean;
   pendingEffect?: import("./effectTypes").EffectResolution;
-  availableAbilities?: { instanceId: string; abilityIndex: number; label: string }[];
+  availableAbilities?: {
+    instanceId: string;
+    abilityIndex: number;
+    label: string;
+  }[];
   version: number;
   phase: string;
   turn: number;
@@ -78,7 +88,9 @@ export interface MatchGameView {
 export interface MatchCardView {
   apCost?: number;
   energyRequired?: number;
-  keywords?: Partial<Record<import("./abilityTypes").KeywordName, number | boolean>>;
+  keywords?: Partial<
+    Record<import("./abilityTypes").KeywordName, number | boolean>
+  >;
   cannotAttack?: boolean;
   instanceId: string;
   cardId: string;
