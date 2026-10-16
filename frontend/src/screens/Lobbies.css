@@ -259,3 +259,27 @@
     background: var(--red-hover);
     transform: translateY(-1px);
 }
+
+.lobby-box li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.kick-button {
+    padding: 0.3rem 0.65rem;
+    border: 1px solid var(--red);
+    border-radius: 5px;
+    color: var(--red-hover);
+    background: transparent;
+    font-family: var(--font-display);
+    font-size: 0.7rem;
+    letter-spacing: 0.05rem;
+    cursor: pointer;
+}
+
+.kick-button:hover {
+    color: #fff;
+    background: var(--red);
+}

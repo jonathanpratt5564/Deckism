@@ -1,13 +1,16 @@
 import { useState, useEffect, useRef } from "react";
 import { socket, type LobbyReply, type MatchReply, type ServerMatchState } from "../lib/socket";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import "./Lobbies.css"
 
 function Lobbies() {
     const navigate = useNavigate();
+    const location = useLocation();
     const [queuing, setqueuing] = useState<null | "casual" | "ranked">(null);
     const [joinCode, setJoinCode] = useState("");
-    const [joinErr, setJoinErr] = useState("");
+    const [joinErr, setJoinErr] = useState(() =>
+        typeof location.state?.message === "string" ? location.state.message : ""
+    );
     const [matchErr, setMatchErr] = useState("");
     const [socketConnected, setSocketConnected] = useState(socket.connected);
     const [activeMatch, setActiveMatch] = useState<ServerMatchState | null>(null);
