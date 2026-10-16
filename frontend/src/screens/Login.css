@@ -58,6 +58,25 @@
   cursor: wait;
   opacity: 0.7;
 }
+.guest-btn {
+  width: 270px;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--red);
+  border-radius: 6px;
+  background: transparent;
+  color: #fff;
+  font: 500 1rem var(--font-body);
+  cursor: pointer;
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+.guest-btn:hover:not(:disabled) {
+  background: rgba(225, 29, 42, 0.18);
+  transform: scale(1.03);
+}
+.guest-btn:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
 .login-divider {
   width: 270px;
   display: flex;
