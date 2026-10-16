@@ -1,15 +1,11 @@
 // Practice mode uses the same ability interpreter and action validation as online play.
-import { cardsById } from "../../../shared/src/cards/index";
 import type { CardInstance } from "../../../shared/src/card";
 import type { GameState } from "../../../shared/src/gameTypes";
 import type { MatchAction } from "../../../shared/src/match";
-import { createGame } from "../../../engine/src/game";
+import { createPracticeGame } from "./practiceGame";
+import { getLegalGameActions } from "../../../engine/src/legalActions";
 import { processGameAction } from "../../../engine/src/actionProcessor";
-import {
-    canActivateAbility,
-    refreshContinuousEffects,
-    runtime,
-} from "../../../engine/src/effectResolver";
+import { runtime } from "../../../engine/src/effectResolver";
 import type { MatchChoice, MatchPrompt, MatchView, SideView, SlotView } from "./matchView";
 
 export type Line = "frontLine" | "energyLine";
@@ -28,80 +24,9 @@ export function apAvailable(side: SideView): number {
     return side.ap.filter((card) => card.faceUp && card.active).length;
 }
 
-function instance(slot: SlotView): CardInstance {
-    return {
-        instanceId: slot.instanceId,
-        card: cardsById[slot.cardId],
-        bp: slot.bp,
-        energyGeneration: slot.gen,
-        apCost: 0,
-        energyRequired: 0,
-        active: slot.active,
-        faceUp: true,
-        frozen: false,
-        statModifiers: [],
-        location: [],
-    };
-}
 function gameFor(view: MatchView): GameState {
-    if (view.engineState) return view.engineState;
-    const game = createGame([], []);
-    game.firstPlayer = "player1";
-    game.secondPlayer = "player2";
-    game.activePlayer = view.yourTurn ? "player1" : "player2";
-    game.gamePhase = view.phase as GameState["gamePhase"];
-    game.turn = view.turn;
-    for (const [id, side] of [
-        ["player1", view.you],
-        ["player2", view.opponent],
-    ] as const) {
-        const player = game[id];
-        for (const zone of ["hand", "frontLine", "energyLine"] as const)
-            player[zone] = side[zone].map(instance);
-        const filler = cardsById["JJK-1-035"];
-        player.deck = Array.from({ length: side.deckCount }, (_, i) =>
-            instance({
-                instanceId: `${id}-deck-${i}`,
-                cardId: filler.id,
-                bp: filler.baseBp ?? 0,
-                gen: 1,
-                active: false,
-            }),
-        );
-        player.life = Array.from({ length: side.lifeCount }, (_, i) =>
-            instance({
-                instanceId: `${id}-life-${i}`,
-                cardId: filler.id,
-                bp: filler.baseBp ?? 0,
-                gen: 1,
-                active: false,
-            }),
-        );
-        if (id === "player2")
-            player.hand = Array.from({ length: side.handCount }, (_, i) =>
-                instance({
-                    instanceId: `${id}-hand-${i}`,
-                    cardId: filler.id,
-                    bp: filler.baseBp ?? 0,
-                    gen: 1,
-                    active: false,
-                }),
-            );
-        player.ap = side.ap.map((ap, i) => ({
-            ...instance({
-                instanceId: `${id}-ap-${i}`,
-                cardId: "JJK-1-AP01",
-                bp: 0,
-                gen: 0,
-                active: ap.active,
-            }),
-            faceUp: ap.faceUp,
-        }));
-        for (const zone of ["hand", "frontLine", "energyLine", "deck", "life", "ap"] as const)
-            for (const card of player[zone]) card.location = player[zone];
-    }
-    refreshContinuousEffects(game);
-    return game;
+    if (!view.engineState) throw new Error("Practice mode needs an initialized game state.");
+    return view.engineState;
 }
 function project(view: MatchView, game: GameState): MatchView {
     const slot = (card: CardInstance): SlotView => ({
@@ -110,6 +35,10 @@ function project(view: MatchView, game: GameState): MatchView {
         bp: card.bp,
         gen: card.energyGeneration,
         active: card.active,
+        apCost: card.apCost,
+        energyRequired: card.energyRequired,
+        keywords: card.effectiveKeywords,
+        cannotAttack: card.cannotAttack,
     });
     const side = (id: "player1" | "player2", previous: SideView): SideView => {
         const player = game[id];
@@ -122,6 +51,8 @@ function project(view: MatchView, game: GameState): MatchView {
             frontLine: player.frontLine.map(slot),
             energyLine: player.energyLine.map(slot),
             ap: player.ap.map((card) => ({ faceUp: card.faceUp, active: card.active })),
+            sideline: player.sideline.map((card) => ({ instanceId: card.instanceId, cardId: card.card.id})),
+            sidelineCount: player.sideline.length,
             energyTotal: player.energyLine.reduce((n, card) => n + card.energyGeneration, 0),
             energyActive: player.energyLine
                 .filter((card) => card.active)
@@ -131,12 +62,46 @@ function project(view: MatchView, game: GameState): MatchView {
     return {
         ...view,
         engineState: game,
+        sidelines: game.player1.sideline.length,
+        discards: game.player1.removal.length,
         phase: game.gamePhase,
         turn: game.turn,
         yourTurn: game.activePlayer === "player1",
         you: side("player1", view.you),
         opponent: side("player2", view.opponent),
     };
+}
+export function createPracticeMatch(): MatchView {
+    const blank: SideView = {
+        name: "",
+        hand: [],
+        handCount: 0,
+        deckCount: 0,
+        lifeCount: 0,
+        frontLine: [],
+        energyLine: [],
+        energyTotal: 0,
+        energyActive: 0,
+        ap: [],
+    };
+    const game = createPracticeGame();
+    return project(
+        {
+            turn: game.turn,
+            phase: game.gamePhase,
+            yourTurn: true,
+            matchType: "Local effect practice",
+            sidelines: 0,
+            discards: 0,
+            abilitiesUsed: [],
+            log: [
+                "Practice position ready. You control both players; Yuji's first search contains a Finger.",
+            ],
+            you: { ...blank, name: "You" },
+            opponent: { ...blank, name: "Opponent" },
+        },
+        game,
+    );
 }
 export function pendingEffect(view: MatchView): PendingEffect | null {
     const prompt = view.engineState?.effects?.pending;
@@ -152,14 +117,14 @@ export function pendingEffect(view: MatchView): PendingEffect | null {
           }
         : null;
 }
-function perform(
+export function performAction(
     view: MatchView,
     action: MatchAction,
     chooser?: "player1" | "player2",
 ): EngineResult {
     const candidate = structuredClone(gameFor(view));
-    const result = processGameAction(candidate, chooser ?? "player1", action);
-    if (!result.ok) return { view, pending: pendingEffect(view), error: result.error };
+    const result = processGameAction(candidate, chooser ?? candidate.activePlayer, action);
+    if (result.ok === false) return { view, pending: pendingEffect(view), error: result.error };
     const next = project(
         {
             ...view,
@@ -173,52 +138,55 @@ function perform(
     return { view: next, pending: pendingEffect(next) };
 }
 export function legalDestinations(view: MatchView, slot: SlotView): Line[] {
-    const game = gameFor(view),
-        card = game.player1.hand.find((card) => card.instanceId === slot.instanceId);
-    if (
-        !card ||
-        card.card.type !== "Character" ||
-        !view.yourTurn ||
-        !view.phase.startsWith("main") ||
-        runtime(game).pending ||
-        card.apCost > apAvailable(view.you) ||
-        card.energyRequired > view.you.energyTotal
-    )
-        return [];
-    return (["frontLine", "energyLine"] as Line[]).filter((line) => game.player1[line].length < 4);
+    const game = gameFor(view);
+    return (
+        getLegalGameActions(game, game.activePlayer).plays.find(
+            (play) => play.instanceId === slot.instanceId,
+        )?.lines ?? []
+    );
 }
-export function playCard(view: MatchView, instanceId: string, line: Line): EngineResult {
-    return perform(view, { type: "playCharacter", instanceId, line });
+export function playCard(
+    view: MatchView,
+    instanceId: string,
+    line?: Line,
+    raidTargetId?: string,
+): EngineResult {
+    return performAction(view, { type: "playCard", instanceId, line, raidTargetId });
+}
+export function availableMainAbilities(view: MatchView) {
+    const game = gameFor(view);
+    return getLegalGameActions(game, game.activePlayer).abilities;
 }
 export function abilityPrompt(view: MatchView, instanceId: string): PendingEffect | null {
     const game = gameFor(view),
-        source = [...game.player1.frontLine, ...game.player1.energyLine].find(
+        source = [...game[game.activePlayer].frontLine, ...game[game.activePlayer].energyLine].find(
             (card) => card.instanceId === instanceId,
         );
-    if (!source || !view.yourTurn || !view.phase.startsWith("main") || runtime(game).pending)
-        return null;
-    const index =
-        source.card.abilities?.findIndex(
-            (ability, i) =>
-                ability.timing === "main" &&
-                canActivateAbility(source, i, { game, source, controllerId: "player1" }),
-        ) ?? -1;
-    return index < 0
-        ? null
-        : {
-              sourceId: instanceId,
-              abilityIndex: index,
-              activate: true,
-              prompt: {
-                  status: "requiresChoice",
-                  message: `Activate ${source.card.name}'s ability?`,
-                  choices: [
-                      { id: "yes", label: "Yes" },
-                      { id: "no", label: "No" },
-                  ],
-              },
-          };
+    if (!source || !view.phase.startsWith("main") || runtime(game).pending) return null;
+    const abilities = availableMainAbilities(view).filter(
+        (ability) => ability.instanceId === instanceId,
+    );
+    if (!abilities.length) return null;
+    return {
+        sourceId: instanceId,
+        abilityIndex: abilities.length === 1 ? abilities[0].abilityIndex : -1,
+        activate: true,
+        prompt: {
+            status: "requiresChoice",
+            message: `Activate ${source.card.name}'s ability?`,
+            choices: [
+                ...(abilities.length === 1
+                    ? [{ id: "yes", label: "Yes" }]
+                    : abilities.map((ability) => ({
+                          id: String(ability.abilityIndex),
+                          label: ability.label,
+                      }))),
+                { id: "no", label: "Cancel" },
+            ],
+        },
+    };
 }
+
 export function submitChoice(
     view: MatchView,
     pending: PendingEffect,
@@ -227,28 +195,29 @@ export function submitChoice(
     if (pending.activate)
         return choice.option === "no"
             ? { view, pending: null }
-            : perform(view, {
+            : performAction(view, {
                   type: "activateAbility",
                   instanceId: pending.sourceId,
-                  abilityIndex: pending.abilityIndex,
+                  abilityIndex:
+                      pending.abilityIndex < 0 ? Number(choice.option) : pending.abilityIndex,
               });
-    return perform(
+    return performAction(
         view,
         { type: "resolveEffect", choice },
         view.engineState?.effects?.pending?.choiceController,
     );
 }
 export function canMoveToFront(view: MatchView, instanceId: string): boolean {
+    const side = view.yourTurn ? view.you : view.opponent;
     return (
-        view.yourTurn &&
         view.phase.startsWith("move") &&
-        view.you.frontLine.length < 4 &&
-        view.you.energyLine.some((card) => card.instanceId === instanceId)
+        side.frontLine.length < 4 &&
+        side.energyLine.some((card) => card.instanceId === instanceId)
     );
 }
 export function moveToFront(view: MatchView, instanceId: string): EngineResult {
-    return perform(view, { type: "moveToFront", instanceId });
+    return performAction(view, { type: "moveToFront", instanceId });
 }
-export function nextPhase(view: MatchView): MatchView {
-    return perform(view, { type: "advancePhase" }, gameFor(view).activePlayer).view;
+export function nextPhase(view: MatchView): EngineResult {
+    return performAction(view, { type: "advancePhase" });
 }

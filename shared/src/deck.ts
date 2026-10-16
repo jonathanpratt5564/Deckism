@@ -68,13 +68,6 @@ export function validateDeck(deck: Deck): string[] {
         }
     }
 
-    for (const [cardId, quantity] of copiesByCardId) {
-        /*const limit = getCard(cardId)?.maxCopies ?? 4;
-        if (quantity > limit) {
-            errors.push(`Maximum ${limit} copies of ${cardId}; found ${quantity}.`);
-        } // revisit */
-    }
-
     for (const [trigger, quantity] of Object.entries(triggerTotals)) {
         if (quantity > 4) {
             errors.push(`Maximum 4 ${trigger} trigger cards; found ${quantity}.`);

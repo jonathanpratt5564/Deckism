@@ -6,7 +6,7 @@
     justify-content: center;
     gap: 1.5rem;
     background:
-        radial-gradient(ellipse at 50% 20%, rgba(225, 225, 42, 0.12), transparent 60%),
+        radial-gradient(ellipse at 50% 20%, rgba(225, 29, 42, 0.12), transparent 60%),
         var(--bg-0);
     color: var(--text-1);
     font-family: var(--font-body);
@@ -18,7 +18,7 @@
     font-weight: 500;
     letter-spacing: 0.3rem;
     text-transform: uppercase;
-    background: linear-gradient(180deg, #fff, var(--red)65%, var(--red-deep));
+    background: linear-gradient(180deg, #fff, var(--red) 65%, var(--red-deep));
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -54,13 +54,72 @@
     background: var(--bg-2);
     border: 1px solid var(--border);
     outline: none;
-    transform: transform 0.15s ease, color 0.18s ease, background 0.18s ease, borrder-color 0.18s ease;
+    transition: transform 0.15s ease, color 0.18s ease, background 0.18s ease, borrder-color 0.18s ease;
 }
 
 .queue-button:hover {
     background: var(--red);
     border-color: var(--red);
     transform: translateY(-2px);
+}
+
+.lobby-error {
+    color: var(--red-hover);
+    font-size: 0.85rem;
+    text-align: center;
+}
+
+.rejoin-banner {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    padding: 1rem 1.2rem;
+    border: 1px solid var(--red);
+    border-radius: 10px;
+    background: linear-gradient(90deg, rgba(225, 29, 42, 0.22), rgba(225, 29, 42, 0.05));
+}
+
+.rejoin-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.rejoin-text strong {
+    font-family: var(--font-display);
+    letter-spacing: 0.12rem;
+    color: var(--text-1);
+}
+
+.rejoin-text span {
+    font-size: 0.85rem;
+    color: var(--text-2);
+}
+
+.rejoin-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.rejoin-actions .queue-button {
+    flex: 1;
+    padding: 0.7rem;
+}
+
+.rejoin-actions .cancel-button {
+    margin-top: 0;
+}
+
+.queue-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.queue-button:disabled:hover {
+    background: var(--bg-2);
+    border-color: var(--border);
 }
 
 .queue-button.active {

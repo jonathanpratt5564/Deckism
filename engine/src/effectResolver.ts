@@ -286,6 +286,7 @@ export function moveWithEffects(
     const wasArea = [...player.frontLine, ...player.energyLine].includes(card);
     recordEffectHistory(card, to, context);
     move(card, card.location, to, position);
+    card.faceUp = to !== player.deck && to !== player.life;
     if (wasArea && ![player.frontLine, player.energyLine].includes(to)) {
         card.statModifiers = [];
         card.frozen = false;
@@ -299,6 +300,9 @@ export function moveWithEffects(
                 stacked.statModifiers = [];
                 stacked.raided = false;
                 stacked.location = player.sideline;
+                stacked.faceUp = true;
+                stacked.active = false;
+                stacked.frozen = false;
                 player.sideline.push(stacked);
             }
             card.stackedInstances = undefined;
@@ -459,7 +463,25 @@ export function applyCardAction(
                 move(card, card.location, line, "top");
                 card.raided = true;
                 card.active = true;
-                queueTriggeredAbilities(context.game, context.controllerId, card, "onPlay");
+                // Raid movement resolves before entry abilities, including front-line conditions.
+                const steps: Step[] = [];
+                if (line === player.energyLine && player.frontLine.length < 4)
+                    steps.push({
+                        do: "may",
+                        prompt: "Move to the front line?",
+                        then: [{ do: "act", target: { ref: "self" }, action: { action: "toFrontLine" } }],
+                    });
+                steps.push({ do: "onPlay" });
+                runtime(context.game).queue.push({
+                    sourceInstanceId: card.instanceId,
+                    controllerId: context.controllerId,
+                    abilityIndex: -1,
+                    ability: {},
+                    steps,
+                    selected: [],
+                    saved: {},
+                    did: false,
+                });
                 break;
             }
             case "sidelineAtEndOfMain":
@@ -661,6 +683,9 @@ export function executeStep(
     const value = (v: Value) => Math.max(0, Math.floor(evaluateValue(v, context)));
     const prepend = (steps: Step[]) => execution.steps.splice(1, 0, ...steps);
     switch (step.do) {
+        case "onPlay":
+            queueTriggeredAbilities(context.game, context.controllerId, context.source, "onPlay");
+            break;
         case "if":
             prepend(evaluateCondition(step.cond, context) ? step.then : (step.else ?? []));
             break;
@@ -688,15 +713,27 @@ export function executeStep(
             break;
         }
         case "modes": {
+            const available = step.modes
+                .map((mode, index) => ({ mode, index }))
+                .filter(
+                    ({ mode }) => !mode.condition || evaluateCondition(mode.condition, context),
+                );
             const count = Math.min(
-                step.modes.length,
+                available.length,
                 step.countValue === undefined ? step.count : value(step.countValue),
             );
+            if (!count) {
+                execution.did = false;
+                break;
+            }
             if (!choice)
                 return result(execution, {
                     status: "requiresChoice",
                     message: `Choose ${count} different abilities in resolution order.`,
-                    choices: step.modes.map((mode, i) => ({ id: String(i), label: mode.label })),
+                    choices: available.map(({ mode, index }) => ({
+                        id: String(index),
+                        label: mode.label,
+                    })),
                     minimumTargets: count,
                     maximumTargets: count,
                     choiceController: context.controllerId,
@@ -705,7 +742,10 @@ export function executeStep(
             if (
                 ids.length !== count ||
                 new Set(ids).size !== count ||
-                ids.some((id) => !/^\d+$/.test(id) || !step.modes[Number(id)])
+                ids.some(
+                    (id) =>
+                        !/^\d+$/.test(id) || !available.some(({ index }) => index === Number(id)),
+                )
             )
                 throw new Error("Choose the required number of different abilities.");
             prepend(ids.flatMap((id) => step.modes[Number(id)].steps));
@@ -856,17 +896,51 @@ export function executeStep(
             break;
         }
         case "look": {
-            execution.lookIds ??= player.deck
-                .slice(-value(step.n))
-                .reverse()
-                .map((card) => card.instanceId);
+            const lookCount = value(step.n);
+            execution.lookIds ??=
+                lookCount === 0
+                    ? []
+                    : player.deck
+                          .slice(-lookCount)
+                          .reverse()
+                          .map((card) => card.instanceId);
             const cards = execution.lookIds.map((id) => findInstance(context.game, id));
+            if (!cards.length) {
+                execution.did = false;
+                execution.lookIds = undefined;
+                execution.lookPicked = undefined;
+                break;
+            }
             if (step.pick && !execution.lookPicked) {
+                const candidates = cards.filter((card) =>
+                    matchesCardFilter(card, step.pick?.filter, context),
+                );
+                const maximum = Math.min(candidates.length, value(step.pick.max));
+                const minimum = Math.min(candidates.length, step.pick.min ?? 0);
+                const names = step.pick.filter?.names?.join(" or ") ?? "matching card(s)";
+                const message =
+                    maximum === 0
+                        ? `Look at the top ${cards.length} cards. No cards match this ability. Continue to place the remaining cards ${step.rest === "sideline" ? "in your sideline" : "on the bottom of your deck"}.`
+                        : `Look at the top ${cards.length} cards. Choose ${minimum === 0 ? "up to " : ""}${maximum} ${names} to add to your hand.`;
+                if (!choice)
+                    return result(execution, {
+                        status: "requiresTarget",
+                        message,
+                        targetInstanceIds: candidates.map((card) => card.instanceId),
+                        choiceCards: cards.map((card) => ({
+                            instanceId: card.instanceId,
+                            cardId: card.card.id,
+                        })),
+                        minimumTargets: minimum,
+                        maximumTargets: maximum,
+                        optional: minimum === 0,
+                        choiceController: context.controllerId,
+                    });
                 const selected = selectCards(
-                    cards.filter((card) => matchesCardFilter(card, step.pick?.filter, context)),
-                    step.pick.min ?? 0,
-                    value(step.pick.max),
-                    "Choose cards to add to your hand.",
+                    candidates,
+                    minimum,
+                    maximum,
+                    message,
                     context.controllerId,
                     context,
                     choice,
@@ -882,7 +956,8 @@ export function executeStep(
                 if (step.rest === "arrange" && execution.lookIds.length)
                     return result(execution, {
                         status: "requiresChoice",
-                        message: "Arrange the remaining cards (first card is nearest the top).",
+                        message:
+                            "Place the remaining cards on the bottom of your deck in your chosen order.",
                         choiceController: context.controllerId,
                         arrange: true,
                         bottomOnly: !!step.pick,
@@ -904,7 +979,9 @@ export function executeStep(
                 )
                     return result(execution, {
                         status: "requiresChoice",
-                        message: "Arrange cards on top or bottom (first card is nearest the top).",
+                        message: step.pick
+                            ? "Place the remaining cards on the bottom of your deck in your chosen order."
+                            : "Choose which cards stay on top and which go to the bottom, in your chosen order.",
                         choiceController: context.controllerId,
                         arrange: true,
                         bottomOnly: !!step.pick,

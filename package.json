@@ -6,7 +6,8 @@
   "scripts": {
     "test": "vitest run --config engine/vitest.config.mts",
     "demo:game": "tsc && node dist/engine/src/tests/terminalGameDemo.js",
-    "test:socket": "npm --prefix server test"
+    "test:socket": "npm --prefix server test",
+    "test:effects-ui": "npm --prefix frontend test -- src/game/EffectPrompt.test.tsx src/screens/Match.test.tsx"
   },
   "repository": {
     "type": "git",

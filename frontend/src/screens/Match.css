@@ -354,19 +354,22 @@
     outline-offset: 2px;
   }
   
-  .match .mslot.target {
+  .match .mslot.target,
+  .match .hcard.target {
     border-color: var(--m-text);
     box-shadow: 0 0 12px var(--m-glow);
     animation: m-pulse 1.2s ease-in-out infinite;
   }
   
-  .match .mslot.picked {
+  .match .mslot.picked,
+  .match .hcard.picked {
     border-color: var(--m-text);
     background: var(--m-accent);
     box-shadow: 0 0 16px var(--m-glow);
   }
   
-  .match .mslot.dim {
+  .match .mslot.dim,
+  .match .hcard.dim {
     opacity: 0.25;
     cursor: default;
   }
@@ -471,6 +474,8 @@
   
   /* ---------- Sidebar ---------- */
   .match .sidebar {
+    overflow-y: auto;
+    overscroll-behavior: contain;
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
@@ -480,6 +485,10 @@
     border-left: 1px solid var(--m-border);
   }
   
+  .match .sidebar > .panel {
+    flex-shrink: 0;
+  }
+
   .match .panel {
     background: var(--m-bg);
     border: 1px solid var(--m-border);
@@ -822,3 +831,176 @@
      letter-spacing: 0.08rem;
      text-transform: uppercase;
    }
+  .match .badge.your-turn {
+    color: var(--m-text);
+    background: var(--m-accent);
+    border-color: var(--m-text-dim);
+  }
+
+  /* Waiting messages (opponent's turn, setup, responses) */
+  .match .hint.waiting {
+    padding: 0.6rem;
+    border: 1px dashed var(--m-border);
+    border-radius: 8px;
+  }
+
+  /* Block prompt: you're being attacked */
+  .match .panel.prompt.urgent {
+    border-color: var(--m-op);
+    box-shadow: 0 0 14px rgba(199, 92, 92, 0.35);
+  }
+
+  .match .panel.prompt.urgent .panel-title {
+    color: var(--m-op);
+  }
+
+  /* Profile sideline row is a button that looks like the other stat rows */
+  .match .pstat.pbtn {
+    width: 100%;
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    font-size: 0.68rem;
+    color: var(--m-text-dim);
+    cursor: pointer;
+  }
+
+  .match .pstat.pbtn:hover,
+  .match .pstat.pbtn:hover strong {
+    color: var(--m-text);
+  }
+
+  /* Game-over screen */
+  .match .match-result .prompt-actions {
+    justify-content: center;
+  }
+
+  .match .result-title {
+    margin: 0.3rem 0 0.4rem;
+    font-family: var(--font-display);
+    font-size: 2.6rem;
+    font-weight: 600;
+    letter-spacing: 0.3rem;
+    text-transform: uppercase;
+  }
+
+  .match .result-title.victory { color: var(--m-you); }
+  .match .result-title.defeat  { color: var(--m-op); }
+
+  .match .result-detail {
+    margin-bottom: 0.6rem;
+    color: var(--m-text-dim);
+  }
+
+  .match .mbtn.ghost {
+    margin-top: 0.75rem;
+    width: 100%;
+    background: transparent;
+    border-color: transparent;
+  }
+
+  /* Sideline popup */
+  .match .sideline-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 0.75rem;
+    margin-top: 1rem;
+    overflow-y: auto;
+  }
+
+  .match .sideline-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.68rem;
+    color: var(--m-text-dim);
+    text-align: center;
+  }
+
+  .match .sideline-art {
+    position: relative;
+    width: 96px;
+    aspect-ratio: 5 / 7;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--m-border);
+    border-radius: var(--m-radius);
+    background: var(--m-surface-2);
+  }
+
+  .match .sideline-empty {
+    margin-top: 1rem;
+    color: var(--m-text-dim);
+  }
+
+   .match .prompt-actions {
+    flex-wrap: wrap;
+  }
+
+  .match .prompt-actions .mbtn {
+    flex: 1 1 auto;
+    white-space: nowrap;
+    padding-inline: 0.6rem;
+  }
+
+  .match .kw-banner {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1.7rem;           /* sits just above the BP strip */
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 3px;
+  pointer-events: none;
+}
+
+/* Yellow tag with black text, like the printed card keywords */
+.match .kw-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 3px 1px 4px;
+  font-family: var(--font-display);
+  font-size: 0.55rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #111;
+  background: #ffe14a;
+  border: 1px solid #111;
+  border-radius: 3px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+}
+
+/* The number in a black circle, like the ❶ on the card */
+.match .kw-num {
+  display: inline-grid;
+  place-items: center;
+  width: 0.8rem;
+  height: 0.8rem;
+  font-size: 0.5rem;
+  color: #ffe14a;
+  background: #111;
+  border-radius: 50%;
+}
+.match .rematch-note {
+    margin: 0.4rem 0 0.2rem;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid var(--m-you);
+    border-radius: 6px;
+    color: var(--m-you);
+    font-family: var(--font-display);
+    letter-spacing: 0.04rem;
+    text-align: center;
+  }
+
+  .match .rematch-note.waiting {
+    border-color: var(--m-border);
+    color: var(--m-text-dim);
+  }

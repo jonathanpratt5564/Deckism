@@ -3,7 +3,7 @@ import { build, continuous, costReduction, inHand, onlyIf, opponentHasColor } fr
 
 export const JJK_1_035: Card = {
   "id": "JJK-1-035", "name": "Shoko Ieiri", "type": "Character", "color": "Blue",
-  "baseBp": 3000, "baseAp": 1, "baseEnergyRequired": 3, "baseEnergyGeneration": 1,
+  "baseBp": 3000, "baseAp": 1, "baseEnergyRequired": 3, "baseEnergyGeneration": 2,
   abilities: [
     build(
       continuous([costReduction(1)]),

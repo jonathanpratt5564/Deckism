@@ -35,3 +35,6 @@ I implemented the ability interpreter that executes the build, onPlay, and other
 To make effects fully reliable, the remaining work is to verify every card against its printed rules, strengthen ordering when several cards trigger simultaneously, handle more complex nested 
 or combined costs atomically, and complete edge cases around interacting continuous effects, state-based checks, and deck-out/game-over behavior. The current tests cover the main flows, but broader
  card-combination and full-match tests are still needed; the standard frontend build also has an unrelated existing login-test error.
+
+https://chatgpt.com/s/cx_6ad033e03e4481919b82b6862d1b0a25 (includes previous chat I think) - Jonathan Pratt. used codex to assist in wiring practice GUI functionality to real lobby game functionality.
+https://chatgpt.com/s/cx_6ad033e03e4481919b82b6862d1b0a25 card scrape to fix energy gen values

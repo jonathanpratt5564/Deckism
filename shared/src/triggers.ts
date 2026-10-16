@@ -1,8 +1,8 @@
 import type { CardTrigger } from "./card";
 import type { Ability } from "./abilityTypes";
 import {
-    SELF, act, activate, bounce, bpThisTurn, deckToLife, drawCards, ifDid, ifThen, may,
-    meetsEnergy, onTrigger, oppFront, ownField, selfOnFrontLine, sideline, bounceSelf,
+    SELF, act, activate, bounce, bpThisTurn, deckToLife, drawCards, ifDid, ifThen,
+    meetsEnergy, onTrigger, oppFront, ownField, sideline, bounceSelf,
     lifeIs
 } from "./abilityShortcuts";
 
@@ -39,9 +39,6 @@ export const SHARED_TRIGGERS: Partial<Record<CardTrigger, Ability>> = {
         ifDid( // if did, raid and may move to front, else: bounce
             [
                 act(SELF, { action: "raidOnto" }),
-                ifThen(selfOnFrontLine, [], [
-                    may("Move to the front line?", [], [act(SELF, { action: "toFrontLine" })]), // if on front line: nothing, else: may move to front
-                ]),
             ],
             [bounceSelf], // else: bounceSelf
         ),

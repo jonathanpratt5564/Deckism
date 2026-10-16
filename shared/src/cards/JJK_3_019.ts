@@ -1,6 +1,6 @@
 import type { Card } from "../card";
 import {
-  onPlay, whenAttacking, oppFront, cannotAttackUntilNextTurn,
+  raidAbilities, onPlay, whenAttacking, oppFront, cannotAttackUntilNextTurn,
   mayMill, may, drawCards, ifThen, deck15, allBpThisTurn, allOppFront,
 } from "../abilityShortcuts";
 
@@ -15,7 +15,7 @@ export const JJK_3_019: Card = {
   "baseEnergyGeneration": 1,
   "raid": true,
   "raidTarget": "Kento Nanami",
-  abilities: [
+  abilities: raidAbilities([
     onPlay([
       oppFront(),
       cannotAttackUntilNextTurn,
@@ -27,7 +27,7 @@ export const JJK_3_019: Card = {
         allBpThisTurn(allOppFront({ types: ["Character"], bp: { min: 1500 } }), -1000),
       ]),
     ]),
-  ],
+  ]),
   "trigger": "raid",
   "abilityText": "[Raid] <Kento Nanami> Switch to active. May move to the front line. [When Played] Choose up to one character on your opponent's front line. It gains \"This character cannot attack\" until the start of your next turn. [When Attacking] Place up to one card from the top of your deck into your sideline. Then, if you have 15 or less cards in your deck, draw up to one card and reduce the BP of all characters with 1500 or more BP on your opponent's front line by 1000 BP until the end of the turn.",
   "triggerText": "[Raid] Add this card to your hand, or if you have the required energy, perform Raid with it.",

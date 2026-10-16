@@ -4,7 +4,12 @@ export type MatchAction =
   | { type: "resolveEffect"; choice: import("./effectTypes").EffectChoice }
   | { type: "activateAbility"; instanceId: string; abilityIndex: number }
   | { type: "attack"; instanceId: string; targetInstanceId?: string }
-  | { type: "playCard"; instanceId: string; line?: "frontLine" | "energyLine"; raidTargetId?: string }
+  | {
+      type: "playCard";
+      instanceId: string;
+      line?: "frontLine" | "energyLine";
+      raidTargetId?: string;
+    }
   | { type: "chooseFirstPlayer"; wantsFirst: boolean }
   | { type: "mulligan"; wantsMulligan: boolean }
   | { type: "advancePhase" }
@@ -18,7 +23,21 @@ export interface MatchActionRequest {
   action: MatchAction;
 }
 
+// Legal interactions for the receiving player; no opponent hand information belongs here.
+export interface LegalGameActions {
+  plays: {
+    instanceId: string;
+    lines: ("frontLine" | "energyLine")[];
+    raidTargetIds: string[];
+    event: boolean;
+  }[];
+  moves: string[];
+  abilities: { instanceId: string; abilityIndex: number; label: string }[];
+  attacks: { instanceId: string; snipeTargetIds: string[] }[];
+}
+
 export interface MatchGameView {
+  legalActions?: LegalGameActions;
   waitingForEffect?: boolean;
   pendingEffect?: import("./effectTypes").EffectResolution;
   availableAbilities?: { instanceId: string; abilityIndex: number; label: string }[];
@@ -30,7 +49,7 @@ export interface MatchGameView {
   canMulligan: boolean;
   you: {
     name: string;
-    hand: { instanceId: string; cardId: string; bp: number; gen: number; active: boolean }[];
+    hand: MatchCardView[];
     deckCount: number;
     lifeCount: number;
     ap: { faceUp: boolean; active: boolean }[];
@@ -57,6 +76,8 @@ export interface MatchGameView {
 }
 
 export interface MatchCardView {
+  apCost?: number;
+  energyRequired?: number;
   keywords?: Partial<Record<import("./abilityTypes").KeywordName, number | boolean>>;
   cannotAttack?: boolean;
   instanceId: string;
@@ -67,6 +88,7 @@ export interface MatchCardView {
 }
 
 export interface MatchGameUpdate {
+  matchId?: string;
   view: MatchGameView;
   events: string[];
 }
@@ -101,6 +123,8 @@ export interface PublicMatchState {
   turn: number;
   phase: string;
   players: MatchPlayerSummary[];
+  // Player IDs that have already requested a rematch for this completed match.
+  rematchRequestedBy?: string[];
   log: string[];
   logEntries: MatchLogEntry[];
   result?: MatchResult;

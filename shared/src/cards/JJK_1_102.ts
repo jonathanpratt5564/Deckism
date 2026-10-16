@@ -9,7 +9,7 @@ export const JJK_1_102: Card = {
   "baseBp": 3000,
   "baseAp": 1,
   "baseEnergyRequired": 3,
-  "baseEnergyGeneration": 1,
+  "baseEnergyGeneration": 2,
   "trigger": "active",
   "abilityText": "-",
   "triggerText": "[Active] Choose one character on your field and switch it to active. It gains 3000 BP until the end of the turn.",
