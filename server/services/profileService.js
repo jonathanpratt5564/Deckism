@@ -1,14 +1,13 @@
 import { supabaseAdmin } from "../auth.js";
 
 export async function getProfile(userId) {
-  //Currently returns avatar cosmetics.
-  //Change later on to support another cosmetic
-  const cosmeticType = "avatar";
+  const avatarCosmeticType = "avatar";
+  const bannerCosmeticType = "banner";
 
-  //Get the user's profile, including the ID of their selected avatar
+  //Get the user's profile, including the IDs of their selected cosmetics
   const { data: profile, error: profileError } = await supabaseAdmin
     .from("profiles")
-    .select("id, username, description, avatar_id")
+    .select("id, username, description, avatar_id, banner_id")
     .eq("id", userId)
     .single();
 
@@ -28,21 +27,34 @@ export async function getProfile(userId) {
 
   const ownedIds = (ownedRows ?? []).map((row) => row.cosmetic_id);
 
-  //Does a cosmetics query, filters limit it to owned avatars
-  const cosmeticsQuery = supabaseAdmin
+  //Query owned avatars and banners separately so each keeps its own cosmetic type.
+  const avatarCosmeticsQuery = supabaseAdmin
+    .from("cosmetics")
+    .select("id, slug, name, type, image_path");
+  const bannerCosmeticsQuery = supabaseAdmin
     .from("cosmetics")
     .select("id, slug, name, type, image_path");
 
-  //If the user owns no cosmetics, return an empty list
+  //If the user owns no cosmetics, return empty lists.
   const { data: availableAvatars, error: cosmeticsError } =
     ownedIds.length > 0
-      ? await cosmeticsQuery
-        .eq("type", cosmeticType)
+      ? await avatarCosmeticsQuery
+        .eq("type", avatarCosmeticType)
+        .in("id", ownedIds)
+      : { data: [], error: null };
+
+  const { data: availableBanners, error: bannersError } =
+    ownedIds.length > 0
+      ? await bannerCosmeticsQuery
+        .eq("type", bannerCosmeticType)
         .in("id", ownedIds)
       : { data: [], error: null };
 
   if (cosmeticsError) {
     throw new Error(`Could not load available cosmetics: ${cosmeticsError.message}`);
+  }
+  if (bannersError) {
+    throw new Error(`Could not load available banners: ${bannersError.message}`);
   }
 
   //Convert each bucket path into a URL the browser can load
@@ -55,19 +67,30 @@ export async function getProfile(userId) {
 
     return { ...cosmetic, image_url: data.publicUrl };
   });
+  const bannersWithImageUrls = (availableBanners ?? []).map((cosmetic) => {
+    const storagePath = cosmetic.image_path.replace(/^cosmetics\//, "");
+    const { data } = supabaseAdmin.storage
+      .from("cosmetics")
+      .getPublicUrl(storagePath);
 
-  //Match the selected avatar ID to its full cosmetics record
+    return { ...cosmetic, image_url: data.publicUrl };
+  });
+
+  //Match selected cosmetic IDs to their full cosmetic records.
   const avatar = avatarsWithImageUrls.find((cosmetic) => cosmetic.id === profile.avatar_id) ?? null;
+  const banner = bannersWithImageUrls.find((cosmetic) => cosmetic.id === profile.banner_id) ?? null;
 
-  //Return profile details, the selected avatar, and all available avatars
+  //Return profile details and every owned cosmetic that can be equipped.
   return {
     ...profile,
     avatar,
     availableAvatars: avatarsWithImageUrls,
+    banner,
+    availableBanners: bannersWithImageUrls,
   };
 }
 
-export async function updateProfile(userId, { username, description, avatarId }) {
+export async function updateProfile(userId, { username, description, avatarId, bannerId }) {
   //Trim text and enforce username rules 
   const cleanUsername = typeof username === "string" ? username.trim() : "";
   const cleanDescription = typeof description === "string" ? description.trim() : "";
@@ -113,6 +136,41 @@ export async function updateProfile(userId, { username, description, avatarId })
     }
   }
 
+  //Only allow selecting a banner the user owns.
+  if (bannerId !== null && bannerId !== undefined) {
+    const { data: ownership, error: ownershipError } = await supabaseAdmin
+      .from("user_cosmetics")
+      .select("cosmetic_id")
+      .eq("user_id", userId)
+      .eq("cosmetic_id", bannerId)
+      .maybeSingle();
+
+    if (ownershipError) {
+      throw new Error(`Could not verify banner ownership: ${ownershipError.message}`);
+    }
+    if (!ownership) {
+      const error = new Error("You do not own that banner.");
+      error.status = 400;
+      throw error;
+    }
+
+    const { data: banner, error: bannerError } = await supabaseAdmin
+      .from("cosmetics")
+      .select("id")
+      .eq("id", bannerId)
+      .eq("type", "banner")
+      .maybeSingle();
+
+    if (bannerError) {
+      throw new Error(`Could not verify banner type: ${bannerError.message}`);
+    }
+    if (!banner) {
+      const error = new Error("That cosmetic is not a banner.");
+      error.status = 400;
+      throw error;
+    }
+  }
+
   //Save the validated fields to this user's profile row.
   const { data: profile, error: updateError } = await supabaseAdmin
     .from("profiles")
@@ -120,9 +178,10 @@ export async function updateProfile(userId, { username, description, avatarId })
       username: cleanUsername,
       description: cleanDescription,
       avatar_id: avatarId ?? null,
+      banner_id: bannerId ?? null,
     })
     .eq("id", userId)
-    .select("id, username, description, avatar_id")
+    .select("id, username, description, avatar_id, banner_id")
     .single();
 
   if (updateError) {

@@ -1,3 +1,8 @@
+-- Profile banner support. New users receive all free active avatars and banners,
+-- then equip the default avatar and banner.
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS banner_id uuid REFERENCES public.cosmetics(id);
+
 CREATE OR REPLACE FUNCTION public.check_avatar_owned()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -23,18 +28,35 @@ CREATE OR REPLACE FUNCTION public.give_new_profile_cosmetics()
  SET search_path TO 'public'
 AS $function$
 declare
-  default_id uuid;
+  default_avatar_id uuid;
+  default_banner_id uuid;
 begin
   insert into user_cosmetics (user_id, cosmetic_id)
-  select new.id, id from cosmetics
-  where type = 'avatar' and is_active and is_free
+  select new.id, id
+  from cosmetics
+  where type in ('avatar', 'banner')
+    and is_active
+    and is_free
   on conflict do nothing;
 
-  select id into default_id from cosmetics
-  where type = 'avatar' and is_default and is_active
+  select id into default_avatar_id
+  from cosmetics
+  where type = 'avatar'
+    and is_default
+    and is_active
   limit 1;
 
-  update profiles set avatar_id = default_id where id = new.id;
+  select id into default_banner_id
+  from cosmetics
+  where type = 'banner'
+    and is_default
+    and is_active
+  limit 1;
+
+  update profiles
+  set avatar_id = default_avatar_id,
+      banner_id = default_banner_id
+  where id = new.id;
 
   return new;
 end $function$

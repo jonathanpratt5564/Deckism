@@ -16,7 +16,10 @@ type ProfileResponse = {
   description: string | null;
   avatar: AvatarCosmetic | null;
   avatar_id: number | string | null;
+  banner: AvatarCosmetic | null;
+  banner_id: number | string | null;
   availableAvatars: AvatarCosmetic[];
+  availableBanners: AvatarCosmetic[];
 };
 
 function Account() {
@@ -31,7 +34,9 @@ function Account() {
   const [selectedAvatarId, setSelectedAvatarId] = useState<number | string | null>(null);
   const [savedAvatar, setSavedAvatar] = useState<AvatarCosmetic | null>(null);
   const [availableAvatars, setAvailableAvatars] = useState<AvatarCosmetic[]>([]); //Filled from server call
-  const [isAvatarPickerOpen, setIsAvatarPickerOpen] = useState(false);
+  const [selectedBanner, setSelectedBanner] = useState<AvatarCosmetic | null>(null);
+  const [savedBanner, setSavedBanner] = useState<AvatarCosmetic | null>(null);
+  const [availableBanners, setAvailableBanners] = useState<AvatarCosmetic[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
 
@@ -60,6 +65,9 @@ function Account() {
         setSelectedAvatarId(profile.avatar_id);
         setSavedAvatar(profile.avatar);
         if (profile.avatar?.image_url) setSelectedAvatar(profile.avatar.image_url);
+        setAvailableBanners(profile.availableBanners ?? []);
+        setSelectedBanner(profile.banner);
+        setSavedBanner(profile.banner);
       } catch (error) {
         console.error("Could not load account profile:", error);
       }
@@ -85,12 +93,14 @@ function Account() {
           username: draftName.trim(),
           description: draftDescription.trim(),
           avatarId: selectedAvatarId,
+          bannerId: selectedBanner?.id ?? null,
         }),
       });
 
       setDisplayName(draftName.trim());
       setDescription(draftDescription.trim());
       setSavedAvatar(availableAvatars.find((avatar) => avatar.id === selectedAvatarId) ?? null);
+      setSavedBanner(selectedBanner);
       setIsEditing(false);
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : "Could not save profile.");
@@ -105,12 +115,14 @@ function Account() {
     setDraftDescription(description);
     setSelectedAvatarId(savedAvatar?.id ?? null);
     setSelectedAvatar(savedAvatar?.image_url ?? "");
+    setSelectedBanner(savedBanner);
     setIsEditing(false);
   }
 
   return (
     <main className="account-screen">
       <section className="account-card">
+        <div className="account-banner" aria-hidden="true" style={selectedBanner ? { backgroundImage: `url(${selectedBanner.image_url})` } : undefined} />
         <aside className="account-profile-aside">
           <div className="account-avatar">
             {selectedAvatar ? (
@@ -119,38 +131,49 @@ function Account() {
               <div className="avatar-placeholder" />
             )}
           </div>
-          <button
-            className="account-avatar-button"
-            type="button"
-            aria-expanded={isAvatarPickerOpen}
-            aria-controls="avatar-picker"
-            onClick={() => setIsAvatarPickerOpen((isOpen) => !isOpen)}
-          >
-            CHANGE AVATAR
-          </button>
-          {isAvatarPickerOpen && (
-            <div className="avatar-picker" id="avatar-picker" aria-label="Choose an avatar">
-              <div className="avatar-options">
-                {availableAvatars.map((avatar) => (
-                  <button
-                    key={avatar.id}
-                    className={`avatar-option${selectedAvatar === avatar.image_url ? " selected" : ""}`}
-                    type="button"
-                    title={avatar.name}
-                    onClick={() => {
-                      setSelectedAvatar(avatar.image_url);
-                      setSelectedAvatarId(avatar.id);
-                      setIsAvatarPickerOpen(false);
-                    }}
-                  >
-                    <img src={avatar.image_url} alt={`${avatar.name} avatar`} />
-                  </button>
-                ))}
-                {availableAvatars.length === 0 && <p>No avatars available.</p>}
-              </div>
+          <p className="account-email" title="Email addresses cannot be changed">{email}</p>
+          {isEditing && (
+            <div className="account-cosmetic-pickers">
+              <fieldset className="avatar-picker" aria-label="Choose an avatar">
+                <legend>AVATAR</legend>
+                <div className="avatar-options">
+                  {availableAvatars.map((avatar) => (
+                    <button
+                      key={avatar.id}
+                      className={`avatar-option${selectedAvatar === avatar.image_url ? " selected" : ""}`}
+                      type="button"
+                      title={avatar.name}
+                      onClick={() => {
+                        setSelectedAvatar(avatar.image_url);
+                        setSelectedAvatarId(avatar.id);
+                      }}
+                    >
+                      <img src={avatar.image_url} alt={`${avatar.name} avatar`} />
+                    </button>
+                  ))}
+                  {availableAvatars.length === 0 && <p>No avatars available.</p>}
+                </div>
+              </fieldset>
+              <fieldset className="banner-picker">
+                <legend>BANNER</legend>
+                <div className="banner-options">
+                  {availableBanners.map((banner) => (
+                    <button
+                      key={banner.id}
+                      className={`banner-option${selectedBanner?.id === banner.id ? " selected" : ""}`}
+                      type="button"
+                      aria-pressed={selectedBanner?.id === banner.id}
+                      onClick={() => setSelectedBanner(banner)}
+                    >
+                      <img src={banner.image_url} alt="" />
+                      {banner.name}
+                    </button>
+                  ))}
+                  {availableBanners.length === 0 && <p>No banners available.</p>}
+                </div>
+              </fieldset>
             </div>
           )}
-          <p className="account-email" title="Email addresses cannot be changed">{email}</p>
         </aside>
         <div className="account-details">
           <div className="account-heading">
