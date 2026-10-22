@@ -1,1 +1,290 @@
 https://docs.google.com/document/d/1QOspA-HwxT3oFdoTivEQzzLv4vlvkgkhOojewBIk0lg/edit?usp=sharing
+
+Total Number of Prompts: 95
+Jonathan (17 Prompts):
+i want to implement some unit testing. i set up the repo with testing tools so take a look at that, then write unit test fiels in the tests folder for each of these tasks:
+Create engine unit tests for turn and phase progression.
+Create unit tests to ensure the game correctly highlights legal plays and only allows legal plays.
+-----------------------------------------------------
+add comments in the top of the files with the command to run in terminal so everyone can easily run the tests.
+also, move the tests to the engine tests folder, not the frontend tests folder.
+-----------------------------------------------------
+if any of the tests are currently failing, in the file they are failing, note what they are and why they are failing, and what will fix them
+-----------------------------------------------------
+this repo is a union arena web tcg sim. i need to scrape all of the blue JJK union arena cards that exist on the union arena official website, and have all of their card.ts fields filled out accordingly. find all of these cards, fetch their URLs for url fields, and autocomplete the rest of them. do not include cards that are alternate arts. also fill out the index file
+-----------------------------------------------------
+go through every card now and populate their effect arrays with their relevant contexts and IDs. all effects should have at the very least a definintion in the cardeffects interface, so match them according to the card
+-----------------------------------------------------
+i think you messed up. i see atleast one nanami with an empty effect array, and his effect text is "When Attacking You may place the top card of your deck into your sideline. If you do, choose up to one character with 1500 or more BP on your opponent's field. It loses 1000 BP until the end of the turn.",
+triggerText: "Draw a card.",
+-----------------------------------------------------
+why would a possible reason by that it says API request failed: 400
+when i try to save edits to my profile on deckism
+-----------------------------------------------------
+go through and ensure that all cards have their effects properly established, even if their funcitonality isnt implmented. all their effects should exist in the CardEffects interface, so map them and give them appropriate contexts for now
+-----------------------------------------------------
+now make a folder called starterDecks in shared, and i want you to find the jjk blue sukuna starter deck and make that deck in decks, ensuring it has 3 ap cards at the end
+-----------------------------------------------------
+analyze the repo and how cards have abilities in them. how do i need to change the effect resolver? we have abandoned the id of having effectIDmappings and have build and onplay stuff idk, let me know what functionality is my job to finish implementing as a effect dev. give me a list of functions i need to code, followed by list of functions i need to revise
+-----------------------------------------------------
+develop all of the additions and revisions you suggested, following the coding standards and commenting practices of the repo, ensuring not to duplicate code when possible
+-----------------------------------------------------
+can you pull the recent code, and make it so the functionality in the current practice match is shifted to regular games? like the gui is diff in casual queue for some reason. make it so its all the same as practice, like click to play and glowing higlighted legal card spots, this functionality should already all be coded and exist
+-----------------------------------------------------
+i think theres a bug where lal cards currently have 1 energy gen by default. like the 3 cost yuji (gain 1k bp on enemy turn if sukuna finger) and nobara that have 2 energy gen both currently only give 1 energy, so investigate. the energies should correctly be set to 2 in their cards, if they are not then that is the bug
+-----------------------------------------------------
+can you iterate through all cards and verify their energy generation values match their card
+-----------------------------------------------------
+can you verify that after you click raid onto a card, you have a prompt to move it to the front line?
+-----------------------------------------------------
+can we bridge that implementation gap, and also make sure that effects on raid cards that are raid-only arent active if you play the card without raiding
+-----------------------------------------------------
+change the matchlog test file to use the same technology as all other unit tests in the repo, and add a comment to the top with its command to run it
+-----------------------------------------------------
+i think the cards library currently has 3 sets of all the same cards. verify if this is true, and if there are any outliers, and make it so each card is unique and follows the same naming convention as the lone JJK_ code
+-----------------------------------------------------
+
+
+
+
+
+
+
+Chance (30 Prompts):
+
+
+what tasks did I plan to complete by October 4
+also is there other requirements i should do with handlesubmit 
+i want to mimic registration for Login.tsx 
+i want to add a sign out 
+without anything server side what do i even do for this: Create a lobby joiner that can add the player to the lobby or reject if the code is invalid 
+how do i commit to the frontend branch
+do i need to pull specifically from main when i start working 
+did i pull properly and is everything how it should be? i no longer see stuff when i run it 
+is it failing due to the test 
+like the website doesnt have anythingn on it now 
+should i pull from frontend or no 
+how should i begin my tasks
+i want only the host to start the match for now 
+should i commit here
+are these lobby codes getting auto deleted 
+do i need that
+what has been changed for the lobbies screen? i think im happy where it is
+what are the dates on the commits 
+how do i view them in terminal 
+am i good to git pull i dont have anything to be overwritten right 
+do i care about the pakcage lock 
+Socket auth failed: missing token 
+it still says database error saving new user so roll that back and think about the approach 
+what should i do from the frontend perspective
+where should i put these things
+the concede button does nothing but i dont see a confirmation 
+ok should end of match be a new screen? i want to include a ‘rematch’ option 
+what does server actually have to do for rematch
+are there any issues i need to fix before pushing 
+in lobbies i want to be able to kick a user if im host
+
+Total: 30 prompts
+
+Jackson (26 Prompts): 
+Teach me React basics to help build the frontend for my project
+How do I set up the frontend for my project
+Help me build the Home screen for my project it should have a play button, decks button, community, profile, settings, and store expand the buttons as I hover over them and display the names of the buttons in the center such as “Play” or “community” as a tm until i get artwork
+Give me some ideas for font and color scheme I want it to look kind of minimalistic futuristic with like a dark theme.
+Im thinking I want it to be mainly black and red with chakra petch as the font.
+How do i test out my frontend too see if its working
+Teach me how to make an animation with react.
+How do i connect my Deckism loading animation to the rest of the frontend
+I need to make a lobby screen it should have buttons for a casual match, ranked match, and privated and bot match. It should be inside a box in the center of the screen and when i click ranked or casual a estimated wait timer should come up this doesnt need to work just make it say like thirty seconds or something
+Lets make the bot match take us to an example practice match so i can get the match board working
+Help me make the match board
+Make the match board really basic so i can customize it later
+The cards are way to small also i need somewhere for the inspect and card abilities and match log
+The card art isnt loading in the main area can you fix that and show it in the hand too
+ Move the energy to the profile and turn the ap cards into actual cards that have an active and resting mode
+ Can you get rid of the bp numbers in the energy line and replace it with how much energy it gives but still show current bp on the front line
+Add a victory/defeat screen when the game ends
+I want confirmation when someone tries to concede also can you make the sideline viewable in like some sort of array area
+Make blocking and whos turn it is more clear
+Now every ability says block instead of activate
+ Add a rejoin panel for when you leave the match to early
+Add tags for abilities such as impact to the card and make them yellow and black like actual union arena cards
+I need a quick zoom animation when inspecting cards how would i add that
+I need to add AP draw which is where a user spends one AP to draw another card can you add that so its prompted after draw phase.
+I didn’t mean during move phase i meant like after the user draws before move phase.
+I need to add events to the match log
+
+
+
+
+
+
+
+Michael (5 Prompts):
+-----------------------------------------------------
+1- Using the files: card.ts and JJK_1_035.ts as an example of card formatting, use the following effect descriptions and return a list of all required ability timings, conditions, and steps such that we could recreate the abilities using variables. The goal is to trim card.ts only to what is necessary and then use this new variable approach to rewrite the current effectID format which uses a 1:1 approach for function resolution.
+1:
+ "effectText": "If there is a yellow or purple card on your opponent's field, reduce this card's required energy by [Blue×1] while in your hand.",
+2:
+ "effectText": "[Activate: Main] [Switch to Resting] [Once Per Turn] This character gains [Blue] energy generation until the end of the turn. At the end of the main phase, sideline this character.",
+3:
+ "effectText": "[When Played] Look at the top five cards of your deck. Reveal up to one <Sukuna's Finger> card among them and add it to your hand. Place the remaining cards on the bottom of your deck in any order. If you added a card to your hand, place one card from your hand on the bottom of your deck.",
+5:
+"effectText": "[When Played] Choose up to one character with 3500 or less BP on your opponent's front line. If you have one to two <Sukuna's Finger> cards in your sideline, return the chosen character to their hand. If you have three or more <Sukuna's Finger> cards in your sideline, sideline the chosen character.",
+6:
+ "effectText": "[Raid] <Yuji Itadori> Switch to active. May move to the front line. [When Played] Choose up to one character with 4000 or less BP on your opponent's front line and return it to their hand.",
+7:
+ "effectText": "[Activate: Main] [If on the Front Line] [Once Per Turn] Choose up to one character with 1000 or more BP on your opponent's field. It loses 500 BP until the end of the turn.",
+8:
+ "effectText": "[When Played] Draw a card, then place one card from your hand into your sideline.",
+9:
+"effectText": "[When Played] Return one other character on your field with 1 or less required energy to your hand. If you cannot, return this character to your hand.",
+10:
+ "effectText": "If this character is active, it gains [Blue] energy generation.",
+11:
+ "effectText": "[When Attacking] Draw a card.",
+12:
+ "effectText": "[Raid] <Yuji Itadori> Switch to active. May move to the front line. [When Played] Choose up to one character on your opponent's front line and switch it to resting. It will remain set to resting the next time it would be switched to active. Look at the top five cards of your deck. Reveal up to one <Sukuna's Finger> or <Malevolent Shrine> card among them and add it to your hand. Place the remaining cards on the bottom of your deck in any order.",
+13:
+ "effectText": "[Impact (1)] (When this character attacks and wins a battle, deal 1 damage to your opponent.) [When Played] [If on the Front Line] Your opponent returns {one} character on their front line to their hand. If two to three copies of <Sukuna's Finger> are in your sideline, {two} instead. If four or more copies of <Sukuna's Finger> are in your sideline, {three} instead.",
+14:
+ "effectText": "If you have one or more [Cursed Tool] affinity cards or four or more event cards in your sideline, this character gains 1000 BP.",
+15:
+ "effectText": "[During Opponent's Turn] If you have one or more [Cursed Tool] affinity cards or four or more event cards in your sideline, this character gains 1500 BP. [When Played] Look at the top two cards of your deck. Add one of those cards to your hand and place the remaining card into your sideline.",
+16:
+ "effectText": "[When Attacking] You may place the top card of your deck into your sideline. If you do, choose up to one character with 1500 or more BP on your opponent's field. It loses 1000 BP until the end of the turn.",
+17:
+ "effectText": "This character gains [Impact (1)] (When this character attacks and wins a battle, deal 1 damage to your opponent) if you have 15 or less cards in your deck. [When Played] You may place seven cards from your sideline into your removal area. If you do, draw three cards.",
+18:
+ "effectText": "[Raid] <Kento Nanami> Switch to active. May move to the front line. This character gains 1000 BP, [Impact (1)] , and [Damage (2)] if you have 15 or less cards in your deck. [When Sidelined] You may place the top two cards of your deck into your sideline. If you do, choose up to one character on your opponent's front line and switch it to resting.",
+19:
+ "effectText": "[Nullify Impact] (The character battling this character loses [Impact] for the duration of this battle.)",
+20:
+ "effectText": "[When Played] Choose up to one character with 1500 or more BP on your opponent's field. It loses 1000 BP until the end of the turn.",
+21:
+ "effectText": "[When Played] Choose up to one site on your opponent's field and place it on the bottom of their deck.",
+22:
+ "effectText": "[Activate: Main] [Switch to Resting] Choose one other character on your field. It gains 1000 BP until the end of the turn.",
+23:
+ "effectText": "[When Sidelined] Draw a card.",
+24:
+ "effectText": "[When Attacking] You may choose one other character on both your front line and energy line and swap them.",
+25:
+"effectText": "Play this site set to active onto your field. [Activate: Main] [Switch to Resting] Choose one <Sukuna> card on your field. Until the end of the turn, it gains all abilities listed below if you have the required number of <Sukuna's Finger> cards in your sideline. ・Two or more: [Damage (2)] ・Three or more: [Snipe] ・Four or more: [Impact (+1)] ([Snipe] : You may target a character on your opponent's front line and attack it with this character. If you do, your opponent cannot block.)",
+26:
+ "effectText": "Choose one character with 5000 or less BP on your opponent's front line and {return it to their hand}. If <Yuji Itadori> is on your field, {sideline it} instead.",
+27:
+ "effectText": "You cannot use this card unless you place one card from your life into your sideline or switch one active <Yuji Itadori> card on your field to resting. Draw a card. Choose up to one of your AP cards and switch it to active.",
+28:
+ "effectText": "Choose one character with 5000 or less BP on your opponent's front line. Place it on {your opponent's choice} of the top or bottom of their deck. If <Kento Nanami> is on your field, {your choice} instead.",
+29:
+ "effectText": "Choose up to one character on your front line. It gains 2000 BP until the end of the turn. Draw a card.",
+30:
+ "effectText": "Choose one character with 2500 or less BP on your opponent's front line and sideline it.",
+31:
+ "effectText": "Choose up to two of your AP cards and switch them to active.",
+32:
+ "effectText": "[During Opponent's Turn] If a <Sukuna's Finger> is in your sideline, this character gains 1000 BP.",
+33:
+ "effectText": "[Impact (1)] (When this character attacks and wins a battle, deal 1 damage to your opponent.) [When Played] [If on the Front Line] Your opponent returns one character on their front line to their hand.",
+34:
+"effectText": "[When Attacking] Draw a card, then place one card from your hand into your sideline.",
+35:
+ "effectText": "[Raid] <Yuji Itadori> Switch to active. May move to the front line. [During Your Turn] If one or more copies of <Sukuna's Finger> are in your sideline, this character gains 1000 BP. If two or more copies are in your sideline, this character gains [Impact (1)] (When this character attacks and wins a battle, deal 1 damage to your opponent.) [When Played] Draw two cards, then place one card from your hand into your sideline.",
+36:
+ "effectText": "[When Played] Choose up to one character with 3000 or less BP on your opponent's field and return it to their hand.",
+37:
+ "effectText": "Play this site set to active onto your field. [Activate: Main] [Switch to Resting] [Once Per Turn] You can only activate this ability if you have used an event card this turn. All characters on your field gain 1000 BP until the end of the turn.",
+38:
+ "effectText": "Draw three cards, then place two cards from your hand into your sideline.",
+39:
+ "effectText": "If you have a <Sukuna's Finger> card in your sideline, this character gains [Blue] energy generation.",
+40:
+ "effectText": "Play this character set to active onto your field. [Double Block] [During Your Turn] This character gains 500 BP. [When Attacking] Choose up to {one} character with 1500 or more BP on your opponent's field. It loses 1000 BP until the end of the turn. Add {one} character for each <Sukuna's Finger> card in your sideline.",
+41:
+ "effectText": "[When Sidelined] You may place the top card of your deck into your sideline. If you do, choose up to one character on your field. It gains 1000 BP until the end of the turn.",
+42:
+ "effectText": "[During Your Turn] [If on the Front Line] If you have one or more <Sukuna's Finger> cards in your sideline, reduce the required energy of all <Sukuna> cards in your hand by [Blue×1] . If you have four or more <Sukuna's Finger> cards in your sideline, [Blue×2] instead. [When Played] Draw a card, then place one card from your hand into your sideline.",
+ "
+43:
+ "effectText": "[Nullify Impact] (The character battling this character loses [Impact] for the duration of this battle.)",
+44:
+ "effectText": "[Raid] <Yuji Itadori> Switch to active. May move to the front line. [Impact (1)] (When this character attacks and wins a battle, deal 1 damage to your opponent.) [When Played] {Choose one} of the abilities listed below. If you have three <Sukuna's Finger> cards in your sideline, {Choose two} instead. If you have four or more <Sukuna's Finger> cards in your sideline, {Choose all} instead. ・Draw a card. Your opponent places one card from their hand into their sideline. ・All characters with 2500 or more BP on your opponent's front line lose 2000 BP until the end of the turn. ・Choose up to one character with 3500 or less BP on your opponent's front line and sideline it.",
+45:
+ "effectText": "[When Played] Look at the top two cards of your deck. Place any number of them on the top of your deck in any order, then place any remaining cards on the bottom of your deck in any order.",
+46:
+ "effectText": "[When Played] Add up to one event card with neither [Special Trigger] nor [Final Trigger] from your sideline to your hand.",
+47:
+ "effectText": "[During Opponent's Turn] This character gains 1000 BP and [Nullify Impact] (The character battling this character loses [Impact] for the duration of this battle) if you have 15 or less cards in your deck. [When Played] Place up to one card from the top of your deck into your sideline.",
+48:
+ "effectText": "[Raid] <Kento Nanami> Switch to active. May move to the front line. [When Played] Choose up to one character on your opponent's front line. It gains "This character cannot attack" until the start of your next turn. [When Attacking] Place up to one card from the top of your deck into your sideline. Then, if you have 15 or less cards in your deck, draw up to one card and reduce the BP of all characters with 1500 or more BP on your opponent's front line by 1000 BP until the end of the turn.",
+49:
+ "effectText": "[When Sidelined] If <Kento Nanami> is on your field, draw up to one card.",
+50:
+ "effectText": "[Activate: Main] [Switch to Resting] [Sideline This Card] Add up to one <Kento Nanami> card from your sideline to your hand.",
+51:
+"effectText": "[During Your Turn] If a card from your hand or your deck has been placed into your sideline by one of your abilities this turn, this character gains 500 BP.",
+52:
+ "effectText": "If <Sukuna> is on your front line, reduce this card's required energy by [Blue×2] while in your hand. Choose one character with 4000 or more base BP on your opponent's front line and sideline it. Draw two cards."
+-----------------------------------------------------
+2- Using the files: card.ts, abilityTypes.ts, and abilityShortcuts.ts, rewrite the abilities in the given card files for reference.
+-----------------------------------------------------
+3- Using the files: card.ts, abilityTypes.ts, and abilityShortcuts.ts and JJK_1_035.ts, abilities are implemented properly and then after going through every card, then convert the old effect resolver to interpret this format, everything works?
+-----------------------------------------------------
+4- How to implement discard automatically when the user's hand exceeds 8 cards?
+-----------------------------------------------------
+5- Currently we have a 2 minutes timer of a player disconnecting for them to automatically concede. How would I implement a 60 second turn timer with a 20 second grace period before that timer starts when a player is disconnected as their turn starts. Also in order to avoid abuse of this mechanic, I need to implement a 5 turn limit on this grace period.
+-----------------------------------------------------
+Anthony (17 Prompts):
+How does Supabase authentication work?
+-----------------------------------------------------
+
+How can I make a table in Supabase, and how does RLS work?
+-----------------------------------------------------
+How can I make the authenticator work for users?
+-----------------------------------------------------
+
+How does primary key work for other tables in Supabase?
+-----------------------------------------------------
+
+How can I make a bucket in Supabase for profile pictures?
+-----------------------------------------------------
+
+How to make triggers and specific functions for users when being added to a table?
+-----------------------------------------------------
+
+How do I see code that I ran in the SQL editor for tables and triggers?
+-----------------------------------------------------
+
+How do Express servers work in JS
+-----------------------------------------------------
+
+How do I use I/O servers in JS.
+-----------------------------------------------------
+
+How can I connect io between client and server (give an example code)?
+-----------------------------------------------------
+
+How can I check if a user has multiple tabs open using io?
+-----------------------------------------------------
+
+How can I check if a user has disconnected?
+-----------------------------------------------------
+
+Using the created engine, what is the best way to implement a client-to-engine connection? 
+-----------------------------------------------------
+
+Can you summarize how the cards and effects work?
+-----------------------------------------------------
+
+How can I use the authenticator I made on Supabase to load a user's profile when clicking the 
+profile?
+-----------------------------------------------------
+
+What is the best way to make an acceptor and receiver for when the user plays a card and the server sends back the info from engine?
+-----------------------------------------------------
+
+How can I implement google auth on my website?
+-----------------------------------------------------
+
+
