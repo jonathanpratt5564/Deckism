@@ -4,11 +4,16 @@ import type { MatchActionReply, MatchActionRequest, MatchGameUpdate, MatchGameVi
 
 export type { MatchActionReply, MatchActionRequest, MatchGameUpdate, MatchGameView, MatchPlayerSummary, PublicMatchState };
 
-export type LobbyMember = { id: string; username: string; isHost: boolean };
+// Tournament-only flags are false for regular private lobby members.
+export type LobbyMember = { id: string; username: string; isHost: boolean; eliminated: boolean; bye: boolean };
 export type LobbyState = {
   code: string;
+  type: "private" | "tournament";
   maxPlayers: number;
   hostId: string;
+  tournamentRound: number;
+  tournamentStarted: boolean;
+  tournamentChampionId: string | null;
   members: LobbyMember[];
 };
 export type LobbyReply = { ok: boolean; error?: string; lobby?: LobbyState };

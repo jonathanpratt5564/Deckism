@@ -8,6 +8,8 @@ function Lobbies() {
     const location = useLocation();
     const [queuing, setqueuing] = useState<null | "casual" | "ranked">(null);
     const [joinCode, setJoinCode] = useState("");
+    const [lobbyMode, setLobbyMode] = useState<"private" | "tournament">("private");
+    const [tournamentSize, setTournamentSize] = useState("8");
     const [joinErr, setJoinErr] = useState(() =>
         typeof location.state?.message === "string" ? location.state.message : ""
     );
@@ -132,10 +134,19 @@ function Lobbies() {
 
     function handleCreateLobby() {
         setJoinErr("");
-        socket.emit("lobby:create", (res: LobbyReply) => {
+        const parsedTournamentSize = Number(tournamentSize);
+        // Keep transient typing flexible, but validate the final tournament size before sending it.
+        if (lobbyMode === "tournament" &&
+            (!Number.isInteger(parsedTournamentSize) || parsedTournamentSize < 2 || parsedTournamentSize > 20)) {
+            setJoinErr("Tournament size must be between 2 and 20 players.");
+            return;
+        }
+        const onCreated = (res: LobbyReply) => {
             if (res.ok && res.lobby) navigate(`/lobby/${res.lobby.code}`);
             else setJoinErr(res.error ?? "Could not create lobby.");
-        });
+        };
+        if (lobbyMode === "tournament") socket.emit("tournament:create", parsedTournamentSize, onCreated);
+        else socket.emit("lobby:create", onCreated);
     }
 
     function handleJoinLobby() {
@@ -147,7 +158,9 @@ function Lobbies() {
         }
 
         socket.emit("lobby:join", code, (res: LobbyReply) => {
-            if (res.ok) navigate(`/lobby/${code}`);
+            // Catch mode mismatches before routing to a lobby of the other type.
+            if (res.ok && res.lobby?.type === lobbyMode) navigate(`/lobby/${code}`);
+            else if (res.ok) setJoinErr(`That code belongs to a ${res.lobby?.type ?? "different"} lobby.`);
             else setJoinErr(res.error ?? "Could not join lobby.");
         });
     }
@@ -184,38 +197,71 @@ function Lobbies() {
                     <button className="queue-button practice" onClick={() => navigate("/match")}>LOCAL EFFECT PRACTICE</button>
                 </div>
 
-                <section
-                    className="private-lobby"
-                    style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "1rem",
-                    }}
-                >
-                    <h2 style={{ margin: "0 0 0.25rem", textAlign: "center" }}>
-                        PRIVATE LOBBY
-                    </h2>
+                <section className="private-lobby lobby-mode-panel">
+                    <div className="lobby-mode-switch" role="group" aria-label="Lobby type">
+                        <button
+                            type="button"
+                            className={`lobby-mode-button${lobbyMode === "private" ? " selected" : ""}`}
+                            aria-pressed={lobbyMode === "private"}
+                            onClick={() => { setLobbyMode("private"); setJoinErr(""); }}
+                        >
+                            PRIVATE LOBBY
+                        </button>
+                        <button
+                            type="button"
+                            className={`lobby-mode-button${lobbyMode === "tournament" ? " selected" : ""}`}
+                            aria-pressed={lobbyMode === "tournament"}
+                            onClick={() => { setLobbyMode("tournament"); setJoinErr(""); }}
+                        >
+                            TOURNAMENT
+                        </button>
+                    </div>
 
-                <button className="queue-button" onClick={handleCreateLobby}>
-                    CREATE LOBBY
-                </button>
+                    {lobbyMode === "tournament" && (
+                        <>
+                            <p className="tournament-description">Choose a total size from 2 to 20 players, including yourself.</p>
+                            <label className="tournament-size-label" htmlFor="tournament-size">LOBBY SIZE</label>
+                            <input
+                                id="tournament-size"
+                                className="tournament-size-input"
+                                type="text"
+                                inputMode="numeric"
+                                pattern="[0-9]*"
+                                value={tournamentSize}
+                                onChange={(event) => {
+                                    if (/^\d*$/.test(event.target.value)) {
+                                        setTournamentSize(event.target.value);
+                                    }
+                                }}
+                                onBlur={() => {
+                                    const value = Number(tournamentSize);
+                                    if (!Number.isInteger(value) || value < 2) setTournamentSize("2");
+                                    else if (value > 20) setTournamentSize("20");
+                                }}
+                            />
+                        </>
+                    )}
 
-                <div className="join-lobby">
-                    <input
-                        value={joinCode}
-                        maxLength={6}
-                        placeholder="Enter lobby code"
-                        onChange={(event) => {
-                            setJoinCode(event.target.value.toUpperCase());
-                            setJoinErr("");
-                        }}
-                    />
-                    <button className="queue-button" onClick={handleJoinLobby}>
-                        JOIN LOBBY
+                    <button className="queue-button" onClick={handleCreateLobby}>
+                        {lobbyMode === "tournament" ? "CREATE TOURNAMENT" : "CREATE LOBBY"}
                     </button>
-                </div>
-                {joinErr && <p className="lobby-error">{joinErr}</p>}
-            </section>
+                    <div className="join-lobby">
+                        <input
+                            value={joinCode}
+                            maxLength={6}
+                            aria-label={lobbyMode === "tournament" ? "Tournament code" : "Lobby code"}
+                            placeholder={lobbyMode === "tournament" ? "Enter tournament code" : "Enter lobby code"}
+                            onChange={(event) => {
+                                setJoinCode(event.target.value.toUpperCase());
+                                setJoinErr("");
+                            }}
+                        />
+                        <button className="queue-button" onClick={handleJoinLobby}>
+                            {lobbyMode === "tournament" ? "JOIN TOURNAMENT" : "JOIN LOBBY"}
+                        </button>
+                    </div>
+                    {joinErr && <p className="lobby-error">{joinErr}</p>}
+                </section>
 
                 {queuing && (
                     <div className="queue-status">
