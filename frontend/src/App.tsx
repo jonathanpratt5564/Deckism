@@ -58,7 +58,7 @@ function App() {
       <Route path="/" element={<Home onLogout={() => signOut()} />} />
       <Route path="/lobbies" element={<Lobbies />} />
       <Route path="/lobby/:code" element={<Lobby />} />
-      <Route path="/decks" element={<Decks />} />
+      <Route path="/decks" element={<Decks key={session.user.id} />} />
       <Route path="/match/:matchId?" element={<Match />} />
       <Route path="/community" element={<Community />} />
       <Route path="/account" element={<Account />} />
