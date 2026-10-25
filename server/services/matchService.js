@@ -78,7 +78,8 @@ export class MatchService {
     this.matches = new Map();
     this.socketMatch = new Map();
     this.userMatch = new Map();
-    this.publicQueue = [];
+    // Keep public matchmaking isolated so players only meet within their selected mode.
+    this.publicQueues = { casual: [], ranked: [] };
     this.queuedUser = new Map();
     this.onMatchChanged = onMatchChanged;
     this.disconnectGraceMs = disconnectGraceMs;
@@ -95,6 +96,7 @@ export class MatchService {
       matchId: match.id,
       status: match.status ?? (match.players.length === MAX_PLAYERS ? "ready" : "waiting"),
       matchType: match.matchType ?? "private",
+      tournamentCode: match.tournamentCode ?? null,
       turn: match.gameState?.turn ?? match.turn ?? 1,
       phase: match.gameState?.gamePhase ?? match.phase ?? "setup",
       players: match.players.map((player) => ({
@@ -404,7 +406,8 @@ export class MatchService {
     ]);
   }
 
-  createMatchForPlayers(players, matchType = "private") {
+  // tournamentCode links each bracket match back to its lobby when the match ends.
+  createMatchForPlayers(players, matchType = "private", tournamentCode = null) {
     if (
       players.length !== MAX_PLAYERS ||
       new Set(players.map(({ id }) => id)).size !== MAX_PLAYERS
@@ -432,6 +435,7 @@ export class MatchService {
       id: randomUUID(),
       status: "ready",
       matchType,
+      tournamentCode,
       players: [],
       //Version 0 is the initial engine state successful actions increment it.
       gameVersion: 0,
@@ -503,19 +507,24 @@ export class MatchService {
     }
 
     const existingEntry = this.queuedUser.get(userId);
-    if (existingEntry) return { queued: true };
+    if (existingEntry?.mode === mode) return { queued: true };
+    if (existingEntry) {
+      // A new mode selection replaces this player's previous queue entry.
+      this.publicQueues[existingEntry.mode] = this.publicQueues[existingEntry.mode]
+        .filter((entry) => entry !== existingEntry);
+      this.queuedUser.delete(userId);
+    }
 
-    const opponentIndex = this.publicQueue.findIndex(
-      (entry) => entry.userId !== userId && entry.mode === mode,
-    );
+    const queue = this.publicQueues[mode];
+    const opponentIndex = queue.findIndex((entry) => entry.userId !== userId);
     if (opponentIndex === -1) {
       const entry = { socketId, userId, username, mode };
-      this.publicQueue.push(entry);
+      queue.push(entry);
       this.queuedUser.set(userId, entry);
       return { queued: true };
     }
 
-    const [opponent] = this.publicQueue.splice(opponentIndex, 1);
+    const [opponent] = queue.splice(opponentIndex, 1);
     this.queuedUser.delete(opponent.userId);
     const match = this.createMatchForPlayers(
       [
@@ -607,6 +616,9 @@ export class MatchService {
     const match = this.matches.get(matchId);
     if (!match || match.status !== "completed") {
       throw new Error("A rematch can only be requested after the match ends.");
+    }
+    if (match.matchType === "tournament") {
+      throw new Error("Tournament matches cannot be rematched.");
     }
 
     const player = match.players.find((entry) => entry.id === userId);
@@ -774,7 +786,8 @@ export class MatchService {
     if (!entry || entry.socketId !== socketId) return false;
 
     this.queuedUser.delete(userId);
-    this.publicQueue = this.publicQueue.filter((queued) => queued !== entry);
+    this.publicQueues[entry.mode] = this.publicQueues[entry.mode]
+      .filter((queued) => queued !== entry);
     return true;
   }
 

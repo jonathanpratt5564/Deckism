@@ -10,7 +10,193 @@ import { move } from "../../engine/src/gameActions.ts";
 import { createInitialGame } from "./gameSetupService.js";
 import { processGameAction } from "../../engine/src/actionProcessor.ts";
 import { MatchService } from "./matchService.js";
+import { LobbyService } from "./lobbyService.js";
+import { handleTournamentMatchChange } from "./tournamentMatchHandler.js";
 import { registerMatchActionHandler } from "./matchSocketHandlers.js";
+
+test("casual and ranked matchmaking stay in separate queues", () => {
+  const matchService = new MatchService(() => {});
+
+  assert.deepEqual(
+    matchService.findPublicMatch("casual-1", "casual-player", "Casual", "casual"),
+    { queued: true },
+  );
+  assert.deepEqual(
+    matchService.findPublicMatch("ranked-1", "ranked-player", "Ranked", "ranked"),
+    { queued: true },
+  );
+
+  const rankedResult = matchService.findPublicMatch(
+    "ranked-2",
+    "ranked-player-2",
+    "Ranked 2",
+    "ranked",
+  );
+  assert.equal(rankedResult.queued, false);
+  assert.equal(rankedResult.match.matchType, "ranked");
+  assert.deepEqual(
+    rankedResult.match.players.map((player) => player.id),
+    ["ranked-player", "ranked-player-2"],
+  );
+
+  const casualResult = matchService.findPublicMatch(
+    "casual-2",
+    "casual-player-2",
+    "Casual 2",
+    "casual",
+  );
+  assert.equal(casualResult.queued, false);
+  assert.equal(casualResult.match.matchType, "casual");
+  assert.deepEqual(
+    casualResult.match.players.map((player) => player.id),
+    ["casual-player", "casual-player-2"],
+  );
+});
+
+test("searching in another mode moves the player to that mode's queue", () => {
+  const matchService = new MatchService(() => {});
+  matchService.findPublicMatch("player-1", "player-1", "Player 1", "casual");
+  matchService.findPublicMatch("player-2", "player-2", "Player 2", "ranked");
+
+  const movedPlayer = matchService.findPublicMatch(
+    "player-1",
+    "player-1",
+    "Player 1",
+    "ranked",
+  );
+
+  assert.equal(movedPlayer.queued, false);
+  assert.equal(movedPlayer.match.matchType, "ranked");
+  assert.deepEqual(
+    movedPlayer.match.players.map((player) => player.id),
+    ["player-2", "player-1"],
+  );
+  assert.deepEqual(matchService.publicQueues.casual, []);
+  assert.deepEqual(matchService.publicQueues.ranked, []);
+});
+
+test("tournament lobby codes identify the mode and enforce the selected capacity", () => {
+  const lobbyService = new LobbyService();
+  const created = lobbyService.createLobby("socket-1", "player-1", "Player 1", "tournament", 3);
+
+  assert.match(created.code, /^t[A-Z2-9]{5}$/);
+  assert.equal(created.type, "tournament");
+  assert.equal(created.maxPlayers, 3);
+  assert.equal(
+    lobbyService.joinLobby("socket-2", "player-2", "Player 2", created.code.toUpperCase()).code,
+    created.code,
+  );
+  lobbyService.joinLobby("socket-3", "player-3", "Player 3", created.code);
+  assert.throws(
+    () => lobbyService.joinLobby("socket-4", "player-4", "Player 4", created.code),
+    /Lobby is full/,
+  );
+  assert.throws(
+    () => lobbyService.createLobby("socket-x", "player-x", "Player X", "tournament", 21),
+    /between 2 and 20/,
+  );
+
+  const privateLobby = lobbyService.createLobby("private-socket", "private-host", "Private Host");
+  assert.match(privateLobby.code, /^p[A-Z2-9]{5}$/);
+  assert.equal(privateLobby.maxPlayers, 2);
+});
+
+test("tournament randomly pairs each round, advances a bye, and eliminates match losers", () => {
+  const lobbyService = new LobbyService();
+  const players = Array.from({ length: 5 }, (_, index) => ({
+    id: `tournament-player-${index + 1}`,
+    socketId: `tournament-socket-${index + 1}`,
+    username: `Tournament Player ${index + 1}`,
+  }));
+  const lobby = lobbyService.createLobby(
+    players[0].socketId,
+    players[0].id,
+    players[0].username,
+    "tournament",
+    players.length,
+  );
+  for (const player of players.slice(1)) {
+    lobbyService.joinLobby(player.socketId, player.id, player.username, lobby.code);
+  }
+
+  const firstRound = lobbyService.startTournament(players[0].id);
+  assert.equal(firstRound.lobby.tournamentStarted, true);
+  assert.equal(firstRound.lobby.tournamentRound, 1);
+  assert.equal(firstRound.pairings.length, 2);
+  const initialByeId = firstRound.lobby.members.find((member) => member.bye)?.id;
+  assert.ok(initialByeId, "one randomly selected player should receive the odd-player bye");
+
+  const pairedIds = firstRound.pairings.flatMap((pairing) => pairing.map((player) => player.id));
+  assert.equal(new Set(pairedIds).size, 4);
+  assert.equal(pairedIds.includes(initialByeId), false);
+  assert.deepEqual(new Set([...pairedIds, initialByeId]), new Set(players.map((player) => player.id)));
+
+  const [firstPair, secondPair] = firstRound.pairings;
+  assert.equal(
+    lobbyService.recordTournamentMatch(lobby.code, "round-1-match-1", firstPair[0].id, firstPair[1].id),
+    null,
+    "the next round should wait for every current match",
+  );
+  // Repeated result notifications must not count the same match twice.
+  lobbyService.recordTournamentMatch(lobby.code, "round-1-match-1", firstPair[0].id, firstPair[1].id);
+  const secondRound = lobbyService.recordTournamentMatch(
+    lobby.code,
+    "round-1-match-2",
+    secondPair[0].id,
+    secondPair[1].id,
+  );
+  assert.equal(secondRound.pairings.length, 1);
+  let state = lobbyService.getLobbyState(lobbyService.lobbies.get(lobby.code));
+  assert.equal(state.tournamentRound, 2);
+  assert.equal(state.members.filter((member) => member.eliminated).length, 2);
+  assert.equal(state.members.find((member) => member.id === initialByeId).eliminated, false);
+
+  const [thirdRoundPair] = secondRound.pairings[0];
+  const thirdRound = lobbyService.recordTournamentMatch(
+    lobby.code,
+    "round-2-match-1",
+    thirdRoundPair.id,
+    secondRound.pairings[0][1].id,
+  );
+  assert.equal(thirdRound.pairings.length, 1);
+  state = lobbyService.getLobbyState(lobbyService.lobbies.get(lobby.code));
+  assert.equal(state.tournamentRound, 3);
+  assert.equal(state.members.filter((member) => member.eliminated).length, 3);
+
+  const [finalPair] = thirdRound.pairings[0];
+  const finalResult = lobbyService.recordTournamentMatch(
+    lobby.code,
+    "round-3-final",
+    finalPair.id,
+    thirdRound.pairings[0][1].id,
+  );
+  assert.equal(finalResult, null);
+  state = lobbyService.getLobbyState(lobbyService.lobbies.get(lobby.code));
+  assert.equal(state.tournamentChampionId, finalPair.id);
+  assert.equal(state.members.filter((member) => member.eliminated).length, 4);
+  assert.equal(state.members.find((member) => member.id === finalPair.id).eliminated, false);
+});
+
+test("a real tournament match result advances the lobby bracket", () => {
+  const lobbyService = new LobbyService();
+  const lobby = lobbyService.createLobby("winner-socket", "bracket-winner", "Winner", "tournament", 2);
+  lobbyService.joinLobby("loser-socket", "bracket-loser", "Loser", lobby.code);
+  let matchService;
+  matchService = new MatchService((change) =>
+    handleTournamentMatchChange(change, lobbyService, matchService),
+  );
+
+  const started = lobbyService.startTournament("bracket-winner");
+  const createdMatch = matchService.createMatchForPlayers(started.pairings[0], "tournament", lobby.code);
+  assert.equal(createdMatch.matchType, "tournament");
+  assert.equal(createdMatch.tournamentCode, lobby.code);
+
+  matchService.forfeitUser("bracket-loser");
+  const state = lobbyService.getLobbyState(lobbyService.lobbies.get(lobby.code));
+  assert.equal(state.tournamentChampionId, "bracket-winner");
+  assert.equal(state.members.find((member) => member.id === "bracket-loser").eliminated, true);
+  assert.equal(state.members.find((member) => member.id === "bracket-winner").eliminated, false);
+});
 
 function emitAction(socket, request) {
   return new Promise((resolve) => socket.emit("match:action", request, resolve));

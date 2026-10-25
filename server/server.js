@@ -5,6 +5,7 @@ import { Server } from "socket.io";
 import { authenticate, requireAuth } from "./auth.js";
 import { LobbyService } from "./services/lobbyService.js";
 import { MatchService } from "./services/matchService.js";
+import { handleTournamentMatchChange } from "./services/tournamentMatchHandler.js";
 import { createInitialGame } from "./services/gameSetupService.js";
 import { processGameAction } from "../engine/src/actionProcessor.ts";
 import { registerMatchActionHandler } from "./services/matchSocketHandlers.js";
@@ -128,6 +129,9 @@ const matchService = new MatchService((change) => {
       io.to(socketId).emit("match:gameUpdated", update);
     }
   }
+
+  // Completed bracket matches eliminate one player and may create the next round.
+  handleTournamentMatchChange(change, lobbyService, matchService);
 }, undefined, {
   createGameState: createInitialGame,
   processGameAction,
@@ -160,6 +164,53 @@ io.on("connection", (socket) => {
       reply(callback, {
         ok: false,
         error: "Could not create lobby.",
+      });
+    }
+  });
+
+  // Create a tournament room with a client-selected capacity (defaulted by the service).
+  socket.on("tournament:create", (requestedMaxPlayers, callback) => {
+    if (typeof requestedMaxPlayers === "function") {
+      callback = requestedMaxPlayers;
+      requestedMaxPlayers = undefined;
+    }
+    try {
+      const lobby = lobbyService.createLobby(
+        socket.id,
+        socket.user.id,
+        socket.user.username,
+        "tournament",
+        requestedMaxPlayers,
+      );
+      reply(callback, { ok: true, lobby });
+    } catch (error) {
+      reply(callback, {
+        ok: false,
+        error: error.message || "Could not create tournament.",
+      });
+    }
+  });
+
+  // Only an available, connected roster can be shuffled into the first round.
+  socket.on("tournament:start", (callback) => {
+    try {
+      const lobby = lobbyService.getLobbyForUser(socket.user.id);
+      if (!lobby || lobby.type !== "tournament") {
+        throw new Error("Join a tournament lobby before starting it.");
+      }
+      if (lobby.members.some((player) =>
+        matchService.userMatch.has(player.id) || matchService.queuedUser.has(player.id))) {
+        throw new Error("Every player must be available before the tournament starts.");
+      }
+      const tournament = lobbyService.startTournament(socket.user.id);
+      for (const pairing of tournament.pairings) {
+        matchService.createMatchForPlayers(pairing, "tournament", tournament.code);
+      }
+      reply(callback, { ok: true, lobby: tournament.lobby });
+    } catch (error) {
+      reply(callback, {
+        ok: false,
+        error: error.message || "Could not start tournament.",
       });
     }
   });
@@ -231,6 +282,7 @@ io.on("connection", (socket) => {
       //Uses the authenticated user ID
       const lobby = lobbyService.getLobbyForUser(socket.user.id);
       if (!lobby) throw new Error("Join a private lobby before starting a match.");
+      if (lobby.type === "tournament") throw new Error("Tournament brackets are not available yet.");
       if (lobby.hostId !== socket.user.id) throw new Error("Only the lobby host can start the match.");
       if (lobby.members.length !== 2) throw new Error("The lobby needs two players to start a match.");
 

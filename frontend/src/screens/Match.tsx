@@ -101,6 +101,11 @@ function Match() {
                 );
         };
         const onMatch = (match: ServerMatchState) => {
+            // A winner can be assigned the next bracket match while still on this screen.
+            if (!disposed && match.matchType === "tournament" && match.status === "ready" && match.id !== matchId) {
+                navigate(`/match/${match.id}`);
+                return;
+            }
             if (!disposed && match.id === matchId) {
                 setServerMatch(match);
                 setConnection("connected");
@@ -291,32 +296,37 @@ function Match() {
     }
     const rematch = (
         <>
-        {opponentRequestedRematch && !rematchRequested && (
+        {serverMatch?.matchType !== "tournament" && opponentRequestedRematch && !rematchRequested && (
             <p className="rematch-note" role="status">
                 Your opponent wants a rematch!
             </p>
         )}
-        {rematchRequested && !opponentRequestedRematch && (
+        {serverMatch?.matchType !== "tournament" && rematchRequested && !opponentRequestedRematch && (
             <p className="rematch-note waiting" role="status">
                 Rematch requested. Waiting for your opponent to accept...
             </p>
         )}
         <div className="prompt-actions">
+            {serverMatch?.matchType !== "tournament" && (
+                <button
+                    className="mbtn primary"
+                    onClick={requestRematch}
+                    disabled={connection !== "connected" || rematchRequested}
+                >
+                    {rematchRequested
+                        ? opponentRequestedRematch
+                            ? "Starting rematch..."
+                            : "Waiting for opponent..."
+                        : opponentRequestedRematch
+                          ? "Accept rematch"
+                          : "Request rematch"}
+                </button>
+            )}
             <button
-                className="mbtn primary"
-                onClick={requestRematch}
-                disabled={connection !== "connected" || rematchRequested}
+                className="mbtn"
+                onClick={() => navigate(serverMatch?.tournamentCode ? `/lobby/${serverMatch.tournamentCode}` : "/lobbies")}
             >
-                {rematchRequested
-                    ? opponentRequestedRematch
-                        ? "Starting rematch..."
-                        : "Waiting for opponent..."
-                    : opponentRequestedRematch
-                      ? "Accept rematch"
-                      : "Request rematch"}
-            </button>
-            <button className="mbtn" onClick={() => navigate("/lobbies")}>
-                Return to Play
+                {serverMatch?.tournamentCode ? "Return to Tournament" : "Return to Play"}
             </button>
         </div>
         </>

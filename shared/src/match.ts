@@ -134,7 +134,8 @@ export interface PublicMatchState {
   id: string;
   matchId: string;
   status: "waiting" | "ready" | "completed";
-  matchType: "casual" | "ranked" | "private";
+  matchType: "casual" | "ranked" | "private" | "tournament";
+  tournamentCode?: string | null;
   turn: number;
   phase: string;
   players: MatchPlayerSummary[];
