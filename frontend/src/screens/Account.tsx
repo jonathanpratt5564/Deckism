@@ -121,7 +121,8 @@ function Account() {
 
   return (
     <main className="account-screen">
-      <section className="account-card">
+      <div className="account-content">
+        <section className="account-card">
         <div className="account-banner" aria-hidden="true" style={selectedBanner ? { backgroundImage: `url(${selectedBanner.image_url})` } : undefined} />
         <aside className="account-profile-aside">
           <div className="account-avatar">
@@ -204,7 +205,21 @@ function Account() {
             </form>
           )}
         </div>
-      </section>
+        </section>
+        <section
+          className="account-display-case"
+          aria-label="Profile display case"
+          style={selectedBanner ? { backgroundImage: `url(${selectedBanner.image_url})` } : undefined}
+        >
+          <div className="favorite-card-area">
+            <div className="favorite-card-slot" aria-label="Favorite card slot" />
+          </div>
+          <h2 className="showcase-title">SHOWCASE</h2>
+          <div className="favorite-deck-area">
+            <div className="favorite-deck-slot" aria-label="Favorite deck slot" />
+          </div>
+        </section>
+      </div>
       <button className="account-home" onClick={() => navigate("/")}>HOME</button>
     </main>
   );
