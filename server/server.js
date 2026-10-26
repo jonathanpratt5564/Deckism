@@ -11,6 +11,7 @@ import { processGameAction } from "../engine/src/actionProcessor.ts";
 import { registerMatchActionHandler } from "./services/matchSocketHandlers.js";
 import { getProfile, updateProfile } from "./services/profileService.js";
 import { createDeckService } from "./services/deckService.js";
+import { createDeckRouter } from "./services/deckRoutes.js";
 import { createCosmeticService } from "./services/cosmeticService.js";
 
 const app = express();
@@ -24,7 +25,7 @@ app.use((req, res, next) => {
   if (origin && origin === process.env.CLIENT_ORIGIN) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
     res.setHeader(
       "Access-Control-Allow-Headers",
       "Authorization, Content-Type",
@@ -49,41 +50,7 @@ app.get("/me", requireAuth, (req, res) => {
   res.json(req.user);
 });
 
-app.get("/decks", requireAuth, async (req, res) => {
-  res.setHeader("Cache-Control", "no-store");
-  try {
-    res.json({ decks: await deckService.listDecks(req.user.id) });
-  } catch (error) {
-    console.error("Could not load decks:", error);
-    res.status(500).json({ error: "Could not load decks." });
-  }
-});
-
-app.post("/decks", requireAuth, async (req, res) => {
-  try {
-    res
-      .status(201)
-      .json({ deck: await deckService.createDeck(req.user.id, req.body) });
-  } catch (error) {
-    console.error("Could not create deck:", error);
-    res.status(error.status ?? 500).json({
-      error: error.status ? error.message : "Could not create deck.",
-    });
-  }
-});
-
-app.patch("/decks/:id", requireAuth, async (req, res) => {
-  try {
-    res.json({
-      deck: await deckService.renameDeck(req.user.id, req.params.id, req.body),
-    });
-  } catch (error) {
-    console.error("Could not rename deck:", error);
-    res.status(error.status ?? 500).json({
-      error: error.status ? error.message : "Could not rename deck.",
-    });
-  }
-});
+app.use("/decks", createDeckRouter(deckService, requireAuth));
 
 //Sends an error the client can show; hides unexpected server errors
 function sendError(res, error, fallback) {

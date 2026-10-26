@@ -4,6 +4,7 @@
   "description": "'client/' - game ui incoming",
   "main": "index.js",
   "scripts": {
+    "test:decks": "vitest run --config engine/vitest.config.mts server/services/deckService.test.mjs server/services/deckPersistence.test.mjs server/services/deckRoutes.test.mjs && npm --prefix frontend test -- src/screens/Decks.test.tsx",
     "test": "vitest run --config engine/vitest.config.mts",
     "demo:game": "tsc && node dist/engine/src/tests/terminalGameDemo.js",
     "test:socket": "npm --prefix server test",
@@ -22,6 +23,7 @@
   },
   "homepage": "https://github.com/Anthony-Huang-03/CS-307-Project#readme",
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.11",
     "@types/node": "^26.5.1",
     "typescript": "^7.0.2",
     "vitest": "^5.0.4"

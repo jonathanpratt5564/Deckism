@@ -3,7 +3,7 @@ import { createDeckService } from "./deckService.js";
 
 function setup(result) {
   const query = {};
-  for (const method of ["select", "eq", "order", "insert", "update"]) {
+  for (const method of ["select", "eq", "order", "insert", "update", "delete"]) {
     query[method] = vi.fn(() => query);
   }
   query.single = vi.fn(async () => result);
@@ -15,6 +15,45 @@ function setup(result) {
 
 describe("saved decks", () => {
   const deckId = "12345678-1234-1234-1234-123456789abc";
+
+  it("duplicates only the saved contents and lets the database allocate identity and slot", async () => {
+    const original = { id: deckId, name: "Source", cards: [{ cardId: "card", quantity: 3 }], ap_card_ids: ["ap"], slot: 1 };
+    const { service, query } = setup({ data: original, error: null });
+    query.single.mockResolvedValueOnce({ data: { ...original, id: "copy-id", name: "Source Copy", slot: 2 }, error: null });
+    const copy = await service.duplicateDeck("owner", deckId, { cards: [], slot: 1, user_id: "other" });
+    expect(copy).toMatchObject({ id: "copy-id", name: "Source Copy", slot: 2, cards: original.cards });
+    expect(query.insert).toHaveBeenCalledWith({ user_id: "owner", name: "Source Copy", cards: original.cards, ap_card_ids: ["ap"] });
+    expect(query.eq).toHaveBeenCalledWith("user_id", "owner");
+    expect(query.eq).toHaveBeenCalledWith("id", deckId);
+  });
+
+  it("does not insert when the source is missing or cannot be loaded", async () => {
+    const { service, query } = setup({ data: null, error: null });
+    await expect(service.duplicateDeck("owner", deckId)).rejects.toMatchObject({ status: 404 });
+    query.maybeSingle.mockResolvedValueOnce({ data: null, error: { message: "offline" } });
+    await expect(service.duplicateDeck("owner", deckId)).rejects.toThrow("Could not load source deck");
+    expect(query.insert).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, {}, { confirm: false }, { confirm: "true" }])("requires literal confirmation: %j", async (input) => {
+    const { service, database } = setup({});
+    await expect(service.deleteDeck("owner", deckId, input)).rejects.toMatchObject({ status: 400 });
+    expect(database.from).not.toHaveBeenCalled();
+  });
+
+  it("scopes confirmed deletion to the owner and requested deck", async () => {
+    const { service, query } = setup({ data: { id: deckId }, error: null });
+    await service.deleteDeck("owner", deckId, { confirm: true });
+    expect(query.delete).toHaveBeenCalledOnce();
+    expect(query.eq).toHaveBeenCalledWith("user_id", "owner");
+    expect(query.eq).toHaveBeenCalledWith("id", deckId);
+  });
+
+  it("propagates rename and deletion failures", async () => {
+    const { service } = setup({ data: null, error: { message: "offline" } });
+    await expect(service.renameDeck("owner", deckId, { name: "New" })).rejects.toThrow("Could not rename deck");
+    await expect(service.deleteDeck("owner", deckId, { confirm: true })).rejects.toThrow("Could not delete deck");
+  });
 
   it("reports the database capacity rejection as a conflict", async () => {
     const { service } = setup({ data: null, error: { code: "P0001", message: "DECK_CAPACITY_REACHED" } });
