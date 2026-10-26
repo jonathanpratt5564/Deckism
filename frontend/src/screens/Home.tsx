@@ -5,6 +5,7 @@ import "./Home.css"
 const menuItems = [
     { label: "PLAY", path: "/lobbies" },
     { label: "DECKS", path: "/decks" },
+    { label: "CARDS", path: "/cards" },
     { label: "COMMUNITY", path: "/community" },
     { label: "PROFILE", path: "/account" },
     { label: "STORE", path: "/store" },

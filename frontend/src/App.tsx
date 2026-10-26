@@ -9,6 +9,7 @@ import Login from "./screens/Login";
 import Home from "./screens/Home";
 import Lobbies from "./screens/Lobbies";
 import Decks from "./screens/Decks";
+import Cards from "./screens/Cards";
 import Community from "./screens/Community"
 import Account from "./screens/Account"
 import Store from "./screens/Store"
@@ -59,6 +60,7 @@ function App() {
       <Route path="/lobbies" element={<Lobbies />} />
       <Route path="/lobby/:code" element={<Lobby />} />
       <Route path="/decks" element={<Decks key={session.user.id} />} />
+      <Route path="/cards" element={<Cards key={session.user.id} />} />
       <Route path="/match/:matchId?" element={<Match />} />
       <Route path="/community" element={<Community />} />
       <Route path="/account" element={<Account />} />
