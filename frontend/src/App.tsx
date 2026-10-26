@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Routes, Route, Navigate, useLocation} from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 import { signOut } from "./lib/auth";
@@ -9,13 +9,15 @@ import Login from "./screens/Login";
 import Home from "./screens/Home";
 import Lobbies from "./screens/Lobbies";
 import Decks from "./screens/Decks";
-import Community from "./screens/Community"
-import Account from "./screens/Account"
-import Store from "./screens/Store"
-import Settings from "./screens/Settings"
+import Community from "./screens/Community";
+import Account from "./screens/Account";
+import Store from "./screens/Store";
+import Settings from "./screens/Settings";
 import Registration from "./screens/Registration";
 import Match from "./screens/Match";
 import Lobby from "./screens/Lobby";
+import Gacha from "./screens/Gacha";
+import Inventory from "./screens/Inventory";
 
 function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -28,9 +30,11 @@ function App() {
       setLoading(false);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-    });
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        setSession(session);
+      },
+    );
 
     return () => listener.subscription.unsubscribe();
   }, []);
@@ -63,10 +67,12 @@ function App() {
       <Route path="/community" element={<Community />} />
       <Route path="/account" element={<Account />} />
       <Route path="/store" element={<Store />} />
+      <Route path="/gacha" element={<Gacha />} />
+      <Route path="/inventory" element={<Inventory />} />
       <Route path="/settings" element={<Settings />} />
-      <Route path="*" element={<Navigate to="/"/>} />
+      <Route path="*" element={<Navigate to="/" />} />
     </Routes>
-  )
+  );
 }
 
-export default App
+export default App;

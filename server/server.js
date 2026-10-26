@@ -11,9 +11,11 @@ import { processGameAction } from "../engine/src/actionProcessor.ts";
 import { registerMatchActionHandler } from "./services/matchSocketHandlers.js";
 import { getProfile, updateProfile } from "./services/profileService.js";
 import { createDeckService } from "./services/deckService.js";
+import { createCosmeticService } from "./services/cosmeticService.js";
 
 const app = express();
 const deckService = createDeckService(supabaseAdmin);
+const cosmeticService = createCosmeticService(supabaseAdmin);
 
 //Allow client calls
 app.use((req, res, next) => {
@@ -23,7 +25,10 @@ app.use((req, res, next) => {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    res.setHeader(
+      "Access-Control-Allow-Headers",
+      "Authorization, Content-Type",
+    );
   }
 
   if (req.method === "OPTIONS") {
@@ -56,7 +61,9 @@ app.get("/decks", requireAuth, async (req, res) => {
 
 app.post("/decks", requireAuth, async (req, res) => {
   try {
-    res.status(201).json({ deck: await deckService.createDeck(req.user.id, req.body) });
+    res
+      .status(201)
+      .json({ deck: await deckService.createDeck(req.user.id, req.body) });
   } catch (error) {
     console.error("Could not create deck:", error);
     res.status(error.status ?? 500).json({
@@ -67,7 +74,9 @@ app.post("/decks", requireAuth, async (req, res) => {
 
 app.patch("/decks/:id", requireAuth, async (req, res) => {
   try {
-    res.json({ deck: await deckService.renameDeck(req.user.id, req.params.id, req.body) });
+    res.json({
+      deck: await deckService.renameDeck(req.user.id, req.params.id, req.body),
+    });
   } catch (error) {
     console.error("Could not rename deck:", error);
     res.status(error.status ?? 500).json({
@@ -76,6 +85,51 @@ app.patch("/decks/:id", requireAuth, async (req, res) => {
   }
 });
 
+//Sends an error the client can show; hides unexpected server errors
+function sendError(res, error, fallback) {
+  console.error(fallback, error);
+  res
+    .status(error.status ?? 500)
+    .json({ error: error.status ? error.message : fallback });
+}
+
+//Every cosmetic the player owns, and which one of each type is equipped
+app.get("/cosmetics", requireAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    res.json(await cosmeticService.listInventory(req.user.id));
+  } catch (error) {
+    sendError(res, error, "Could not load cosmetics.");
+  }
+});
+
+//Equip an owned cosmetic: { type: "avatar" | "banner" | "board" | "card_back", cosmeticId }
+app.post("/cosmetics/equip", requireAuth, async (req, res) => {
+  try {
+    res.json(await cosmeticService.equip(req.user.id, req.body ?? {}));
+  } catch (error) {
+    sendError(res, error, "Could not equip cosmetic.");
+  }
+});
+
+//Gacha prizes and their odds
+app.get("/gacha", requireAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    res.json(await cosmeticService.getGacha());
+  } catch (error) {
+    sendError(res, error, "Could not load the gacha.");
+  }
+});
+
+//One free gacha roll; the prize is added to the player's inventory
+app.post("/gacha/roll", requireAuth, async (req, res) => {
+  try {
+    res.json(await cosmeticService.roll(req.user.id));
+  } catch (error) {
+    sendError(res, error, "Could not roll the gacha.");
+  }
+});
 //For getting profile info ie. username, avatar, avalible cosmetics (owned) etc
 app.get("/profile", requireAuth, async (req, res) => {
   try {
@@ -105,9 +159,7 @@ app.patch("/profile", requireAuth, async (req, res) => {
 //Authenticate each socket connection
 io.use(async (socket, next) => {
   try {
-    socket.user = await authenticate(
-      socket.handshake.auth.token
-    );
+    socket.user = await authenticate(socket.handshake.auth.token);
     next();
   } catch (error) {
     console.warn("Socket auth failed:", error.message);
@@ -141,35 +193,39 @@ const lobbyService = new LobbyService((change) => {
 });
 
 //Connect users to a match
-const matchService = new MatchService((change) => {
-  const room = `match:${change.match.id}`; //Groups users
+const matchService = new MatchService(
+  (change) => {
+    const room = `match:${change.match.id}`; //Groups users
 
-  //Join users before broadcasting so they receive this update too
-  //Prevent disconnect user before queue from crashing and adds connected user back
-  for (const socketId of change.joinSocketIds) {
-    io.sockets.sockets.get(socketId)?.join(room);
-  }
-
-  io.to(room).emit("match:updated", change.match);
-
-  //Let participants receive the final update before removing them from the room
-  for (const socketId of change.leaveSocketIds) {
-    io.sockets.sockets.get(socketId)?.leave(room);
-  }
-
-  //Engine state views are sent directly to each player's connected sockets.
-  for (const update of change.gameUpdates) {
-    for (const socketId of update.socketIds) {
-      io.to(socketId).emit("match:gameUpdated", update);
+    //Join users before broadcasting so they receive this update too
+    //Prevent disconnect user before queue from crashing and adds connected user back
+    for (const socketId of change.joinSocketIds) {
+      io.sockets.sockets.get(socketId)?.join(room);
     }
-  }
 
-  // Completed bracket matches eliminate one player and may create the next round.
-  handleTournamentMatchChange(change, lobbyService, matchService);
-}, undefined, {
-  createGameState: createInitialGame,
-  processGameAction,
-}); //Create and process authoritative game state for each match.
+    io.to(room).emit("match:updated", change.match);
+
+    //Let participants receive the final update before removing them from the room
+    for (const socketId of change.leaveSocketIds) {
+      io.sockets.sockets.get(socketId)?.leave(room);
+    }
+
+    //Engine state views are sent directly to each player's connected sockets.
+    for (const update of change.gameUpdates) {
+      for (const socketId of update.socketIds) {
+        io.to(socketId).emit("match:gameUpdated", update);
+      }
+    }
+
+    // Completed bracket matches eliminate one player and may create the next round.
+    handleTournamentMatchChange(change, lobbyService, matchService);
+  },
+  undefined,
+  {
+    createGameState: createInitialGame,
+    processGameAction,
+  },
+); //Create and process authoritative game state for each match.
 
 //Allow for replys/callbacks to client instead of repeating checks/fails
 function reply(callback, result) {
@@ -188,7 +244,7 @@ io.on("connection", (socket) => {
       const lobby = lobbyService.createLobby(
         socket.id,
         socket.user.id,
-        socket.user.username
+        socket.user.username,
       );
 
       reply(callback, { ok: true, lobby });
@@ -232,13 +288,24 @@ io.on("connection", (socket) => {
       if (!lobby || lobby.type !== "tournament") {
         throw new Error("Join a tournament lobby before starting it.");
       }
-      if (lobby.members.some((player) =>
-        matchService.userMatch.has(player.id) || matchService.queuedUser.has(player.id))) {
-        throw new Error("Every player must be available before the tournament starts.");
+      if (
+        lobby.members.some(
+          (player) =>
+            matchService.userMatch.has(player.id) ||
+            matchService.queuedUser.has(player.id),
+        )
+      ) {
+        throw new Error(
+          "Every player must be available before the tournament starts.",
+        );
       }
       const tournament = lobbyService.startTournament(socket.user.id);
       for (const pairing of tournament.pairings) {
-        matchService.createMatchForPlayers(pairing, "tournament", tournament.code);
+        matchService.createMatchForPlayers(
+          pairing,
+          "tournament",
+          tournament.code,
+        );
       }
       reply(callback, { ok: true, lobby: tournament.lobby });
     } catch (error) {
@@ -256,7 +323,7 @@ io.on("connection", (socket) => {
         socket.id,
         socket.user.id,
         socket.user.username,
-        code
+        code,
       );
 
       reply(callback, { ok: true, lobby });
@@ -296,17 +363,23 @@ io.on("connection", (socket) => {
         socket.id,
         socket.user.id,
         socket.user.username,
-        mode
+        mode,
       );
       reply(callback, { ok: true, ...result });
     } catch (error) {
-      reply(callback, { ok: false, error: error.message || "Could not search for a match." });
+      reply(callback, {
+        ok: false,
+        error: error.message || "Could not search for a match.",
+      });
     }
   });
 
   //Remove player from the public queue.
   socket.on("match:cancelSearch", (callback) => {
-    const cancelled = matchService.cancelPublicSearch(socket.id, socket.user.id);
+    const cancelled = matchService.cancelPublicSearch(
+      socket.id,
+      socket.user.id,
+    );
     reply(callback, { ok: true, cancelled });
   });
 
@@ -315,15 +388,22 @@ io.on("connection", (socket) => {
     try {
       //Uses the authenticated user ID
       const lobby = lobbyService.getLobbyForUser(socket.user.id);
-      if (!lobby) throw new Error("Join a private lobby before starting a match.");
-      if (lobby.type === "tournament") throw new Error("Tournament brackets are not available yet.");
-      if (lobby.hostId !== socket.user.id) throw new Error("Only the lobby host can start the match.");
-      if (lobby.members.length !== 2) throw new Error("The lobby needs two players to start a match.");
+      if (!lobby)
+        throw new Error("Join a private lobby before starting a match.");
+      if (lobby.type === "tournament")
+        throw new Error("Tournament brackets are not available yet.");
+      if (lobby.hostId !== socket.user.id)
+        throw new Error("Only the lobby host can start the match.");
+      if (lobby.members.length !== 2)
+        throw new Error("The lobby needs two players to start a match.");
 
       const match = matchService.createMatchForPlayers(lobby.members);
       reply(callback, { ok: true, match });
     } catch (error) {
-      reply(callback, { ok: false, error: error.message || "Could not start private match." });
+      reply(callback, {
+        ok: false,
+        error: error.message || "Could not start private match.",
+      });
     }
   });
 
@@ -348,11 +428,20 @@ io.on("connection", (socket) => {
         ok: true,
         match,
         gameView,
-        opponentRequestedRematch: matchService.hasOpponentRequestedRematch(match.id, socket.user.id),
-        rematchRequested: matchService.hasRequestedRematch(match.id, socket.user.id),
+        opponentRequestedRematch: matchService.hasOpponentRequestedRematch(
+          match.id,
+          socket.user.id,
+        ),
+        rematchRequested: matchService.hasRequestedRematch(
+          match.id,
+          socket.user.id,
+        ),
       });
     } catch (error) {
-      reply(callback, { ok: false, error: error.message || "Could not reconnect to match." });
+      reply(callback, {
+        ok: false,
+        error: error.message || "Could not reconnect to match.",
+      });
     }
   });
 
@@ -365,14 +454,21 @@ io.on("connection", (socket) => {
       const match = matchService.forfeitUser(socket.user.id);
       reply(callback, { ok: true, match });
     } catch (error) {
-      reply(callback, { ok: false, error: error.message || "Could not forfeit match." });
+      reply(callback, {
+        ok: false,
+        error: error.message || "Could not forfeit match.",
+      });
     }
   });
 
   //Both authenticated participants must request a rematch before a new match is created.
   socket.on("match:rematchRequest", ({ matchId } = {}, callback) => {
     try {
-      const result = matchService.requestRematch(matchId, socket.user.id, socket.id);
+      const result = matchService.requestRematch(
+        matchId,
+        socket.user.id,
+        socket.id,
+      );
       if (result.started) {
         for (const socketId of result.socketIds) {
           if (io.sockets.sockets.has(socketId)) {
@@ -396,14 +492,18 @@ io.on("connection", (socket) => {
       }
       reply(callback, { ok: true, waiting: true });
     } catch (error) {
-      reply(callback, { ok: false, error: error.message || "Could not request a rematch." });
+      reply(callback, {
+        ok: false,
+        error: error.message || "Could not request a rematch.",
+      });
     }
   });
 
   // GUI: emit match:get with matchId when opening or reloading the match screen.
   socket.on("match:get", (matchId, callback) => {
     const match = matchService.getMatch(matchId);
-    if (!match) return reply(callback, { ok: false, error: "Match not found." });
+    if (!match)
+      return reply(callback, { ok: false, error: "Match not found." });
     socket.join(`match:${match.id}`);
     reply(callback, { ok: true, match });
   });
@@ -416,7 +516,6 @@ io.on("connection", (socket) => {
     console.log(`${socket.user.username} disconnected`);
   });
 });
-
 
 server.listen(3000, () => {
   console.log("listening on port 3000");
