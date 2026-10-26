@@ -133,105 +133,130 @@ function Account() {
 
   return (
     <main className="account-screen">
-      <section className="account-card">
-        <div
-          className="account-banner"
-          aria-hidden="true"
+      <div className="account-content">
+        <section className="account-card">
+          <div
+            className="account-banner"
+            aria-hidden="true"
+            style={
+              selectedBanner
+                ? { backgroundImage: `url(${selectedBanner.image_url})` }
+                : undefined
+            }
+          />
+          <aside className="account-profile-aside">
+            <div className="account-avatar">
+              {selectedAvatar ? (
+                <img src={selectedAvatar} alt="Profile avatar" />
+              ) : (
+                <div className="avatar-placeholder" />
+              )}
+            </div>
+            <p
+              className="account-email"
+              title="Email addresses cannot be changed"
+            >
+              {email}
+            </p>
+          </aside>
+          <div className="account-details">
+            <div className="account-heading">
+              <div>
+                <h1>{displayName || "User"}</h1>
+                <p className="account-subtitle">
+                  {description || "No profile description yet."}
+                </p>
+              </div>
+              {!isEditing && (
+                <div className="account-heading-actions">
+                  <button
+                    className="account-edit-button"
+                    type="button"
+                    onClick={() => setIsEditing(true)}
+                  >
+                    EDIT PROFILE
+                  </button>
+                  {/* Profile pictures and banners are now picked on the Inventory page */}
+                  <button
+                    className="account-edit-button"
+                    type="button"
+                    onClick={() => navigate("/inventory")}
+                  >
+                    INVENTORY
+                  </button>
+                </div>
+              )}
+            </div>
+            {isEditing && (
+              <form className="account-form" onSubmit={saveProfile}>
+                <label htmlFor="display-name">DISPLAY NAME</label>
+                <input
+                  id="display-name"
+                  value={draftName}
+                  required
+                  minLength={3}
+                  maxLength={15}
+                  pattern="[A-Za-z0-9_]{3,15}"
+                  title="Use 3–15 letters, numbers, or underscores."
+                  aria-describedby="display-name-help"
+                  onChange={(event) => setDraftName(event.target.value)}
+                />
+                <p id="display-name-help">
+                  Use 3–15 letters, numbers, or underscores.
+                </p>
+                <label htmlFor="profile-description">PROFILE DESCRIPTION</label>
+                <textarea
+                  id="profile-description"
+                  value={draftDescription}
+                  maxLength={160}
+                  rows={3}
+                  onChange={(event) => setDraftDescription(event.target.value)}
+                />
+                {saveError && <p className="account-error">{saveError}</p>}
+                <div className="account-form-actions">
+                  <button
+                    className="account-save"
+                    type="submit"
+                    disabled={isSaving}
+                  >
+                    {isSaving ? "SAVING..." : "SAVE"}
+                  </button>
+                  <button
+                    className="account-cancel"
+                    type="button"
+                    onClick={cancelEditing}
+                  >
+                    CANCEL
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </section>
+        <section
+          className="account-display-case"
+          aria-label="Profile display case"
           style={
             selectedBanner
               ? { backgroundImage: `url(${selectedBanner.image_url})` }
               : undefined
           }
-        />
-        <aside className="account-profile-aside">
-          <div className="account-avatar">
-            {selectedAvatar ? (
-              <img src={selectedAvatar} alt="Profile avatar" />
-            ) : (
-              <div className="avatar-placeholder" />
-            )}
+        >
+          <div className="favorite-card-area">
+            <div
+              className="favorite-card-slot"
+              aria-label="Favorite card slot"
+            />
           </div>
-          <p
-            className="account-email"
-            title="Email addresses cannot be changed"
-          >
-            {email}
-          </p>
-        </aside>
-        <div className="account-details">
-          <div className="account-heading">
-            <div>
-              <h1>{displayName || "User"}</h1>
-              <p className="account-subtitle">
-                {description || "No profile description yet."}
-              </p>
-            </div>
-            {!isEditing && (
-              <div className="account-heading-actions">
-                <button
-                  className="account-edit-button"
-                  type="button"
-                  onClick={() => setIsEditing(true)}
-                >
-                  EDIT PROFILE
-                </button>
-                {/* Profile pictures and banners are now picked on the Inventory page */}
-                <button
-                  className="account-edit-button"
-                  type="button"
-                  onClick={() => navigate("/inventory")}
-                >
-                  INVENTORY
-                </button>
-              </div>
-            )}
+          <h2 className="showcase-title">SHOWCASE</h2>
+          <div className="favorite-deck-area">
+            <div
+              className="favorite-deck-slot"
+              aria-label="Favorite deck slot"
+            />
           </div>
-          {isEditing && (
-            <form className="account-form" onSubmit={saveProfile}>
-              <label htmlFor="display-name">DISPLAY NAME</label>
-              <input
-                id="display-name"
-                value={draftName}
-                required
-                minLength={3}
-                maxLength={15}
-                pattern="[A-Za-z0-9_]{3,15}"
-                title="Use 3–15 letters, numbers, or underscores."
-                aria-describedby="display-name-help"
-                onChange={(event) => setDraftName(event.target.value)}
-              />
-              <p id="display-name-help">
-                Use 3–15 letters, numbers, or underscores.
-              </p>
-              <label htmlFor="profile-description">PROFILE DESCRIPTION</label>
-              <textarea
-                id="profile-description"
-                value={draftDescription}
-                maxLength={160}
-                rows={3}
-                onChange={(event) => setDraftDescription(event.target.value)}
-              />
-              {saveError && <p className="account-error">{saveError}</p>}
-              <div className="account-form-actions">
-                <button
-                  className="account-save"
-                  type="submit"
-                  disabled={isSaving}
-                >
-                  {isSaving ? "SAVING..." : "SAVE"}
-                </button>
-                <button
-                  className="account-cancel"
-                  type="button"
-                  onClick={cancelEditing}
-                >
-                  CANCEL
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
-      </section>
+        </section>
+      </div>
       <button className="account-home" onClick={() => navigate("/")}>
         HOME
       </button>
