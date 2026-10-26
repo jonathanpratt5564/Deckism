@@ -21,7 +21,9 @@ function Lobby() {
   useEffect(() => {
     if (!code) return;
 
-    const normalizedCode = code.toUpperCase();
+    // Match server normalization: lowercase prefix, uppercase remaining code.
+    const submittedCode = code.trim();
+    const normalizedCode = `${submittedCode[0].toLowerCase()}${submittedCode.slice(1).toUpperCase()}`;
     const reportError = (message: string) => setError({ code: normalizedCode, message });
     const clearError = () => setError((current) => current?.code === normalizedCode ? null : current);
 
@@ -110,6 +112,22 @@ function Lobby() {
     });
   }
 
+  // Ask the server to pair players; the server sends each pair directly into its match.
+  function startTournament() {
+    if (!socket.connected) {
+      setMatchError("Attempting to reconnect to the server.");
+      socket.connect();
+      return;
+    }
+    setStartingMatch(true);
+    setMatchError("");
+    socket.emit("tournament:start", (res: LobbyReply) => {
+      setStartingMatch(false);
+      if (res.ok && res.lobby) setLobby(res.lobby);
+      else setMatchError(res.error ?? "Could not start tournament.");
+    });
+  }
+
   function kickMember(memberId: string) {
     setKickError("");
     socket.emit("lobby:kick", memberId, (res: LobbyReply) => {
@@ -117,22 +135,27 @@ function Lobby() {
     });
   }
 
-  const visibleError = error && error.code === code?.toUpperCase() ? error.message : "";
+  // Compare route codes using the same lowercase-prefix format as generated codes.
+  const normalizedRouteCode = code
+    ? `${code.trim()[0].toLowerCase()}${code.trim().slice(1).toUpperCase()}`
+    : "";
+  const visibleError = error && error.code === normalizedRouteCode ? error.message : "";
+  const lobbyTitle = lobby?.type === "tournament" ? "TOURNAMENT LOBBY" : "PRIVATE LOBBY";
 
   if (visibleError) {
     return (
       <main className="lobbies">
-        <h1 className="lobby-title">PRIVATE LOBBY</h1>
+        <h1 className="lobby-title">{lobbyTitle}</h1>
         <p className="lobby-error">{visibleError}</p>
         <button className="back-button" onClick={() => navigate("/lobbies")}>BACK</button>
       </main>
     );
   }
 
-  if (!lobby || lobby.code !== code?.toUpperCase()) {
+  if (!lobby || lobby.code !== normalizedRouteCode) {
     return (
       <main className="lobbies">
-        <h1 className="lobby-title">PRIVATE LOBBY</h1>
+        <h1 className="lobby-title">Joining lobby...</h1>
         <p>Joining lobby...</p>
       </main>
     );
@@ -143,7 +166,7 @@ function Lobby() {
 
   return (
     <main className="lobbies">
-      <h1 className="lobby-title">PRIVATE LOBBY</h1>
+      <h1 className="lobby-title">{lobbyTitle}</h1>
       <section className="lobby-box">
         <div className="lobby-code">
           <span>LOBBY CODE: <strong>{lobby.code}</strong></span>
@@ -151,11 +174,23 @@ function Lobby() {
         </div>
 
         <h2>PLAYERS ({lobby.members.length}/{lobby.maxPlayers})</h2>
+        {lobby.type === "tournament" && lobby.tournamentStarted && (
+          <p className="tournament-description">
+            {lobby.tournamentChampionId
+              ? `${lobby.members.find((member) => member.id === lobby.tournamentChampionId)?.username ?? "A player"} is the tournament champion!`
+              : `Round ${lobby.tournamentRound}`}
+          </p>
+        )}
         <ul>
           {lobby.members.map((m) => (
             <li key={m.id}>
-              {m.username} {m.isHost && "(HOST)"}
-              {isHost && !m.isHost && (
+              <span>
+                {m.username} {m.isHost && "(HOST)"}
+                {/* Show who received the random bye and who has been knocked out. */}
+                {m.bye && !m.eliminated && " (BYE - ADVANCES)"}
+                {m.eliminated && <strong className="eliminated-label">(ELIMINATED)</strong>}
+              </span>
+              {isHost && !m.isHost && !(lobby.type === "tournament" && lobby.tournamentStarted) && (
                 <button className="kick-button" onClick={() => kickMember(m.id)}>
                   KICK
                 </button>
@@ -164,16 +199,23 @@ function Lobby() {
           ))}
         </ul>
 
-        {lobby.members.length < lobby.maxPlayers && <p>Waiting for another player...</p>}
+        {lobby.type === "private" && lobby.members.length < lobby.maxPlayers && <p>Waiting for players...</p>}
 
-         {isHost && lobbyFull && (
+         {lobby.type === "private" && isHost && lobbyFull && (
           <button className="queue-button" onClick={startMatch} disabled={startingMatch}>
             {startingMatch ? "STARTING MATCH..." : "START MATCH"}
           </button>
         )}
+        {lobby.type === "tournament" && !lobby.tournamentStarted && isHost && lobby.members.length >= 2 && (
+          <button className="queue-button" onClick={startTournament} disabled={startingMatch}>
+            {startingMatch ? "STARTING TOURNAMENT..." : "START TOURNAMENT"}
+          </button>
+        )}
+        {lobby.type === "tournament" && !lobby.tournamentStarted && !isHost && <p>Waiting for the host to start the tournament...</p>}
+        {lobby.type === "tournament" && lobby.tournamentStarted && !lobby.tournamentChampionId && <p>Matches are in progress. Players who lose are eliminated.</p>}
         {matchError && <p className="lobby-error">{matchError}</p>}
         {kickError && <p className="lobby-error">{kickError}</p>}
-        {!isHost && lobbyFull && <p>Waiting for the host to start the match...</p>}
+        {lobby.type === "private" && !isHost && lobbyFull && <p>Waiting for the host to start the match...</p>}
         <button className="cancel-button" onClick={leaveLobby}>LEAVE</button>
       </section>
     </main>

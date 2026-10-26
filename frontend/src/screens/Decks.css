@@ -1,0 +1,12 @@
+.decks-screen { max-width: 960px; margin: 0 auto; padding: 40px 24px; }
+.decks-screen a { color: var(--text-1); }
+.decks-screen h1 { margin: 24px 0 12px; font-family: var(--font-display); }
+.decks-screen p { color: var(--text-2); }
+.deck-create-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 28px 0; }
+.deck-create-form input { flex: 1; min-width: 160px; padding: 12px; background: var(--bg-1); color: var(--text-1); border: 1px solid var(--border); border-radius: 6px; }
+.decks-screen button { padding: 12px 18px; background: var(--red); color: white; border: 0; border-radius: 6px; cursor: pointer; }
+.decks-screen button:disabled { opacity: .5; cursor: default; }
+.deck-create-form [role="alert"] { flex-basis: 100%; color: var(--red-hover); }
+.deck-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.deck-list li { padding: 24px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-1); overflow-wrap: anywhere; }
+.deck-list h2 { margin-bottom: 12px; }

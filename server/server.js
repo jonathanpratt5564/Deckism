@@ -2,15 +2,18 @@ import "dotenv/config";
 import express from "express";
 import http from "node:http";
 import { Server } from "socket.io";
-import { authenticate, requireAuth } from "./auth.js";
+import { authenticate, requireAuth, supabaseAdmin } from "./auth.js";
 import { LobbyService } from "./services/lobbyService.js";
 import { MatchService } from "./services/matchService.js";
+import { handleTournamentMatchChange } from "./services/tournamentMatchHandler.js";
 import { createInitialGame } from "./services/gameSetupService.js";
 import { processGameAction } from "../engine/src/actionProcessor.ts";
 import { registerMatchActionHandler } from "./services/matchSocketHandlers.js";
 import { getProfile, updateProfile } from "./services/profileService.js";
+import { createDeckService } from "./services/deckService.js";
 
 const app = express();
+const deckService = createDeckService(supabaseAdmin);
 
 //Allow client calls
 app.use((req, res, next) => {
@@ -19,7 +22,7 @@ app.use((req, res, next) => {
   if (origin && origin === process.env.CLIENT_ORIGIN) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Methods", "GET, PATCH, OPTIONS");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
   }
 
@@ -39,6 +42,38 @@ const io = new Server(server, {
 
 app.get("/me", requireAuth, (req, res) => {
   res.json(req.user);
+});
+
+app.get("/decks", requireAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    res.json({ decks: await deckService.listDecks(req.user.id) });
+  } catch (error) {
+    console.error("Could not load decks:", error);
+    res.status(500).json({ error: "Could not load decks." });
+  }
+});
+
+app.post("/decks", requireAuth, async (req, res) => {
+  try {
+    res.status(201).json({ deck: await deckService.createDeck(req.user.id, req.body) });
+  } catch (error) {
+    console.error("Could not create deck:", error);
+    res.status(error.status ?? 500).json({
+      error: error.status ? error.message : "Could not create deck.",
+    });
+  }
+});
+
+app.patch("/decks/:id", requireAuth, async (req, res) => {
+  try {
+    res.json({ deck: await deckService.renameDeck(req.user.id, req.params.id, req.body) });
+  } catch (error) {
+    console.error("Could not rename deck:", error);
+    res.status(error.status ?? 500).json({
+      error: error.status ? error.message : "Could not rename deck.",
+    });
+  }
 });
 
 //For getting profile info ie. username, avatar, avalible cosmetics (owned) etc
@@ -128,6 +163,9 @@ const matchService = new MatchService((change) => {
       io.to(socketId).emit("match:gameUpdated", update);
     }
   }
+
+  // Completed bracket matches eliminate one player and may create the next round.
+  handleTournamentMatchChange(change, lobbyService, matchService);
 }, undefined, {
   createGameState: createInitialGame,
   processGameAction,
@@ -160,6 +198,53 @@ io.on("connection", (socket) => {
       reply(callback, {
         ok: false,
         error: "Could not create lobby.",
+      });
+    }
+  });
+
+  // Create a tournament room with a client-selected capacity (defaulted by the service).
+  socket.on("tournament:create", (requestedMaxPlayers, callback) => {
+    if (typeof requestedMaxPlayers === "function") {
+      callback = requestedMaxPlayers;
+      requestedMaxPlayers = undefined;
+    }
+    try {
+      const lobby = lobbyService.createLobby(
+        socket.id,
+        socket.user.id,
+        socket.user.username,
+        "tournament",
+        requestedMaxPlayers,
+      );
+      reply(callback, { ok: true, lobby });
+    } catch (error) {
+      reply(callback, {
+        ok: false,
+        error: error.message || "Could not create tournament.",
+      });
+    }
+  });
+
+  // Only an available, connected roster can be shuffled into the first round.
+  socket.on("tournament:start", (callback) => {
+    try {
+      const lobby = lobbyService.getLobbyForUser(socket.user.id);
+      if (!lobby || lobby.type !== "tournament") {
+        throw new Error("Join a tournament lobby before starting it.");
+      }
+      if (lobby.members.some((player) =>
+        matchService.userMatch.has(player.id) || matchService.queuedUser.has(player.id))) {
+        throw new Error("Every player must be available before the tournament starts.");
+      }
+      const tournament = lobbyService.startTournament(socket.user.id);
+      for (const pairing of tournament.pairings) {
+        matchService.createMatchForPlayers(pairing, "tournament", tournament.code);
+      }
+      reply(callback, { ok: true, lobby: tournament.lobby });
+    } catch (error) {
+      reply(callback, {
+        ok: false,
+        error: error.message || "Could not start tournament.",
       });
     }
   });
@@ -231,6 +316,7 @@ io.on("connection", (socket) => {
       //Uses the authenticated user ID
       const lobby = lobbyService.getLobbyForUser(socket.user.id);
       if (!lobby) throw new Error("Join a private lobby before starting a match.");
+      if (lobby.type === "tournament") throw new Error("Tournament brackets are not available yet.");
       if (lobby.hostId !== socket.user.id) throw new Error("Only the lobby host can start the match.");
       if (lobby.members.length !== 2) throw new Error("The lobby needs two players to start a match.");
 

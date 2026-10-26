@@ -915,7 +915,14 @@ export function MatchBoard({
             </div>
             <ul className="log-list">
               {view.log.map((entry, i) => (
-                <li key={i}>{entry}</li>
+                <li
+                  key={i}
+                  className={
+                    entry.includes("Event played:") ? "log-event" : undefined
+                  }
+                >
+                  {entry}
+                </li>
               ))}
             </ul>
           </section>
@@ -1034,7 +1041,14 @@ export function MatchBoard({
             </div>
             <ul className="log-modal-list">
               {view.log.map((entry, i) => (
-                <li key={i}>{entry}</li>
+                <li
+                  key={i}
+                  className={
+                    entry.includes("Event played:") ? "log-event" : undefined
+                  }
+                >
+                  {entry}
+                </li>
               ))}
             </ul>
           </div>
