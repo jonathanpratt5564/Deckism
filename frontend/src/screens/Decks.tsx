@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
-import type { Deck } from "../../../shared/src/deck";
+import type { SavedDeck } from "../../../shared/src/savedDeck";
 import { MAX_DECKS } from "../../../shared/src/deckLimits";
 import { apiFetch } from "../lib/api";
 import "./Decks.css";
 
 function Decks() {
-  const [decks, setDecks] = useState<Deck[]>([]);
+  const [decks, setDecks] = useState<SavedDeck[]>([]);
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -18,6 +18,10 @@ function Decks() {
   const [renameName, setRenameName] = useState("");
   const [renameError, setRenameError] = useState("");
   const [renaming, setRenaming] = useState(false);
+  const [actionId, setActionId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SavedDeck | null>(null);
+  const [actionError, setActionError] = useState("");
+  const busy = saving || renaming || actionId !== null;
   const atCapacity = decks.length >= MAX_DECKS;
 
   useEffect(() => {
@@ -27,7 +31,7 @@ function Decks() {
       setLoadError("");
       try {
         const response = await apiFetch("/decks", { signal: controller.signal });
-        const result: { decks: Deck[] } = await response.json();
+        const result: { decks: SavedDeck[] } = await response.json();
         if (!controller.signal.aborted) setDecks(result.decks);
       } catch (error) {
         if (!controller.signal.aborted) {
@@ -43,9 +47,9 @@ function Decks() {
 
   async function createDeck(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || atCapacity) return;
+    if (busy || atCapacity) return;
     const cleanName = name.trim();
-    if (!cleanName || cleanName.length > 50) {
+    if (!cleanName || [...cleanName].length > 50) {
       setSaveError("Deck name must be 1–50 characters.");
       return;
     }
@@ -56,8 +60,8 @@ function Decks() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: cleanName }),
       });
-      const result: { deck: Deck } = await response.json();
-      setDecks((current) => [...current, result.deck]);
+      const result: { deck: SavedDeck } = await response.json();
+      setDecks((current) => [...current, result.deck].sort((a, b) => a.slot - b.slot));
       setName("");
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : "Could not create deck.");
@@ -68,9 +72,9 @@ function Decks() {
 
   async function renameDeck(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (renaming || !editingId) return;
+    if (busy || !editingId) return;
     const cleanName = renameName.trim();
-    if (!cleanName || cleanName.length > 50) {
+    if (!cleanName || [...cleanName].length > 50) {
       setRenameError("Deck name must be 1–50 characters.");
       return;
     }
@@ -81,13 +85,48 @@ function Decks() {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: cleanName }),
       });
-      const result: { deck: Deck } = await response.json();
+      const result: { deck: SavedDeck } = await response.json();
       setDecks((current) => current.map((deck) => deck.id === result.deck.id ? result.deck : deck));
       setEditingId(null);
     } catch (error) {
       setRenameError(error instanceof Error ? error.message : "Could not rename deck.");
     } finally {
       setRenaming(false);
+    }
+  }
+
+  async function duplicateDeck(deck: SavedDeck) {
+    if (busy || atCapacity) return;
+    setActionId(deck.id);
+    setActionError("");
+    try {
+      const response = await apiFetch(`/decks/${deck.id}/duplicate`, { method: "POST" });
+      const result: { deck: SavedDeck } = await response.json();
+      setDecks((current) => [...current, result.deck].sort((a, b) => a.slot - b.slot));
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "Could not duplicate deck.");
+    } finally {
+      setActionId(null);
+    }
+  }
+
+  async function deleteDeck() {
+    if (busy || !deleteTarget) return;
+    const id = deleteTarget.id;
+    setActionId(id);
+    setActionError("");
+    try {
+      await apiFetch(`/decks/${id}`, {
+        method: "DELETE", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: true }),
+      });
+      setDecks((current) => current.filter((deck) => deck.id !== id));
+      if (editingId === id) setEditingId(null);
+      setDeleteTarget(null);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "Could not delete deck.");
+    } finally {
+      setActionId(null);
     }
   }
 
@@ -102,11 +141,20 @@ function Decks() {
         <label htmlFor="deck-name">Deck name</label>
         <input id="deck-name" value={name} maxLength={50} required
           onChange={(event) => setName(event.target.value)} disabled={saving} />
-        <button type="submit" disabled={loading || !!loadError || saving || atCapacity}>
+        <button type="submit" disabled={loading || !!loadError || busy || atCapacity}>
           {saving ? "Saving…" : "Create deck"}
         </button>
         {saveError && <p role="alert">{saveError}</p>}
       </form>
+      {actionError && <p role="alert">{actionError}</p>}
+      {deleteTarget && (
+        <section role="alertdialog" aria-labelledby="delete-deck-title" aria-describedby="delete-deck-description">
+          <h2 id="delete-deck-title">Delete deck?</h2>
+          <p id="delete-deck-description">Delete “{deleteTarget.name}”? This permanently removes the saved deck.</p>
+          <button disabled={busy} onClick={() => void deleteDeck()}>Confirm delete</button>
+          <button disabled={busy} onClick={() => { setDeleteTarget(null); setActionError(""); }}>Keep deck</button>
+        </section>
+      )}
       {loading ? <p role="status">Loading decks…</p> : loadError ? (
         <div role="alert">
           <p>{loadError}</p>
@@ -117,6 +165,7 @@ function Decks() {
           {decks.map((deck) => (
             <li key={deck.id}>
               <h2>{deck.name}</h2>
+              <p>Slot {deck.slot}</p>
               <p>{deck.cards.reduce((total, card) => total + card.quantity, 0)} cards · Draft</p>
               {editingId === deck.id ? (
                 <form className="deck-create-form" onSubmit={renameDeck}>
@@ -128,12 +177,17 @@ function Decks() {
                   {renameError && <p role="alert">{renameError}</p>}
                 </form>
               ) : (
-                <button disabled={renaming} onClick={() => {
+                <button disabled={busy || deleteTarget !== null} onClick={() => {
                   setEditingId(deck.id);
                   setRenameName(deck.name);
                   setRenameError("");
                 }}>Rename</button>
               )}
+              <button disabled={busy || atCapacity || deleteTarget !== null}
+                onClick={() => void duplicateDeck(deck)}>Duplicate</button>
+              <button disabled={busy || deleteTarget !== null} onClick={() => {
+                setDeleteTarget(deck); setActionError("");
+              }}>Delete</button>
             </li>
           ))}
         </ul>

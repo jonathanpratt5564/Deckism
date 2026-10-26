@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +7,7 @@ import Decks from "./Decks";
 
 vi.mock("../lib/api", () => ({ apiFetch: vi.fn() }));
 const fetchMock = vi.mocked(apiFetch);
-const deck = { id: "saved-id", name: "My Sukuna", cards: [], apCardIds: [] };
+const deck = { id: "saved-id", name: "My Sukuna", cards: [], apCardIds: [], slot: 1, createdAt: "2026-10-25T12:00:00Z" };
 const response = (data: unknown) => ({ json: async () => data }) as Response;
 const mount = () => render(<MemoryRouter><Decks /></MemoryRouter>);
 
@@ -20,6 +20,60 @@ describe("Decks", () => {
     await screen.findByText("10 / 10 decks");
     expect(screen.getByRole("button", { name: "Create deck" })).toBeDisabled();
     expect(screen.getAllByRole("button", { name: "Rename" })[0]).toBeEnabled();
+    expect(screen.getAllByRole("button", { name: "Duplicate" })[0]).toBeDisabled();
+  });
+
+  it("duplicates a saved deck into the returned slot", async () => {
+    fetchMock.mockResolvedValueOnce(response({ decks: [deck] }))
+      .mockResolvedValueOnce(response({ deck: { ...deck, id: "copy-id", name: "My Sukuna Copy", slot: 2 } }));
+    mount();
+    await screen.findByRole("heading", { name: deck.name });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Duplicate" }));
+    expect(await screen.findByRole("heading", { name: "My Sukuna Copy" })).toBeInTheDocument();
+    expect(screen.getByText("Slot 2")).toBeInTheDocument();
+    expect(screen.getByText("2 / 10 decks")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenLastCalledWith(`/decks/${deck.id}/duplicate`, { method: "POST" });
+  });
+
+  it("does not remove a deck or send a request before confirmation, and supports cancellation", async () => {
+    fetchMock.mockResolvedValueOnce(response({ decks: [deck] }));
+    mount();
+    await screen.findByRole("heading", { name: deck.name });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(within(screen.getByRole("alertdialog")).getByText(/My Sukuna/)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "Keep deck" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: deck.name })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("deletes only after confirmation and frees capacity", async () => {
+    fetchMock.mockResolvedValueOnce(response({ decks: Array.from({ length: 10 }, (_, i) => ({ ...deck, id: String(i), slot: i + 1 })) }))
+      .mockResolvedValueOnce({ status: 204 } as Response);
+    mount();
+    await screen.findByText("10 / 10 decks");
+    const user = userEvent.setup();
+    await user.click(screen.getAllByRole("button", { name: "Delete" })[0]);
+    await user.click(screen.getByRole("button", { name: "Confirm delete" }));
+    await screen.findByText("9 / 10 decks");
+    expect(screen.getByRole("button", { name: "Create deck" })).toBeEnabled();
+    expect(fetchMock).toHaveBeenLastCalledWith("/decks/0", expect.objectContaining({
+      method: "DELETE", body: JSON.stringify({ confirm: true }),
+    }));
+  });
+
+  it.each(["Duplicate", "Delete"])("preserves saved decks when %s fails", async (action) => {
+    fetchMock.mockResolvedValueOnce(response({ decks: [deck] })).mockRejectedValueOnce(new Error("Operation failed"));
+    mount();
+    await screen.findByRole("heading", { name: deck.name });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: action }));
+    if (action === "Delete") await user.click(screen.getByRole("button", { name: "Confirm delete" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Operation failed");
+    expect(screen.getByRole("heading", { name: deck.name })).toBeInTheDocument();
+    expect(screen.getByText("1 / 10 decks")).toBeInTheDocument();
   });
 
   it("renames a deck using the saved response", async () => {

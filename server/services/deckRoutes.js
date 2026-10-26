@@ -1,0 +1,38 @@
+import { Router } from "express";
+import { MAX_DECKS } from "../../shared/src/deckLimits.ts";
+
+export function createDeckRouter(service, requireAuth) {
+  const router = Router();
+  router.use(requireAuth);
+  router.use((_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    next();
+  });
+
+  const handle = (fallback, operation) => async (req, res) => {
+    try {
+      await operation(req, res);
+    } catch (error) {
+      if (!error.status) console.error(fallback, error);
+      res.status(error.status ?? 500).json({ error: error.status ? error.message : fallback });
+    }
+  };
+
+  router.get("/", handle("Could not load decks.", async (req, res) => {
+    res.json({ decks: await service.listDecks(req.user.id), maxDecks: MAX_DECKS });
+  }));
+  router.post("/", handle("Could not create deck.", async (req, res) => {
+    res.status(201).json({ deck: await service.createDeck(req.user.id, req.body) });
+  }));
+  router.patch("/:id", handle("Could not rename deck.", async (req, res) => {
+    res.json({ deck: await service.renameDeck(req.user.id, req.params.id, req.body) });
+  }));
+  router.post("/:id/duplicate", handle("Could not duplicate deck.", async (req, res) => {
+    res.status(201).json({ deck: await service.duplicateDeck(req.user.id, req.params.id, req.body) });
+  }));
+  router.delete("/:id", handle("Could not delete deck.", async (req, res) => {
+    await service.deleteDeck(req.user.id, req.params.id, req.body);
+    res.sendStatus(204);
+  }));
+  return router;
+}

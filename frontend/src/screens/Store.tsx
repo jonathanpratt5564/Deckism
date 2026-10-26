@@ -1,5 +1,16 @@
+import { useNavigate } from "react-router-dom";
+
 function Store() {
-    return <h1> Store^TM</h1>
+  const navigate = useNavigate();
+
+  return (
+    <>
+      <h1> Store^TM</h1>
+      <button type="button" onClick={() => navigate("/gacha")}>
+        GACHA
+      </button>
+    </>
+  );
 }
 
 export default Store;

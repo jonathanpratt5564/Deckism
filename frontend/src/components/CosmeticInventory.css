@@ -1,0 +1,272 @@
+/* Rarity colors, shared with the gacha screen */
+:root {
+  --rarity-common: #9a9aa2;
+  --rarity-rare: #4da3ff;
+  --rarity-epic: #b46cff;
+  --rarity-legendary: #f5b642;
+}
+
+.rarity-common {
+  --rarity: var(--rarity-common);
+}
+.rarity-rare {
+  --rarity: var(--rarity-rare);
+}
+.rarity-epic {
+  --rarity: var(--rarity-epic);
+}
+.rarity-legendary {
+  --rarity: var(--rarity-legendary);
+}
+
+.inventory {
+  width: 100%;
+  min-width: 0;
+}
+
+.inventory-title {
+  margin: 0 0 0.75rem;
+  color: var(--text-2);
+  font: 600 0.8rem var(--font-display);
+  letter-spacing: 0.14rem;
+}
+
+/* ---------- Tabs ---------- */
+.inv-tabs {
+  display: flex;
+  gap: 0.35rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
+}
+
+.inv-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 0 0 auto;
+  padding: 0.6rem 0.85rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--text-2);
+  background: transparent;
+  font: 600 0.78rem var(--font-display);
+  letter-spacing: 0.06rem;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.inv-tab:hover {
+  color: var(--text-1);
+}
+
+.inv-tab.active {
+  color: var(--text-1);
+  border-bottom-color: var(--red);
+}
+
+.inv-count {
+  min-width: 1.3rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  color: var(--text-2);
+  background: var(--bg-2);
+  font-size: 0.68rem;
+  text-align: center;
+}
+
+.inv-tab.active .inv-count {
+  color: var(--text-1);
+  background: var(--red-deep);
+}
+
+/* ---------- Sort and filter ---------- */
+.inv-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0.85rem 0;
+}
+
+.inv-controls label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-2);
+  font: 600 0.7rem var(--font-display);
+  letter-spacing: 0.1rem;
+}
+
+.inv-controls select {
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-1);
+  background: var(--bg-2);
+  font: 0.8rem var(--font-body);
+  cursor: pointer;
+}
+
+.inv-controls select:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 1px;
+}
+
+.inv-note {
+  margin: 0.5rem 0;
+  color: var(--text-2);
+  font-size: 0.85rem;
+}
+
+.inv-error {
+  color: var(--red-hover);
+}
+
+/* ---------- Grid ---------- */
+.inv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Wide cosmetics get wider tiles */
+.inv-grid.inv-banner,
+.inv-grid.inv-board {
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+}
+
+.inv-item {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--rarity);
+  border-radius: 8px;
+  background: var(--bg-2);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.inv-item:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.4),
+    0 0 0 1px var(--rarity);
+}
+
+.inv-item.equipped {
+  box-shadow:
+    0 0 0 1px var(--red),
+    0 0 16px rgba(225, 29, 42, 0.25);
+}
+
+.inv-art {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--bg-1);
+}
+
+.inv-banner .inv-art,
+.inv-board .inv-art {
+  aspect-ratio: 16 / 7;
+}
+
+.inv-card_back .inv-art {
+  aspect-ratio: 5 / 7;
+}
+
+.inv-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.inv-fallback {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  padding: 0.5rem;
+  color: var(--text-3);
+  font: 700 2.2rem var(--font-display);
+  text-align: center;
+}
+
+.inv-equipped-tag {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  color: var(--text-1);
+  background: var(--red);
+  font: 700 0.6rem var(--font-display);
+  letter-spacing: 0.1rem;
+}
+
+.inv-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.5rem 0.6rem 0.35rem;
+}
+
+.inv-name {
+  overflow: hidden;
+  font: 600 0.85rem var(--font-display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inv-rarity {
+  color: var(--rarity);
+  font: 600 0.68rem var(--font-display);
+  letter-spacing: 0.1rem;
+  text-transform: uppercase;
+}
+
+.inv-equip {
+  margin: 0.25rem 0.6rem 0.6rem;
+  padding: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-1);
+  background: transparent;
+  font: 600 0.7rem var(--font-display);
+  letter-spacing: 0.08rem;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.inv-equip:hover:not(:disabled) {
+  border-color: var(--red);
+  background: var(--red);
+}
+
+.inv-equip.on {
+  color: var(--text-2);
+}
+
+.inv-equip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inv-item,
+  .inv-item:hover {
+    transition: none;
+    transform: none;
+  }
+}

@@ -1,0 +1,88 @@
+import { beforeAll, beforeEach, afterAll, describe, it, expect } from "vitest";
+import { createDeckService } from "./deckService.js";
+import { createDeckTestDatabase, ownerId, otherId } from "./deckTestDatabase.mjs";
+import { MAX_DECKS } from "../../shared/src/deckLimits.ts";
+
+describe("deck persistence and database constraints", () => {
+  let pg, database, service;
+  beforeAll(async () => {
+    ({ pg, database } = await createDeckTestDatabase());
+    service = createDeckService(database);
+  }, 20000);
+  beforeEach(async () => { await pg.exec("TRUNCATE public.decks"); });
+  afterAll(async () => { await pg?.close(); });
+
+  it("creates a named draft and loads it through a fresh service instance", async () => {
+    const deck = await service.createDeck(ownerId, { name: "  Sukuna  " });
+    expect(deck).toMatchObject({ name: "Sukuna", slot: 1, cards: [], apCardIds: [] });
+    expect(await createDeckService(database).listDecks(ownerId)).toEqual([deck]);
+    expect(await service.listDecks(otherId)).toEqual([]);
+  });
+
+  it("duplicates persisted contents independently and assigns a new ID and slot", async () => {
+    const source = await service.createDeck(ownerId, { name: "Original" });
+    const cards = [{ cardId: "JJK_1_035", quantity: 4 }];
+    await pg.query("UPDATE decks SET cards = $1, ap_card_ids = $2 WHERE id = $3",
+      [JSON.stringify(cards), ["JJK_1_AP01"], source.id]);
+    const copy = await service.duplicateDeck(ownerId, source.id);
+    expect(copy).toMatchObject({ name: "Original Copy", slot: 2, cards, apCardIds: ["JJK_1_AP01"] });
+    expect(copy.id).not.toBe(source.id);
+    await service.renameDeck(ownerId, copy.id, { name: "Independent" });
+    await pg.query("UPDATE decks SET cards = '[]'::jsonb WHERE id = $1", [copy.id]);
+    expect((await service.listDecks(ownerId))[0]).toMatchObject({ name: "Original", cards });
+  });
+
+  it("enforces capacity for create and duplicate, then reuses a deleted slot", async () => {
+    const decks = [];
+    for (let i = 0; i < MAX_DECKS; i++) decks.push(await service.createDeck(ownerId, { name: `Deck ${i}` }));
+    await expect(service.createDeck(ownerId, { name: "Overflow" })).rejects.toMatchObject({ status: 409 });
+    await expect(service.duplicateDeck(ownerId, decks[0].id)).rejects.toMatchObject({ status: 409 });
+    await service.renameDeck(ownerId, decks[0].id, { name: "Full but renameable" });
+    expect((await service.createDeck(otherId, { name: "Separate account" })).slot).toBe(1);
+    await service.deleteDeck(ownerId, decks[3].id, { confirm: true });
+    expect((await service.duplicateDeck(ownerId, decks[0].id)).slot).toBe(4);
+    expect(await service.listDecks(ownerId)).toHaveLength(MAX_DECKS);
+  });
+
+  it("requires explicit confirmation and rejects another account's operations", async () => {
+    const source = await service.createDeck(ownerId, { name: "Private" });
+    await expect(service.deleteDeck(ownerId, source.id, {})).rejects.toMatchObject({ status: 400 });
+    for (const operation of [
+      () => service.renameDeck(otherId, source.id, { name: "Stolen" }),
+      () => service.duplicateDeck(otherId, source.id),
+      () => service.deleteDeck(otherId, source.id, { confirm: true }),
+    ]) await expect(operation()).rejects.toMatchObject({ status: 404 });
+    expect(await service.listDecks(ownerId)).toEqual([source]);
+    await service.deleteDeck(ownerId, source.id, { confirm: true });
+    expect(await service.listDecks(ownerId)).toEqual([]);
+    await expect(service.deleteDeck(ownerId, source.id, { confirm: true })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("keeps default copy names within 50 characters and accepts an explicit name", async () => {
+    const source = await service.createDeck(ownerId, { name: "x".repeat(50) });
+    expect((await service.duplicateDeck(ownerId, source.id)).name).toBe("x".repeat(45) + " Copy");
+    expect((await service.duplicateDeck(ownerId, source.id, { name: " Custom " })).name).toBe("Custom");
+    await expect(service.duplicateDeck(ownerId, source.id, { name: " " })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("database constraints prevent out-of-range and occupied slots", async () => {
+    const first = await service.createDeck(ownerId, { name: "First" });
+    const second = await service.createDeck(ownerId, { name: "Second" });
+    await expect(pg.query("UPDATE decks SET slot = 11 WHERE id = $1", [first.id])).rejects.toMatchObject({ code: "23514" });
+    await expect(pg.query("UPDATE decks SET slot = 1 WHERE id = $1", [second.id])).rejects.toMatchObject({ code: "23505" });
+  });
+
+  it("RLS hides other users' decks and prevents inserting for another owner", async () => {
+    await service.createDeck(otherId, { name: "Private" });
+    await pg.exec(`SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', '${ownerId}', false);`);
+    try {
+      expect((await pg.query("SELECT * FROM public.decks")).rows).toEqual([]);
+      await expect(pg.query("INSERT INTO public.decks(user_id, name) VALUES ($1, 'Forbidden')", [otherId]))
+        .rejects.toMatchObject({ code: "42501" });
+      await pg.query("INSERT INTO public.decks(user_id, name) VALUES ($1, 'Owned')", [ownerId]);
+      expect((await pg.query("SELECT name FROM public.decks")).rows).toEqual([{ name: "Owned" }]);
+    } finally {
+      await pg.exec("RESET ROLE");
+    }
+  });
+});

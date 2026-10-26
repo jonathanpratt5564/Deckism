@@ -31,12 +31,17 @@ function Account() {
   const [isEditing, setIsEditing] = useState(false);
   const [email, setEmail] = useState("Loading email...");
   const [selectedAvatar, setSelectedAvatar] = useState("");
-  const [selectedAvatarId, setSelectedAvatarId] = useState<number | string | null>(null);
+  const [selectedAvatarId, setSelectedAvatarId] = useState<
+    number | string | null
+  >(null);
   const [savedAvatar, setSavedAvatar] = useState<AvatarCosmetic | null>(null);
-  const [availableAvatars, setAvailableAvatars] = useState<AvatarCosmetic[]>([]); //Filled from server call
-  const [selectedBanner, setSelectedBanner] = useState<AvatarCosmetic | null>(null);
+  const [availableAvatars, setAvailableAvatars] = useState<AvatarCosmetic[]>(
+    [],
+  ); //Filled from server call
+  const [selectedBanner, setSelectedBanner] = useState<AvatarCosmetic | null>(
+    null,
+  );
   const [savedBanner, setSavedBanner] = useState<AvatarCosmetic | null>(null);
-  const [availableBanners, setAvailableBanners] = useState<AvatarCosmetic[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
 
@@ -47,7 +52,9 @@ function Account() {
       try {
         //getSession reads the signed-in session so we can show the account email
         //However profile itself comes from le server API.
-        const { data: { session } } = await supabase.auth.getSession();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
         if (isCurrent) setEmail(session?.user.email ?? "No email associated");
 
         //Ask server for the profile and the user's available avatars.
@@ -64,8 +71,8 @@ function Account() {
         setAvailableAvatars(profile.availableAvatars ?? []);
         setSelectedAvatarId(profile.avatar_id);
         setSavedAvatar(profile.avatar);
-        if (profile.avatar?.image_url) setSelectedAvatar(profile.avatar.image_url);
-        setAvailableBanners(profile.availableBanners ?? []);
+        if (profile.avatar?.image_url)
+          setSelectedAvatar(profile.avatar.image_url);
         setSelectedBanner(profile.banner);
         setSavedBanner(profile.banner);
       } catch (error) {
@@ -99,11 +106,16 @@ function Account() {
 
       setDisplayName(draftName.trim());
       setDescription(draftDescription.trim());
-      setSavedAvatar(availableAvatars.find((avatar) => avatar.id === selectedAvatarId) ?? null);
+      setSavedAvatar(
+        availableAvatars.find((avatar) => avatar.id === selectedAvatarId) ??
+          null,
+      );
       setSavedBanner(selectedBanner);
       setIsEditing(false);
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "Could not save profile.");
+      setSaveError(
+        error instanceof Error ? error.message : "Could not save profile.",
+      );
     } finally {
       setIsSaving(false);
     }
@@ -123,104 +135,131 @@ function Account() {
     <main className="account-screen">
       <div className="account-content">
         <section className="account-card">
-        <div className="account-banner" aria-hidden="true" style={selectedBanner ? { backgroundImage: `url(${selectedBanner.image_url})` } : undefined} />
-        <aside className="account-profile-aside">
-          <div className="account-avatar">
-            {selectedAvatar ? (
-              <img src={selectedAvatar} alt="Profile avatar" />
-            ) : (
-              <div className="avatar-placeholder" />
-            )}
-          </div>
-          <p className="account-email" title="Email addresses cannot be changed">{email}</p>
-          {isEditing && (
-            <div className="account-cosmetic-pickers">
-              <fieldset className="avatar-picker" aria-label="Choose an avatar">
-                <legend>AVATAR</legend>
-                <div className="avatar-options">
-                  {availableAvatars.map((avatar) => (
-                    <button
-                      key={avatar.id}
-                      className={`avatar-option${selectedAvatar === avatar.image_url ? " selected" : ""}`}
-                      type="button"
-                      title={avatar.name}
-                      onClick={() => {
-                        setSelectedAvatar(avatar.image_url);
-                        setSelectedAvatarId(avatar.id);
-                      }}
-                    >
-                      <img src={avatar.image_url} alt={`${avatar.name} avatar`} />
-                    </button>
-                  ))}
-                  {availableAvatars.length === 0 && <p>No avatars available.</p>}
-                </div>
-              </fieldset>
-              <fieldset className="banner-picker">
-                <legend>BANNER</legend>
-                <div className="banner-options">
-                  {availableBanners.map((banner) => (
-                    <button
-                      key={banner.id}
-                      className={`banner-option${selectedBanner?.id === banner.id ? " selected" : ""}`}
-                      type="button"
-                      aria-pressed={selectedBanner?.id === banner.id}
-                      onClick={() => setSelectedBanner(banner)}
-                    >
-                      <img src={banner.image_url} alt="" />
-                      {banner.name}
-                    </button>
-                  ))}
-                  {availableBanners.length === 0 && <p>No banners available.</p>}
-                </div>
-              </fieldset>
+          <div
+            className="account-banner"
+            aria-hidden="true"
+            style={
+              selectedBanner
+                ? { backgroundImage: `url(${selectedBanner.image_url})` }
+                : undefined
+            }
+          />
+          <aside className="account-profile-aside">
+            <div className="account-avatar">
+              {selectedAvatar ? (
+                <img src={selectedAvatar} alt="Profile avatar" />
+              ) : (
+                <div className="avatar-placeholder" />
+              )}
             </div>
-          )}
-        </aside>
-        <div className="account-details">
-          <div className="account-heading">
-            <div>
-              <h1>{displayName || "User"}</h1>
-              <p className="account-subtitle">{description || "No profile description yet."}</p>
-            </div>
-            {!isEditing && (
-              <button className="account-edit-button" type="button" onClick={() => setIsEditing(true)}>
-                EDIT PROFILE
-              </button>
-            )}
-          </div>
-          {isEditing && (
-            <form className="account-form" onSubmit={saveProfile}>
-              <label htmlFor="display-name">DISPLAY NAME</label>
-              <input id="display-name" value={draftName} required minLength={3} maxLength={15} pattern="[A-Za-z0-9_]{3,15}" title="Use 3–15 letters, numbers, or underscores." aria-describedby="display-name-help" onChange={(event) => setDraftName(event.target.value)} />
-              <p id="display-name-help">Use 3–15 letters, numbers, or underscores.</p>
-              <label htmlFor="profile-description">PROFILE DESCRIPTION</label>
-              <textarea id="profile-description" value={draftDescription} maxLength={160} rows={3} onChange={(event) => setDraftDescription(event.target.value)} />
-              {saveError && <p className="account-error">{saveError}</p>}
-              <div className="account-form-actions">
-                <button className="account-save" type="submit" disabled={isSaving}>
-                  {isSaving ? "SAVING..." : "SAVE"}
-                </button>
-                <button className="account-cancel" type="button" onClick={cancelEditing}>CANCEL</button>
+            <p
+              className="account-email"
+              title="Email addresses cannot be changed"
+            >
+              {email}
+            </p>
+          </aside>
+          <div className="account-details">
+            <div className="account-heading">
+              <div>
+                <h1>{displayName || "User"}</h1>
+                <p className="account-subtitle">
+                  {description || "No profile description yet."}
+                </p>
               </div>
-            </form>
-          )}
-        </div>
+              {!isEditing && (
+                <div className="account-heading-actions">
+                  <button
+                    className="account-edit-button"
+                    type="button"
+                    onClick={() => setIsEditing(true)}
+                  >
+                    EDIT PROFILE
+                  </button>
+                  {/* Profile pictures and banners are now picked on the Inventory page */}
+                  <button
+                    className="account-edit-button"
+                    type="button"
+                    onClick={() => navigate("/inventory")}
+                  >
+                    INVENTORY
+                  </button>
+                </div>
+              )}
+            </div>
+            {isEditing && (
+              <form className="account-form" onSubmit={saveProfile}>
+                <label htmlFor="display-name">DISPLAY NAME</label>
+                <input
+                  id="display-name"
+                  value={draftName}
+                  required
+                  minLength={3}
+                  maxLength={15}
+                  pattern="[A-Za-z0-9_]{3,15}"
+                  title="Use 3–15 letters, numbers, or underscores."
+                  aria-describedby="display-name-help"
+                  onChange={(event) => setDraftName(event.target.value)}
+                />
+                <p id="display-name-help">
+                  Use 3–15 letters, numbers, or underscores.
+                </p>
+                <label htmlFor="profile-description">PROFILE DESCRIPTION</label>
+                <textarea
+                  id="profile-description"
+                  value={draftDescription}
+                  maxLength={160}
+                  rows={3}
+                  onChange={(event) => setDraftDescription(event.target.value)}
+                />
+                {saveError && <p className="account-error">{saveError}</p>}
+                <div className="account-form-actions">
+                  <button
+                    className="account-save"
+                    type="submit"
+                    disabled={isSaving}
+                  >
+                    {isSaving ? "SAVING..." : "SAVE"}
+                  </button>
+                  <button
+                    className="account-cancel"
+                    type="button"
+                    onClick={cancelEditing}
+                  >
+                    CANCEL
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
         </section>
         <section
           className="account-display-case"
           aria-label="Profile display case"
-          style={selectedBanner ? { backgroundImage: `url(${selectedBanner.image_url})` } : undefined}
+          style={
+            selectedBanner
+              ? { backgroundImage: `url(${selectedBanner.image_url})` }
+              : undefined
+          }
         >
           <div className="favorite-card-area">
-            <div className="favorite-card-slot" aria-label="Favorite card slot" />
+            <div
+              className="favorite-card-slot"
+              aria-label="Favorite card slot"
+            />
           </div>
           <h2 className="showcase-title">SHOWCASE</h2>
           <div className="favorite-deck-area">
-            <div className="favorite-deck-slot" aria-label="Favorite deck slot" />
+            <div
+              className="favorite-deck-slot"
+              aria-label="Favorite deck slot"
+            />
           </div>
         </section>
       </div>
-      <button className="account-home" onClick={() => navigate("/")}>HOME</button>
+      <button className="account-home" onClick={() => navigate("/")}>
+        HOME
+      </button>
     </main>
   );
 }
