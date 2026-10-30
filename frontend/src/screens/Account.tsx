@@ -256,6 +256,23 @@ function Account() {
             />
           </div>
         </section>
+        <section className="account-statistics" aria-labelledby="statistics-title">
+          <h2 id="statistics-title">STATISTICS</h2>
+          <dl className="statistics-grid">
+            <div>
+              <dt>MATCHES PLAYED</dt>
+              <dd>—</dd>
+            </div>
+            <div>
+              <dt>WIN RATE</dt>
+              <dd>—</dd>
+            </div>
+            <div>
+              <dt>RANK</dt>
+              <dd>UNRANKED</dd>
+            </div>
+          </dl>
+        </section>
       </div>
       <button className="account-home" onClick={() => navigate("/")}>
         HOME
