@@ -126,7 +126,7 @@ describe("Account profile customization", () => {
     expect(screen.getByText("VS Player Four")).toBeInTheDocument();
   });
 
-  it("saves selected cosmetics and shows the persisted choices after a reload", async () => {
+  it("saves profile text while preserving Inventory-selected cosmetics after a reload", async () => {
     const savedProfile = {
       username: "CardMaster",
       description: "Building a new deck.",
@@ -153,8 +153,6 @@ describe("Account profile customization", () => {
     await user.type(screen.getByLabelText("DISPLAY NAME"), "BannerAce");
     await user.clear(screen.getByLabelText("PROFILE DESCRIPTION"));
     await user.type(screen.getByLabelText("PROFILE DESCRIPTION"), "A saved profile.");
-    await user.click(screen.getByTitle("Red"));
-    await user.click(screen.getByRole("button", { name: "Gold Banner" }));
     await user.click(screen.getByRole("button", { name: "SAVE" }));
 
     await waitFor(() => expect(apiFetchMock).toHaveBeenCalledWith("/profile", expect.objectContaining({ method: "PATCH" })));
@@ -162,8 +160,8 @@ describe("Account profile customization", () => {
       body: JSON.stringify({
         username: "BannerAce",
         description: "A saved profile.",
-        avatarId: "avatar-red",
-        bannerId: "banner-gold",
+        avatarId: "avatar-default",
+        bannerId: "banner-default",
       }),
     }));
     await screen.findByRole("button", { name: "EDIT PROFILE" });
@@ -173,9 +171,9 @@ describe("Account profile customization", () => {
 
     expect(await screen.findByRole("heading", { name: "BannerAce" })).toBeInTheDocument();
     expect(screen.getByText("A saved profile.")).toBeInTheDocument();
-    expect(screen.getByAltText("Profile avatar")).toHaveAttribute("src", avatars[1].image_url);
+    expect(screen.getByAltText("Profile avatar")).toHaveAttribute("src", avatars[0].image_url);
     await waitFor(() => expect(screen.getByLabelText("Profile display case")).toHaveStyle({
-      backgroundImage: `url(${banners[1].image_url})`,
+      backgroundImage: `url(${banners[0].image_url})`,
     }));
   });
 });
