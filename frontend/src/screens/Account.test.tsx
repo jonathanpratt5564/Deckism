@@ -29,6 +29,7 @@ function profileResponse(profile: {
   description: string;
   avatarId: string;
   bannerId: string;
+  matchHistory?: unknown[];
 }) {
   return {
     json: async () => ({
@@ -40,6 +41,7 @@ function profileResponse(profile: {
       banner_id: profile.bannerId,
       availableAvatars: avatars,
       availableBanners: banners,
+      matchHistory: profile.matchHistory ?? [],
     }),
   };
 }
@@ -76,6 +78,52 @@ describe("Account profile customization", () => {
     await waitFor(() => expect(screen.getByLabelText("Profile display case")).toHaveStyle({
       backgroundImage: `url(${banners[1].image_url})`,
     }));
+  });
+
+  it("lists saved decks as selectable statistic views", async () => {
+    apiFetchMock.mockImplementation((path: string) => {
+      if (path === "/decks") {
+        return Promise.resolve({ json: async () => ({ decks: [
+          { id: "deck-1", name: "Sukuna Control", cards: [], apCardIds: [] },
+          { id: "deck-2", name: "Yuji Aggro", cards: [], apCardIds: [] },
+        ] }) });
+      }
+      return Promise.resolve(profileResponse({
+        username: "CardMaster",
+        description: "Building a new deck.",
+        avatarId: "avatar-red",
+        bannerId: "banner-gold",
+      }));
+    });
+
+    renderAccount();
+
+    const deckSelect = await screen.findByLabelText("Select deck statistics");
+    expect(deckSelect).toHaveValue("overall");
+    await userEvent.setup().selectOptions(deckSelect, "deck-2");
+    expect(deckSelect).toHaveValue("deck-2");
+  });
+
+  it("shows three matches initially and expands the history on request", async () => {
+    apiFetchMock.mockResolvedValue(profileResponse({
+      username: "CardMaster",
+      description: "Building a new deck.",
+      avatarId: "avatar-red",
+      bannerId: "banner-gold",
+      matchHistory: [
+        { id: "1", opponent: "Player One", result: "win", playedAt: "2026-10-30" },
+        { id: "2", opponent: "Player Two", result: "loss", playedAt: "2026-10-29" },
+        { id: "3", opponent: "Player Three", result: "win", playedAt: "2026-10-28" },
+        { id: "4", opponent: "Player Four", result: "win", playedAt: "2026-10-27" },
+      ],
+    }));
+
+    renderAccount();
+
+    expect(await screen.findByText("VS Player One")).toBeInTheDocument();
+    expect(screen.queryByText("VS Player Four")).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "SHOW MORE" }));
+    expect(screen.getByText("VS Player Four")).toBeInTheDocument();
   });
 
   it("saves selected cosmetics and shows the persisted choices after a reload", async () => {

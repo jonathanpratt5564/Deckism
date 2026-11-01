@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { apiFetch } from "../lib/api";
+import type { Deck } from "../../../shared/src/deck";
 import "./Account.css";
 
 //avatar cosmetic returned by the server
@@ -20,6 +21,15 @@ type ProfileResponse = {
   banner_id: number | string | null;
   availableAvatars: AvatarCosmetic[];
   availableBanners: AvatarCosmetic[];
+  matchHistory?: MatchHistoryEntry[];
+};
+
+type MatchHistoryEntry = {
+  id: string;
+  opponent: string;
+  result: "win" | "loss";
+  playedAt: string;
+  deckId?: string | null;
 };
 
 function Account() {
@@ -44,6 +54,10 @@ function Account() {
   const [savedBanner, setSavedBanner] = useState<AvatarCosmetic | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [decks, setDecks] = useState<Deck[]>([]);
+  const [selectedDeckId, setSelectedDeckId] = useState("overall");
+  const [matchHistory, setMatchHistory] = useState<MatchHistoryEntry[]>([]);
+  const [showAllMatches, setShowAllMatches] = useState(false);
 
   useEffect(() => {
     let isCurrent = true;
@@ -75,6 +89,7 @@ function Account() {
           setSelectedAvatar(profile.avatar.image_url);
         setSelectedBanner(profile.banner);
         setSavedBanner(profile.banner);
+        setMatchHistory(profile.matchHistory ?? []);
       } catch (error) {
         console.error("Could not load account profile:", error);
       }
@@ -84,6 +99,36 @@ function Account() {
     return () => {
       isCurrent = false;
     };
+  }, []);
+
+  const visibleMatchHistory = matchHistory
+    .filter((match) => selectedDeckId === "overall" || match.deckId === selectedDeckId)
+    .slice(0, showAllMatches ? undefined : 3);
+  const hasMoreMatches = matchHistory.filter(
+    (match) => selectedDeckId === "overall" || match.deckId === selectedDeckId,
+  ).length > 3;
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadDecks() {
+      try {
+        const response = await apiFetch("/decks", { signal: controller.signal });
+        const result: { decks?: Deck[] } = await response.json();
+        if (controller.signal.aborted) return;
+        const savedDecks = result.decks ?? [];
+        setDecks(savedDecks);
+        setSelectedDeckId((current) =>
+          current === "overall" || savedDecks.some((deck) => deck.id === current) ? current : "overall",
+        );
+      } catch (error) {
+        // Deck statistics are supplementary; the profile remains usable if they cannot load.
+        if (!controller.signal.aborted) setDecks([]);
+      }
+    }
+
+    void loadDecks();
+    return () => controller.abort();
   }, []);
 
   async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
@@ -257,7 +302,20 @@ function Account() {
           </div>
         </section>
         <section className="account-statistics" aria-labelledby="statistics-title">
-          <h2 id="statistics-title">STATISTICS</h2>
+          <div className="statistics-heading">
+            <h2 id="statistics-title">DECK STATISTICS</h2>
+            <select
+              aria-label="Select deck statistics"
+              value={selectedDeckId}
+              onChange={(event) => {
+                setSelectedDeckId(event.target.value);
+                setShowAllMatches(false);
+              }}
+            >
+              <option value="overall">Overall statistics</option>
+              {decks.map((deck) => <option key={deck.id} value={deck.id}>{deck.name}</option>)}
+            </select>
+          </div>
           <dl className="statistics-grid">
             <div>
               <dt>MATCHES PLAYED</dt>
@@ -272,6 +330,31 @@ function Account() {
               <dd>UNRANKED</dd>
             </div>
           </dl>
+        </section>
+        <section className="account-match-history" aria-labelledby="match-history-title">
+          <h2 id="match-history-title">MATCH HISTORY</h2>
+          {visibleMatchHistory.length === 0 ? (
+            <p className="match-history-empty">No completed matches yet.</p>
+          ) : (
+            <ol className="match-history-list">
+              {visibleMatchHistory.map((match) => (
+                <li key={match.id}>
+                  <span className={`match-result ${match.result}`}>{match.result}</span>
+                  <span>VS {match.opponent}</span>
+                  <time dateTime={match.playedAt}>{new Date(match.playedAt).toLocaleDateString()}</time>
+                </li>
+              ))}
+            </ol>
+          )}
+          {hasMoreMatches && (
+            <button
+              className="match-history-toggle"
+              type="button"
+              onClick={() => setShowAllMatches((current) => !current)}
+            >
+              {showAllMatches ? "SHOW LESS" : "SHOW MORE"}
+            </button>
+          )}
         </section>
       </div>
       <button className="account-home" onClick={() => navigate("/")}>
