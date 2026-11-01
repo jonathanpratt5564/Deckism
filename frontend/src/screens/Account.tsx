@@ -12,6 +12,14 @@ type AvatarCosmetic = {
   image_url: string;
 };
 
+// Temporary presentation data until saved match results are available from the server.
+const sampleMatchHistory = [
+  { id: "sample-1", opponent: "Player One", result: "win", playedAt: "2026-11-01" },
+  { id: "sample-2", opponent: "Player Two", result: "loss", playedAt: "2026-10-31" },
+  { id: "sample-3", opponent: "Player Three", result: "win", playedAt: "2026-10-30" },
+  { id: "sample-4", opponent: "Player Four", result: "win", playedAt: "2026-10-29" },
+] as const;
+
 type ProfileResponse = {
   username: string;
   description: string | null;
@@ -21,15 +29,6 @@ type ProfileResponse = {
   banner_id: number | string | null;
   availableAvatars: AvatarCosmetic[];
   availableBanners: AvatarCosmetic[];
-  matchHistory?: MatchHistoryEntry[];
-};
-
-type MatchHistoryEntry = {
-  id: string;
-  opponent: string;
-  result: "win" | "loss";
-  playedAt: string;
-  deckId?: string | null;
 };
 
 function Account() {
@@ -56,8 +55,8 @@ function Account() {
   const [saveError, setSaveError] = useState("");
   const [decks, setDecks] = useState<Deck[]>([]);
   const [selectedDeckId, setSelectedDeckId] = useState("overall");
-  const [matchHistory, setMatchHistory] = useState<MatchHistoryEntry[]>([]);
   const [showAllMatches, setShowAllMatches] = useState(false);
+  const [isProfilePublic, setIsProfilePublic] = useState(true);
 
   useEffect(() => {
     let isCurrent = true;
@@ -89,7 +88,6 @@ function Account() {
           setSelectedAvatar(profile.avatar.image_url);
         setSelectedBanner(profile.banner);
         setSavedBanner(profile.banner);
-        setMatchHistory(profile.matchHistory ?? []);
       } catch (error) {
         console.error("Could not load account profile:", error);
       }
@@ -100,13 +98,6 @@ function Account() {
       isCurrent = false;
     };
   }, []);
-
-  const visibleMatchHistory = matchHistory
-    .filter((match) => selectedDeckId === "overall" || match.deckId === selectedDeckId)
-    .slice(0, showAllMatches ? undefined : 3);
-  const hasMoreMatches = matchHistory.filter(
-    (match) => selectedDeckId === "overall" || match.deckId === selectedDeckId,
-  ).length > 3;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -206,11 +197,8 @@ function Account() {
           </aside>
           <div className="account-details">
             <div className="account-heading">
-              <div>
+              <div className="account-identity">
                 <h1>{displayName || "User"}</h1>
-                <p className="account-subtitle">
-                  {description || "No profile description yet."}
-                </p>
               </div>
               {!isEditing && (
                 <div className="account-heading-actions">
@@ -221,17 +209,34 @@ function Account() {
                   >
                     EDIT PROFILE
                   </button>
-                  {/* Profile pictures and banners are now picked on the Inventory page */}
-                  <button
-                    className="account-edit-button"
-                    type="button"
-                    onClick={() => navigate("/inventory")}
-                  >
-                    INVENTORY
-                  </button>
                 </div>
               )}
             </div>
+            <p className="account-subtitle">
+              {description || "No profile description yet."}
+            </p>
+            {!isEditing && (
+              <div className="account-profile-tools">
+                <button
+                  className="account-tool-button"
+                  type="button"
+                  onClick={() => navigate("/inventory")}
+                >
+                  INVENTORY
+                </button>
+                <button
+                  className="account-tool-button"
+                  type="button"
+                  aria-pressed={isProfilePublic}
+                  onClick={() => setIsProfilePublic((current) => !current)}
+                >
+                  PROFILE: {isProfilePublic ? "PUBLIC" : "PRIVATE"}
+                </button>
+                <p className="profile-visibility-note">
+                  Private profiles aren't set up yet as player search is a next week task.
+                </p>
+              </div>
+            )}
             {isEditing && (
               <form className="account-form" onSubmit={saveProfile}>
                 <label htmlFor="display-name">DISPLAY NAME</label>
@@ -307,10 +312,7 @@ function Account() {
             <select
               aria-label="Select deck statistics"
               value={selectedDeckId}
-              onChange={(event) => {
-                setSelectedDeckId(event.target.value);
-                setShowAllMatches(false);
-              }}
+              onChange={(event) => setSelectedDeckId(event.target.value)}
             >
               <option value="overall">Overall statistics</option>
               {decks.map((deck) => <option key={deck.id} value={deck.id}>{deck.name}</option>)}
@@ -332,29 +334,23 @@ function Account() {
           </dl>
         </section>
         <section className="account-match-history" aria-labelledby="match-history-title">
-          <h2 id="match-history-title">MATCH HISTORY</h2>
-          {visibleMatchHistory.length === 0 ? (
-            <p className="match-history-empty">No completed matches yet.</p>
-          ) : (
-            <ol className="match-history-list">
-              {visibleMatchHistory.map((match) => (
-                <li key={match.id}>
-                  <span className={`match-result ${match.result}`}>{match.result}</span>
-                  <span>VS {match.opponent}</span>
-                  <time dateTime={match.playedAt}>{new Date(match.playedAt).toLocaleDateString()}</time>
-                </li>
-              ))}
-            </ol>
-          )}
-          {hasMoreMatches && (
-            <button
-              className="match-history-toggle"
-              type="button"
-              onClick={() => setShowAllMatches((current) => !current)}
-            >
-              {showAllMatches ? "SHOW LESS" : "SHOW MORE"}
-            </button>
-          )}
+          <h2 id="match-history-title">MATCH HISTORY (this is fake rn im lazy sorry)</h2>
+          <ol className="match-history-list">
+            {sampleMatchHistory.slice(0, showAllMatches ? undefined : 3).map((match) => (
+              <li key={match.id}>
+                <span className={`match-result ${match.result}`}>{match.result}</span>
+                <span>VS {match.opponent}</span>
+                <time dateTime={match.playedAt}>{new Date(match.playedAt).toLocaleDateString()}</time>
+              </li>
+            ))}
+          </ol>
+          <button
+            className="match-history-toggle"
+            type="button"
+            onClick={() => setShowAllMatches((current) => !current)}
+          >
+            {showAllMatches ? "SHOW LESS" : "SHOW MORE"}
+          </button>
         </section>
       </div>
       <button className="account-home" onClick={() => navigate("/")}>

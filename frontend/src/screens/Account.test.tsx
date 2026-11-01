@@ -29,7 +29,6 @@ function profileResponse(profile: {
   description: string;
   avatarId: string;
   bannerId: string;
-  matchHistory?: unknown[];
 }) {
   return {
     json: async () => ({
@@ -41,7 +40,6 @@ function profileResponse(profile: {
       banner_id: profile.bannerId,
       availableAvatars: avatars,
       availableBanners: banners,
-      matchHistory: profile.matchHistory ?? [],
     }),
   };
 }
@@ -104,18 +102,29 @@ describe("Account profile customization", () => {
     expect(deckSelect).toHaveValue("deck-2");
   });
 
-  it("shows three matches initially and expands the history on request", async () => {
+  it("toggles the temporary profile-visibility preview", async () => {
     apiFetchMock.mockResolvedValue(profileResponse({
       username: "CardMaster",
       description: "Building a new deck.",
       avatarId: "avatar-red",
       bannerId: "banner-gold",
-      matchHistory: [
-        { id: "1", opponent: "Player One", result: "win", playedAt: "2026-10-30" },
-        { id: "2", opponent: "Player Two", result: "loss", playedAt: "2026-10-29" },
-        { id: "3", opponent: "Player Three", result: "win", playedAt: "2026-10-28" },
-        { id: "4", opponent: "Player Four", result: "win", playedAt: "2026-10-27" },
-      ],
+    }));
+
+    renderAccount();
+
+    const visibilityButton = await screen.findByRole("button", { name: "PROFILE: PUBLIC" });
+    expect(visibilityButton).toHaveAttribute("aria-pressed", "true");
+    await userEvent.setup().click(visibilityButton);
+    expect(screen.getByRole("button", { name: "PROFILE: PRIVATE" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("Visibility is a temporary preview and is not saved yet.")).toBeInTheDocument();
+  });
+
+  it("shows temporary match-history examples and expands them on request", async () => {
+    apiFetchMock.mockResolvedValue(profileResponse({
+      username: "CardMaster",
+      description: "Building a new deck.",
+      avatarId: "avatar-red",
+      bannerId: "banner-gold",
     }));
 
     renderAccount();

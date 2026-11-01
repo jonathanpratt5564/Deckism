@@ -336,9 +336,18 @@
   letter-spacing: 0.14rem;
 }
 .account-subtitle {
+  margin: 0.35rem 0 0;
   color: var(--text-2);
 }
+.account-profile-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
 .account-edit-button,
+.account-tool-button,
 .account-save,
 .account-cancel {
   padding: 0.55rem 0.85rem;
@@ -352,9 +361,21 @@
   white-space: nowrap;
 }
 .account-edit-button:hover,
+.account-tool-button:hover,
 .account-cancel:hover {
   color: #fff;
   border-color: var(--red);
+}
+.account-tool-button[aria-pressed="false"] {
+  border-color: var(--red);
+  color: #fff;
+}
+.profile-visibility-note {
+  flex-basis: 100%;
+  margin: 0.15rem 0 0;
+  color: var(--text-2);
+  font-size: 0.75rem;
+  opacity: 0.72;
 }
 .account-form {
   display: flex;
