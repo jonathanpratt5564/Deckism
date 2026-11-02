@@ -3,7 +3,8 @@ services:
     name: deckism
     runtime: node
     plan: free
-    buildCommand: npm ci && npm --prefix frontend ci && npm run build
+    rootDir: server
+    buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
@@ -13,7 +14,5 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
-      - key: VITE_SUPABASE_URL
-        sync: false
-      - key: VITE_SUPABASE_ANON_KEY
+      - key: CLIENT_ORIGIN
         sync: false

@@ -94,6 +94,120 @@
   background: rgba(10, 12, 16, 0.7);
 }
 
+.account-statistics,
+.account-match-history {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-1);
+}
+.statistics-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+}
+.account-statistics h2,
+.account-match-history h2 {
+  margin: 0 0 0.9rem;
+  color: var(--text-2);
+  font: 1rem/1 var(--font-display);
+  letter-spacing: 0.12rem;
+}
+.statistics-heading h2 {
+  margin: 0;
+}
+.statistics-heading select {
+  max-width: 100%;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text-1);
+  background: var(--bg-2);
+  font: 0.72rem var(--font-display);
+  letter-spacing: 0.04rem;
+}
+.statistics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+}
+.statistics-grid > div {
+  min-width: 0;
+  padding: 0 1rem;
+  border-left: 1px solid var(--border);
+}
+.statistics-grid > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.statistics-grid dt {
+  color: var(--text-2);
+  font-size: 0.68rem;
+  letter-spacing: 0.08rem;
+}
+.statistics-grid dd {
+  margin: 0.35rem 0 0;
+  color: var(--text-1);
+  font: 1.15rem/1 var(--font-display);
+  letter-spacing: 0.06rem;
+}
+.match-history-list {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.match-history-list li {
+  display: grid;
+  grid-template-columns: 3.8rem 1fr auto;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--text-2);
+  font-size: 0.78rem;
+  letter-spacing: 0.04rem;
+}
+.match-result {
+  font: 0.78rem var(--font-display);
+  letter-spacing: 0.06rem;
+  text-transform: uppercase;
+}
+.match-result.win { color: #7adf9b; }
+.match-result.loss { color: var(--red); }
+.match-history-list time {
+  color: var(--text-2);
+  font-size: 0.72rem;
+  opacity: 0.75;
+}
+.match-history-empty {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 0.85rem;
+}
+.match-history-toggle {
+  display: block;
+  margin: 0.9rem auto 0;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-2);
+  background: transparent;
+  font: 0.72rem var(--font-display);
+  letter-spacing: 0.06rem;
+  cursor: pointer;
+}
+.match-history-toggle:hover {
+  border-color: var(--red);
+  color: #fff;
+}
+
 .account-banner {
   position: absolute;
   inset: 0;
@@ -222,9 +336,18 @@
   letter-spacing: 0.14rem;
 }
 .account-subtitle {
+  margin: 0.35rem 0 0;
   color: var(--text-2);
 }
+.account-profile-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
 .account-edit-button,
+.account-tool-button,
 .account-save,
 .account-cancel {
   padding: 0.55rem 0.85rem;
@@ -238,9 +361,21 @@
   white-space: nowrap;
 }
 .account-edit-button:hover,
+.account-tool-button:hover,
 .account-cancel:hover {
   color: #fff;
   border-color: var(--red);
+}
+.account-tool-button[aria-pressed="false"] {
+  border-color: var(--red);
+  color: #fff;
+}
+.profile-visibility-note {
+  flex-basis: 100%;
+  margin: 0.15rem 0 0;
+  color: var(--text-2);
+  font-size: 0.75rem;
+  opacity: 0.72;
 }
 .account-form {
   display: flex;
@@ -386,6 +521,24 @@
 }
 
 @media (max-width: 600px) {
+  .statistics-grid > div {
+    padding: 0 0.6rem;
+  }
+  .statistics-grid dt {
+    font-size: 0.6rem;
+  }
+  .statistics-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+  .match-history-list li {
+    grid-template-columns: 3.5rem 1fr;
+    gap: 0.5rem;
+  }
+  .match-history-list time {
+    grid-column: 2;
+  }
   .account-card {
     grid-template-columns: 1fr;
     text-align: center;

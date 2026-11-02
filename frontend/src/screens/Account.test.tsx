@@ -78,7 +78,64 @@ describe("Account profile customization", () => {
     }));
   });
 
-  it("saves selected cosmetics and shows the persisted choices after a reload", async () => {
+  it("lists saved decks as selectable statistic views", async () => {
+    apiFetchMock.mockImplementation((path: string) => {
+      if (path === "/decks") {
+        return Promise.resolve({ json: async () => ({ decks: [
+          { id: "deck-1", name: "Sukuna Control", cards: [], apCardIds: [] },
+          { id: "deck-2", name: "Yuji Aggro", cards: [], apCardIds: [] },
+        ] }) });
+      }
+      return Promise.resolve(profileResponse({
+        username: "CardMaster",
+        description: "Building a new deck.",
+        avatarId: "avatar-red",
+        bannerId: "banner-gold",
+      }));
+    });
+
+    renderAccount();
+
+    const deckSelect = await screen.findByLabelText("Select deck statistics");
+    expect(deckSelect).toHaveValue("overall");
+    await userEvent.setup().selectOptions(deckSelect, "deck-2");
+    expect(deckSelect).toHaveValue("deck-2");
+  });
+
+  it("toggles the temporary profile-visibility preview", async () => {
+    apiFetchMock.mockResolvedValue(profileResponse({
+      username: "CardMaster",
+      description: "Building a new deck.",
+      avatarId: "avatar-red",
+      bannerId: "banner-gold",
+    }));
+
+    renderAccount();
+
+    const visibilityButton = await screen.findByRole("button", { name: "PROFILE: PUBLIC" });
+    expect(visibilityButton).toHaveAttribute("aria-pressed", "true");
+    await userEvent.setup().click(visibilityButton);
+    expect(screen.getByRole("button", { name: "PROFILE: PRIVATE" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("Visibility is a temporary preview and is not saved yet.")).toBeInTheDocument();
+  });
+
+  it("shows temporary match-history examples and expands them on request", async () => {
+    apiFetchMock.mockResolvedValue(profileResponse({
+      username: "CardMaster",
+      description: "Building a new deck.",
+      avatarId: "avatar-red",
+      bannerId: "banner-gold",
+    }));
+
+    renderAccount();
+
+    expect(await screen.findByText("VS Player One")).toBeInTheDocument();
+    expect(screen.queryByText("VS Player Four")).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "SHOW MORE" }));
+    expect(screen.getByText("VS Player Four")).toBeInTheDocument();
+  });
+
+  it("saves profile text while preserving Inventory-selected cosmetics after a reload", async () => {
     const savedProfile = {
       username: "CardMaster",
       description: "Building a new deck.",
@@ -105,8 +162,6 @@ describe("Account profile customization", () => {
     await user.type(screen.getByLabelText("DISPLAY NAME"), "BannerAce");
     await user.clear(screen.getByLabelText("PROFILE DESCRIPTION"));
     await user.type(screen.getByLabelText("PROFILE DESCRIPTION"), "A saved profile.");
-    await user.click(screen.getByTitle("Red"));
-    await user.click(screen.getByRole("button", { name: "Gold Banner" }));
     await user.click(screen.getByRole("button", { name: "SAVE" }));
 
     await waitFor(() => expect(apiFetchMock).toHaveBeenCalledWith("/profile", expect.objectContaining({ method: "PATCH" })));
@@ -114,8 +169,8 @@ describe("Account profile customization", () => {
       body: JSON.stringify({
         username: "BannerAce",
         description: "A saved profile.",
-        avatarId: "avatar-red",
-        bannerId: "banner-gold",
+        avatarId: "avatar-default",
+        bannerId: "banner-default",
       }),
     }));
     await screen.findByRole("button", { name: "EDIT PROFILE" });
@@ -125,9 +180,9 @@ describe("Account profile customization", () => {
 
     expect(await screen.findByRole("heading", { name: "BannerAce" })).toBeInTheDocument();
     expect(screen.getByText("A saved profile.")).toBeInTheDocument();
-    expect(screen.getByAltText("Profile avatar")).toHaveAttribute("src", avatars[1].image_url);
+    expect(screen.getByAltText("Profile avatar")).toHaveAttribute("src", avatars[0].image_url);
     await waitFor(() => expect(screen.getByLabelText("Profile display case")).toHaveStyle({
-      backgroundImage: `url(${banners[1].image_url})`,
+      backgroundImage: `url(${banners[0].image_url})`,
     }));
   });
 });

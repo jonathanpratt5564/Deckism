@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { apiFetch } from "./api";
 
 export const signIn = (email: string, password: string) =>
     supabase.auth.signInWithPassword({ email, password });
@@ -18,4 +19,11 @@ export const signUp = (email: string, password: string, username: string) =>
         options: { data: { username } }
     });
 
-export const signOut = () => supabase.auth.signOut();
+export async function signOut() {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.user.is_anonymous) {
+        // Remove the temporary server-side account before clearing its token.
+        await apiFetch("/guest-account", { method: "DELETE" });
+    }
+    return supabase.auth.signOut();
+}
