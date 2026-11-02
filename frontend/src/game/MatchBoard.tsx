@@ -12,7 +12,6 @@ import type {
 import { EffectPrompt } from "./EffectPrompt";
 import { apAvailable, type Line } from "./localEngine";
 import "../screens/Match.css";
-import { wait } from "@testing-library/user-event/dist/cjs/utils/index.js";
 
 interface Highlights {
   selectedId: string | null;

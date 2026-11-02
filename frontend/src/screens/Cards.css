@@ -1,0 +1,96 @@
+.cards-page {
+  min-height: 100vh;
+  padding: 2rem clamp(1rem, 4vw, 4rem);
+  color: #f5f5f5;
+  background: #101116;
+}
+
+.cards-header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.cards-back {
+  color: #f87171;
+  text-decoration: none;
+}
+
+.cards-header h1 {
+  margin: 0.7rem 0 0.25rem;
+}
+
+.cards-header p,
+.cards-count {
+  color: #a6a7b0;
+}
+
+.cards-search input {
+  width: min(28rem, 80vw);
+  padding: 0.8rem 1rem;
+  border: 1px solid #383943;
+  border-radius: 0.6rem;
+  color: inherit;
+  background: #1b1c23;
+}
+
+.cards-count {
+  margin: 2rem 0 1rem;
+}
+
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 1rem;
+}
+
+.library-card {
+  overflow: hidden;
+  border: 1px solid #30313b;
+  border-radius: 0.75rem;
+  background: #1a1b22;
+}
+
+.library-card > img,
+.library-card-art {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  place-items: center;
+  padding: 1rem;
+  color: #c5c6cf;
+  background: #242630;
+  text-align: center;
+}
+
+.library-card-info {
+  padding: 0.85rem;
+}
+
+.library-card-info > span,
+.library-card-info > p {
+  color: #a6a7b0;
+  font-size: 0.85rem;
+}
+
+.library-card-info h2 {
+  margin: 0.35rem 0;
+  font-size: 1rem;
+}
+
+.library-card-info p {
+  margin: 0.35rem 0 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
