@@ -21,11 +21,17 @@ export function createDeckRouter(service, requireAuth) {
   router.get("/", handle("Could not load decks.", async (req, res) => {
     res.json({ decks: await service.listDecks(req.user.id), maxDecks: MAX_DECKS });
   }));
+  router.get("/:id", handle("Could not load deck.", async (req, res) => {
+    res.json({ deck: await service.getDeck(req.user.id, req.params.id) });
+  }));
   router.post("/", handle("Could not create deck.", async (req, res) => {
     res.status(201).json({ deck: await service.createDeck(req.user.id, req.body) });
   }));
   router.patch("/:id", handle("Could not rename deck.", async (req, res) => {
     res.json({ deck: await service.renameDeck(req.user.id, req.params.id, req.body) });
+  }));
+  router.put("/:id", handle("Could not save deck.", async (req, res) => {
+    res.json({ deck: await service.updateDeckContents(req.user.id, req.params.id, req.body) });
   }));
   router.post("/:id/duplicate", handle("Could not duplicate deck.", async (req, res) => {
     res.status(201).json({ deck: await service.duplicateDeck(req.user.id, req.params.id, req.body) });
