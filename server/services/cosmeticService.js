@@ -63,11 +63,16 @@ export function createCosmeticService(
     if (error) throw new Error(`Could not load gacha prizes: ${error.message}`);
 
     // Keep the pool's order, skip prizes that aren't in the database yet.
+    const cosmeticsBySlug = new Map();
+    for (const cosmetic of data ?? []) {
+      if (!cosmeticsBySlug.has(cosmetic.slug)) {
+        cosmeticsBySlug.set(cosmetic.slug, cosmetic);
+      }
+    }
+
     const prizes = pool
       .map((entry) => {
-        const row = (data ?? []).find(
-          (cosmetic) => cosmetic.slug === entry.slug,
-        );
+        const row = cosmeticsBySlug.get(entry.slug);
         if (!row) return null;
         const cosmetic = toCosmetic(row);
         return {
@@ -125,11 +130,15 @@ export function createCosmeticService(
       if (cosmeticsError)
         throw new Error(`Could not load cosmetics: ${cosmeticsError.message}`);
 
+      const acquiredAtByCosmeticId = new Map();
+      for (const owned of ownedRows ?? []) {
+        if (!acquiredAtByCosmeticId.has(owned.cosmetic_id)) {
+          acquiredAtByCosmeticId.set(owned.cosmetic_id, owned.acquired_at);
+        }
+      }
       const items = (cosmetics ?? []).map((row) => ({
         ...toCosmetic(row),
-        acquiredAt:
-          ownedRows.find((owned) => owned.cosmetic_id === row.id)
-            ?.acquired_at ?? null,
+        acquiredAt: acquiredAtByCosmeticId.get(row.id) ?? null,
       }));
       return { items, equipped };
     },
