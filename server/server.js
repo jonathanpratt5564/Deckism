@@ -13,11 +13,13 @@ import { getProfile, updateProfile } from "./services/profileService.js";
 import { createDeckService } from "./services/deckService.js";
 import { createDeckRouter } from "./services/deckRoutes.js";
 import { createCosmeticService } from "./services/cosmeticService.js";
+import { createPublicProfileService } from "./services/publicProfileService.js";
 import { createGuestAccountCleanup } from "./services/guestAccountCleanup.js";
 
 const app = express();
 const deckService = createDeckService(supabaseAdmin);
 const cosmeticService = createCosmeticService(supabaseAdmin);
+const publicProfileService = createPublicProfileService(supabaseAdmin);
 const guestSocketCounts = new Map();
 const guestAccountCleanup = createGuestAccountCleanup(supabaseAdmin, {
   isOnline: (userId) => (guestSocketCounts.get(userId) ?? 0) > 0,
@@ -32,7 +34,10 @@ async function sweepExpiredGuests() {
   }
 }
 
-const guestCleanupTimer = setInterval(sweepExpiredGuests, GUEST_CLEANUP_INTERVAL_MS);
+const guestCleanupTimer = setInterval(
+  sweepExpiredGuests,
+  GUEST_CLEANUP_INTERVAL_MS,
+);
 guestCleanupTimer.unref?.();
 
 //Allow client calls
@@ -42,7 +47,10 @@ app.use((req, res, next) => {
   if (origin && origin === process.env.CLIENT_ORIGIN) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
+    res.setHeader(
+      "Access-Control-Allow-Methods",
+      "GET, POST, PATCH, DELETE, OPTIONS",
+    );
     res.setHeader(
       "Access-Control-Allow-Headers",
       "Authorization, Content-Type",
@@ -75,7 +83,9 @@ app.get("/me", requireAuth, (req, res) => {
 // Supabase user when they explicitly sign out; disconnects can be temporary.
 app.delete("/guest-account", requireAuth, async (req, res) => {
   if (!req.user.isGuest) {
-    return res.status(403).json({ error: "Only guest accounts can be deleted here." });
+    return res
+      .status(403)
+      .json({ error: "Only guest accounts can be deleted here." });
   }
 
   try {
@@ -135,9 +145,16 @@ app.post("/gacha/roll", requireAuth, async (req, res) => {
     sendError(res, error, "Could not roll the gacha.");
   }
 });
+//Any player's public profile: name, description, and equipped cosmetics (no email)
+app.get("/users/:userId/profile", requireAuth, async (req, res) => {
+  try {
+    res.json(await publicProfileService.getPublicProfile(req.params.userId));
+  } catch (error) {
+    sendError(res, error, "Could not load player profile.");
+  }
+});
 //For getting profile info ie. username, avatar, avalible cosmetics (owned) etc
 app.get("/profile", requireAuth, async (req, res) => {
-  res.setHeader("Cache-Control", "no-store");
   try {
     const profile = await getProfile(req.user.id);
     res.json(profile);
@@ -230,12 +247,6 @@ const matchService = new MatchService(
   {
     createGameState: createInitialGame,
     processGameAction,
-    awardMatchPoints: (matchId, playerId, points) =>
-      supabaseAdmin.rpc("award_match_points", {
-        p_match_id: matchId,
-        p_player_id: playerId,
-        p_points: points,
-      }),
   },
 ); //Create and process authoritative game state for each match.
 
@@ -468,14 +479,10 @@ io.on("connection", (socket) => {
   registerMatchActionHandler(socket, matchService);
 
   //End the match early when a player concedes
-  socket.on("match:forfeit", async (callback) => {
+  socket.on("match:forfeit", (callback) => {
     try {
-      const match = await matchService.forfeitUser(socket.user.id);
-      const gameView = matchService.getPlayerGameView(
-        matchService.matches.get(match.id),
-        socket.user.id,
-      );
-      reply(callback, { ok: true, match, gameView });
+      const match = matchService.forfeitUser(socket.user.id);
+      reply(callback, { ok: true, match });
     } catch (error) {
       reply(callback, {
         ok: false,
@@ -537,7 +544,10 @@ io.on("connection", (socket) => {
     matchService.leaveSocket(socket.id);
     matchService.leaveRematchSocket(socket.id);
     if (socket.user.isGuest) {
-      const remaining = Math.max(0, (guestSocketCounts.get(socket.user.id) ?? 1) - 1);
+      const remaining = Math.max(
+        0,
+        (guestSocketCounts.get(socket.user.id) ?? 1) - 1,
+      );
       if (remaining === 0) guestSocketCounts.delete(socket.user.id);
       else guestSocketCounts.set(socket.user.id, remaining);
 
