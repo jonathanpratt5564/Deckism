@@ -1,4 +1,5 @@
 import { MAX_DECKS } from "../../shared/src/deckLimits.ts";
+import { cardsById } from "../../shared/src/cards/index.ts";
 
 const columns = "id, name, cards, ap_card_ids, created_at, slot";
 function toDeck(row) {
@@ -48,6 +49,14 @@ export function createDeckService(database) {
       if (error) throw new Error(`Could not load decks: ${error.message}`);
       return (data ?? []).map(toDeck);
     },
+    async getDeck(userId, deckId) {
+      validateId(deckId);
+      const { data, error } = await database.from("decks").select(columns)
+        .eq("user_id", userId).eq("id", deckId).maybeSingle();
+      if (error) throw new Error(`Could not load deck: ${error.message}`);
+      if (!data) throw notFound();
+      return toDeck(data);
+    },
     async createDeck(userId, input) {
       const name = validateName(input);
       // New decks are empty drafts. Ownership and contents come from the server.
@@ -59,6 +68,44 @@ export function createDeckService(database) {
       const { data, error } = await database.from("decks").update({ name })
         .eq("user_id", userId).eq("id", deckId).select(columns).maybeSingle();
       if (error) throw new Error(`Could not rename deck: ${error.message}`);
+      if (!data) throw notFound();
+      return toDeck(data);
+    },
+    async updateDeckContents(userId, deckId, input) {
+      validateId(deckId);
+      if (!Array.isArray(input?.cards) || !Array.isArray(input?.apCardIds)) {
+        throw Object.assign(new Error("Deck cards and AP cards must be arrays."), { status: 400 });
+      }
+
+      let totalCards = 0;
+      const quantities = new Map();
+      for (const entry of input.cards) {
+        const card = typeof entry?.cardId === "string" && Object.hasOwn(cardsById, entry.cardId)
+          ? cardsById[entry.cardId]
+          : undefined;
+        if (!card || card.type === "AP" ||
+            !Number.isSafeInteger(entry.quantity) || entry.quantity < 1 || entry.quantity > 4) {
+          throw Object.assign(new Error("Deck contains an invalid card or quantity."), { status: 400 });
+        }
+        const quantity = (quantities.get(entry.cardId) ?? 0) + entry.quantity;
+        if (quantity > 4) {
+          throw Object.assign(new Error(`Maximum 4 copies of ${entry.cardId}.`), { status: 400 });
+        }
+        quantities.set(entry.cardId, quantity);
+        totalCards += entry.quantity;
+      }
+      if (totalCards > 50) {
+        throw Object.assign(new Error("A deck cannot contain more than 50 cards."), { status: 400 });
+      }
+      if (input.apCardIds.length > 3 || input.apCardIds.some((id) =>
+        typeof id !== "string" || !Object.hasOwn(cardsById, id) || cardsById[id].type !== "AP")) {
+        throw Object.assign(new Error("Deck contains invalid AP cards."), { status: 400 });
+      }
+
+      const { data, error } = await database.from("decks")
+        .update({ cards: input.cards, ap_card_ids: input.apCardIds })
+        .eq("user_id", userId).eq("id", deckId).select(columns).maybeSingle();
+      if (error) throw new Error(`Could not save deck: ${error.message}`);
       if (!data) throw notFound();
       return toDeck(data);
     },
