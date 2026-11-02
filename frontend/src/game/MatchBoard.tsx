@@ -391,6 +391,8 @@ interface MatchBoardProps {
   finishedActions?: ReactNode;
   completed?: boolean;
   result?: MatchOutcome;
+  reward?: import("../../../shared/src/match").MatchGameView["reward"];
+  currentBalance?: number | null;
 }
 
 export interface MatchOutcome {
@@ -415,9 +417,12 @@ export function MatchBoard({
   finishedActions,
   completed = false,
   result,
+  reward,
+  currentBalance,
 }: MatchBoardProps) {
   const [confirmConcede, setConfirmConcede] = useState(false);
   const [resultDismissed, setResultDismissed] = useState(false);
+  const displayedBalance = currentBalance ?? reward?.balance ?? null;
   const [sidelineOf, setSidelineOf] = useState<"you" | "opponent" | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -1007,6 +1012,32 @@ export function MatchBoard({
                   : "Game over"}
             </div>
             <p className="result-detail">{result.detail}</p>
+            {reward && (
+              <div className="result-reward">
+                <span className="result-reward-balance">
+                  <span className="result-coin" aria-hidden="true">S</span>{" "}
+                  Reward earned: {reward.points} schmeckles
+                </span>
+                <span
+                  className="result-reward-breakdown"
+                  tabIndex={0}
+                  aria-label={`Reward calculation: ${reward.outcome}, ${reward.endingRound} rounds, ${reward.modeRate} schmeckles per round, capped at ${reward.modeCap}.`}
+                >
+                  How was this calculated?
+                  <span className="result-reward-tooltip" role="tooltip">
+                    {reward.wasConceded && reward.endingRound <= 1
+                      ? "Round 1 concession: both players earn 0 schmeckles."
+                      : `${reward.modeRate} ${reward.mode === "private" ? "custom lobby" : reward.mode} schmeckles per round x ${reward.endingRound} rounds, capped at ${reward.modeCap} = ${reward.victorySchmeckles} victory schmeckles. ${reward.outcome === "defeat" ? `Defeat reward: floor(${reward.victorySchmeckles} x 75%) = ${reward.points} schmeckles.` : `Victory reward: ${reward.points} schmeckles.`}`}
+                  </span>
+                </span>
+              </div>
+            )}
+            {displayedBalance !== null && (
+              <div className="result-reward-current-balance">
+                Current balance: <span className="result-coin" aria-hidden="true">S</span>{" "}
+                {displayedBalance.toLocaleString()} schmeckles
+              </div>
+            )}
             {finishedActions}
             <button
               className="mbtn ghost"

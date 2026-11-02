@@ -5,6 +5,7 @@ import { getLegalGameActions } from "../../../engine/src/legalActions";
 import { MatchBoard, type MatchOutcome } from "../game/MatchBoard";
 import type { MatchView, MatchPrompt, SideView } from "../game/matchView";
 import { createPracticeMatch, performAction, pendingEffect } from "../game/localEngine";
+import { fetchPointsBalance } from "../lib/points";
 import {
     socket,
     type MatchActionReply,
@@ -64,6 +65,43 @@ function outcomeFor(match: ServerMatchState, view: MatchGameView): MatchOutcome 
     return { outcome: won ? "victory" : "defeat", detail: won ? winText : loseText };
 }
 
+function fallbackRewardFor(
+    match: ServerMatchState,
+    view: MatchGameView,
+): NonNullable<MatchGameView["reward"]> | undefined {
+    const result = match.result;
+    const player = match.players.find((entry) => entry.username === view.you.name);
+    if (!result || !player || !result.winnerId) return undefined;
+
+    const outcome = player.id === result.winnerId ? "victory" : "defeat";
+    const rates = { ranked: 20, casual: 10, tournament: 1, private: 1 } as const;
+    const caps = { ranked: 200, casual: 100, tournament: 10, private: 10 } as const;
+    const mode = match.matchType;
+    const modeRate = rates[mode];
+    const modeCap = caps[mode];
+    const endingRound = Math.max(0, match.round);
+    const victorySchmeckles = Math.min(endingRound * modeRate, modeCap);
+    const wasConceded = result.reason !== "life";
+    const points = wasConceded && endingRound <= 1
+        ? 0
+        : outcome === "victory"
+          ? victorySchmeckles
+          : Math.floor(victorySchmeckles * 0.75);
+
+    return {
+        points,
+        balance: null,
+        mode,
+        modeRate,
+        modeCap,
+        endingRound,
+        victorySchmeckles,
+        outcome,
+        defeatRate: 0.75,
+        wasConceded,
+    };
+}
+
 
 function Match() {
     const navigate = useNavigate();
@@ -80,8 +118,18 @@ function Match() {
     const [opponentRequestedRematch, setOpponentRequestedRematch] = useState(false);
     const [showDrawPhase, setShowDrawPhase] = useState(false);
     const [events, setEvents] = useState<string[]>([]);
+    const [currentBalance, setCurrentBalance] = useState<number | null>(null);
     const inFlight = useRef(false);
     const activeMatchId = useRef(matchId);
+
+    useEffect(() => {
+        if (serverMatch?.status !== "completed") return;
+        let current = true;
+        fetchPointsBalance()
+            .then((balance) => { if (current) setCurrentBalance(balance); })
+            .catch((error: unknown) => console.error("Could not load final schmeckles balance:", error));
+        return () => { current = false; };
+    }, [serverMatch?.id, serverMatch?.status]);
 
     useEffect(() => {
         activeMatchId.current = matchId;
@@ -214,7 +262,10 @@ function Match() {
         setServerError("");
         socket.emit("match:forfeit", (reply: MatchReply) => {
             setForfeiting(false);
-            if (reply.ok && reply.match) setServerMatch(reply.match);
+            if (reply.ok && reply.match) {
+                setServerMatch(reply.match);
+                if (reply.gameView) setServerView(reply.gameView);
+            }
             else setServerError(reply.error ?? "Could not forfeit match.");
         });
     }
@@ -353,6 +404,7 @@ function Match() {
                 </main>
             </div>
         );
+    const displayReward = serverView.reward ?? fallbackRewardFor(serverMatch, serverView);
     const setup = (
         <>
             {serverView.canChooseFirstPlayer && (
@@ -424,6 +476,8 @@ function Match() {
             extraActions={setup}
             completed={serverMatch.status === "completed"}
             result={outcomeFor(serverMatch, serverView)}
+            reward={displayReward}
+            currentBalance={currentBalance}
             finishedActions={rematch}
         />
     );
