@@ -7,7 +7,7 @@ export async function getProfile(userId) {
   //Get the user's profile, including the IDs of their selected cosmetics
   const { data: profile, error: profileError } = await supabaseAdmin
     .from("profiles")
-    .select("id, username, description, avatar_id, banner_id")
+    .select("id, username, description, avatar_id, banner_id, points_balance")
     .eq("id", userId)
     .single();
 

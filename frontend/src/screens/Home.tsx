@@ -1,5 +1,6 @@
 import { useState , useEffect} from 'react'
 import { useNavigate } from 'react-router-dom'
+import { fetchPointsBalance } from "../lib/points";
 import "./Home.css"
 
 const menuItems = [
@@ -17,11 +18,19 @@ function Home({ onLogout } : {onLogout: () => void}) {
     const navigate = useNavigate();
     const [showSplash, setShowSplash] = useState(true);
     const [activeItem, setActiveItem] = useState(0);
+    const [pointsBalance, setPointsBalance] = useState<number | null>(null);
     const activeMenuItem = menuItems[activeItem];
 
     useEffect(() => {
         const timer = setTimeout(() => setShowSplash(false), 2400);
         return () => clearTimeout(timer);
+    }, []);
+    useEffect(() => {
+        let current = true;
+        fetchPointsBalance()
+            .then((balance) => { if (current) setPointsBalance(balance); })
+            .catch((error: unknown) => console.error("Could not load points balance:", error));
+        return () => { current = false; };
     }, []);
     if (showSplash) {
         return (
@@ -51,7 +60,16 @@ function Home({ onLogout } : {onLogout: () => void}) {
                                 }
                                 navigate(item.path);
                                 }
-                            }> {item.label}
+                            }>
+                            {item.label === "STORE" ? (
+                                <span className="store-button-content">
+                                    <span>{item.label}</span>
+                                    <span className="points-amount" aria-label={`${pointsBalance ?? "Loading"} schmeckles`}>
+                                        <span className="points-coin" aria-hidden="true">S</span>
+                                        {pointsBalance?.toLocaleString() ?? "—"}
+                                    </span>
+                                </span>
+                            ) : item.label}
                         </button>
                         ))}
                 </div>

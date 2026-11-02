@@ -105,3 +105,34 @@
   background: linear-gradient(90deg, rgba(225, 29, 42, 0.28),rgba(225, 29, 42, 0.05) );
   transform: scale(1.12);
 }
+
+.store-button-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+}
+
+.points-amount {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--text-1);
+  font-size: 0.88em;
+  letter-spacing: 0.04rem;
+}
+
+.points-coin {
+  display: inline-grid;
+  width: 1.15rem;
+  height: 1.15rem;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  color: #f2c66d;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  vertical-align: middle;
+  transform: translateY(-0.04em);
+}

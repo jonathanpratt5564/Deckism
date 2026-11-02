@@ -82,7 +82,7 @@ import { createGame } from "../../engine/src/game.ts";
 import { processGameAction } from "../../engine/src/actionProcessor.ts";
 import { resolveCardEffects } from "../../engine/src/effectResolver.ts";
 
-function abilityFixture() {
+function abilityFixture({ awardMatchPoints, matchType = "private" } = {}) {
   const game = createGame([], []);
   game.activePlayer = "player1";
   game.firstPlayer = "player1";
@@ -130,11 +130,15 @@ function abilityFixture() {
   drawn.location = game.player1.deck;
   game.player1.deck.push(drawn);
   resolveCardEffects(game, "player1", source, "onPlay");
-  const service = new MatchService(null, 1000, { createGameState: () => game, processGameAction });
+  const service = new MatchService(null, 1000, {
+    createGameState: () => game,
+    processGameAction,
+    awardMatchPoints,
+  });
   const publicMatch = service.createMatchForPlayers([
     { id: "one", username: "One", socketIds: [] },
     { id: "two", username: "Two", socketIds: [] },
-  ]);
+  ], matchType);
   return { service, match: service.matches.get(publicMatch.id) };
 }
 
@@ -185,4 +189,65 @@ it("completes the match and releases its players after lethal combat", async () 
   expect(match.result).toEqual({ winnerId: "one", loserId: "two", reason: "life" });
   expect(service.userMatch.has("one")).toBe(false);
   expect(service.userMatch.has("two")).toBe(false);
+});
+
+it("adds round-based schmeckles to both balances once when a match completes", async () => {
+  const balances = new Map([["one", 0], ["two", 0]]);
+  const awarded = new Set();
+  const awardCalls = [];
+  const awardMatchPoints = async (matchId, playerId, points) => {
+    awardCalls.push({ matchId, playerId, points });
+    const key = `${matchId}:${playerId}`;
+    const isNewAward = !awarded.has(key);
+    if (isNewAward) {
+      awarded.add(key);
+      balances.set(playerId, balances.get(playerId) + points);
+    }
+    return {
+      data: [{ awarded: isNewAward, points_balance: balances.get(playerId) }],
+      error: null,
+    };
+  };
+  const { service, match } = abilityFixture({
+    awardMatchPoints,
+    matchType: "ranked",
+  });
+  match.gameState.effects = undefined;
+  match.gameState.gamePhase = "attackFirstPlayer";
+  match.gameState.round = 4;
+  const attackRequest = {
+    matchId: match.id,
+    requestId: "award-attack",
+    expectedVersion: 0,
+    action: { type: "attack", instanceId: "source" },
+  };
+  const damageRequest = {
+    matchId: match.id,
+    requestId: "award-damage",
+    expectedVersion: 1,
+    action: { type: "resolveEffect", choice: { targetInstanceIds: [] } },
+  };
+
+  await service.processPlayerAction("one", attackRequest);
+  const completion = await service.processPlayerAction("two", damageRequest);
+
+  expect(completion.ok).toBe(true);
+  expect(awardCalls).toHaveLength(2);
+  expect(balances).toEqual(new Map([["one", 80], ["two", 60]]));
+  expect(service.getPlayerGameView(match, "one").reward).toMatchObject({
+    points: 80,
+    balance: 80,
+    endingRound: 4,
+    outcome: "victory",
+  });
+  expect(service.getPlayerGameView(match, "two").reward).toMatchObject({
+    points: 60,
+    balance: 60,
+    endingRound: 4,
+    outcome: "defeat",
+  });
+
+  await service.processPlayerAction("two", damageRequest);
+  expect(awardCalls).toHaveLength(2);
+  expect(balances).toEqual(new Map([["one", 80], ["two", 60]]));
 });

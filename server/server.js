@@ -99,6 +99,7 @@ app.post("/gacha/roll", requireAuth, async (req, res) => {
 });
 //For getting profile info ie. username, avatar, avalible cosmetics (owned) etc
 app.get("/profile", requireAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
   try {
     const profile = await getProfile(req.user.id);
     res.json(profile);
@@ -191,6 +192,12 @@ const matchService = new MatchService(
   {
     createGameState: createInitialGame,
     processGameAction,
+    awardMatchPoints: (matchId, playerId, points) =>
+      supabaseAdmin.rpc("award_match_points", {
+        p_match_id: matchId,
+        p_player_id: playerId,
+        p_points: points,
+      }),
   },
 ); //Create and process authoritative game state for each match.
 
@@ -416,10 +423,14 @@ io.on("connection", (socket) => {
   registerMatchActionHandler(socket, matchService);
 
   //End the match early when a player concedes
-  socket.on("match:forfeit", (callback) => {
+  socket.on("match:forfeit", async (callback) => {
     try {
-      const match = matchService.forfeitUser(socket.user.id);
-      reply(callback, { ok: true, match });
+      const match = await matchService.forfeitUser(socket.user.id);
+      const gameView = matchService.getPlayerGameView(
+        matchService.matches.get(match.id),
+        socket.user.id,
+      );
+      reply(callback, { ok: true, match, gameView });
     } catch (error) {
       reply(callback, {
         ok: false,
