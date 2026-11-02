@@ -32,7 +32,11 @@ export async function authenticate(token) {
 
   if (error || !profile?.username) throw new Error("no profile");
 
-  return { id: profile.id, username: profile.username };
+  return {
+    id: profile.id,
+    username: profile.username,
+    isGuest: payload.is_anonymous === true,
+  };
 }
 
 //Express middleware for HTTP routes

@@ -13,10 +13,27 @@ import { getProfile, updateProfile } from "./services/profileService.js";
 import { createDeckService } from "./services/deckService.js";
 import { createDeckRouter } from "./services/deckRoutes.js";
 import { createCosmeticService } from "./services/cosmeticService.js";
+import { createGuestAccountCleanup } from "./services/guestAccountCleanup.js";
 
 const app = express();
 const deckService = createDeckService(supabaseAdmin);
 const cosmeticService = createCosmeticService(supabaseAdmin);
+const guestSocketCounts = new Map();
+const guestAccountCleanup = createGuestAccountCleanup(supabaseAdmin, {
+  isOnline: (userId) => (guestSocketCounts.get(userId) ?? 0) > 0,
+});
+const GUEST_CLEANUP_INTERVAL_MS = 15 * 60 * 1000;
+
+async function sweepExpiredGuests() {
+  try {
+    await guestAccountCleanup.sweep();
+  } catch (error) {
+    console.error("Guest account cleanup failed:", error);
+  }
+}
+
+const guestCleanupTimer = setInterval(sweepExpiredGuests, GUEST_CLEANUP_INTERVAL_MS);
+guestCleanupTimer.unref?.();
 
 //Allow client calls
 app.use((req, res, next) => {
@@ -46,8 +63,29 @@ const io = new Server(server, {
   cors: { origin: process.env.CLIENT_ORIGIN },
 });
 
+app.get("/api/health", (_req, res) => {
+  res.status(200).json({ status: "ok" });
+});
+
 app.get("/me", requireAuth, (req, res) => {
   res.json(req.user);
+});
+
+// Guest accounts are temporary. Delete only the authenticated guest's own
+// Supabase user when they explicitly sign out; disconnects can be temporary.
+app.delete("/guest-account", requireAuth, async (req, res) => {
+  if (!req.user.isGuest) {
+    return res.status(403).json({ error: "Only guest accounts can be deleted here." });
+  }
+
+  try {
+    lobbyService.leaveAccount(req.user.id);
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(req.user.id);
+    if (error) throw error;
+    res.sendStatus(204);
+  } catch (error) {
+    sendError(res, error, "Could not delete guest account.");
+  }
 });
 
 app.use("/decks", createDeckRouter(deckService, requireAuth));
@@ -203,6 +241,13 @@ function reply(callback, result) {
 
 //Io listens and connects users
 io.on("connection", (socket) => {
+  if (socket.user.isGuest) {
+    guestSocketCounts.set(
+      socket.user.id,
+      (guestSocketCounts.get(socket.user.id) ?? 0) + 1,
+    );
+    void guestAccountCleanup.markOnline(socket.user);
+  }
   console.log(`${socket.user.username} connected`);
 
   //Create lobby
@@ -480,10 +525,35 @@ io.on("connection", (socket) => {
     lobbyService.leaveLobby(socket.id);
     matchService.leaveSocket(socket.id);
     matchService.leaveRematchSocket(socket.id);
+    if (socket.user.isGuest) {
+      const remaining = Math.max(0, (guestSocketCounts.get(socket.user.id) ?? 1) - 1);
+      if (remaining === 0) guestSocketCounts.delete(socket.user.id);
+      else guestSocketCounts.set(socket.user.id, remaining);
+
+      // Allow a quick reconnect to reuse the account before starting its offline window.
+      setTimeout(() => {
+        if (!guestSocketCounts.has(socket.user.id)) {
+          void guestAccountCleanup.markOffline(socket.user);
+        }
+      }, 2000).unref?.();
+    }
     console.log(`${socket.user.username} disconnected`);
   });
 });
 
-server.listen(3000, () => {
-  console.log("listening on port 3000");
-});
+async function startServer() {
+  try {
+    // Mark guests left online by a prior process as offline after a restart.
+    await guestAccountCleanup.markUntrackedGuestsOffline();
+    await sweepExpiredGuests();
+  } catch (error) {
+    console.error("Could not initialize guest account cleanup:", error);
+  }
+
+  const port = Number(process.env.PORT) || 3000;
+  server.listen(port, "0.0.0.0", () => {
+    console.log(`listening on port ${port}`);
+  });
+}
+
+void startServer();
