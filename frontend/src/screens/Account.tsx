@@ -14,10 +14,30 @@ type AvatarCosmetic = {
 
 // Temporary presentation data until saved match results are available from the server.
 const sampleMatchHistory = [
-  { id: "sample-1", opponent: "Player One", result: "win", playedAt: "2026-11-01" },
-  { id: "sample-2", opponent: "Player Two", result: "loss", playedAt: "2026-10-31" },
-  { id: "sample-3", opponent: "Player Three", result: "win", playedAt: "2026-10-30" },
-  { id: "sample-4", opponent: "Player Four", result: "win", playedAt: "2026-10-29" },
+  {
+    id: "sample-1",
+    opponent: "Player One",
+    result: "win",
+    playedAt: "2026-11-01",
+  },
+  {
+    id: "sample-2",
+    opponent: "Player Two",
+    result: "loss",
+    playedAt: "2026-10-31",
+  },
+  {
+    id: "sample-3",
+    opponent: "Player Three",
+    result: "win",
+    playedAt: "2026-10-30",
+  },
+  {
+    id: "sample-4",
+    opponent: "Player Four",
+    result: "win",
+    playedAt: "2026-10-29",
+  },
 ] as const;
 
 type ProfileResponse = {
@@ -104,13 +124,18 @@ function Account() {
 
     async function loadDecks() {
       try {
-        const response = await apiFetch("/decks", { signal: controller.signal });
+        const response = await apiFetch("/decks", {
+          signal: controller.signal,
+        });
         const result: { decks?: Deck[] } = await response.json();
         if (controller.signal.aborted) return;
         const savedDecks = result.decks ?? [];
         setDecks(savedDecks);
         setSelectedDeckId((current) =>
-          current === "overall" || savedDecks.some((deck) => deck.id === current) ? current : "overall",
+          current === "overall" ||
+          savedDecks.some((deck) => deck.id === current)
+            ? current
+            : "overall",
         );
       } catch (error) {
         // Deck statistics are supplementary; the profile remains usable if they cannot load.
@@ -171,15 +196,15 @@ function Account() {
     <main className="account-screen">
       <div className="account-content">
         <section className="account-card">
-          <div
-            className="account-banner"
-            aria-hidden="true"
-            style={
-              selectedBanner
-                ? { backgroundImage: `url(${selectedBanner.image_url})` }
-                : undefined
-            }
-          />
+          <div className="account-banner" aria-hidden="true">
+            {selectedBanner && (
+              <img
+                className="banner-img"
+                src={selectedBanner.image_url}
+                alt=""
+              />
+            )}
+          </div>
           <aside className="account-profile-aside">
             <div className="account-avatar">
               {selectedAvatar ? (
@@ -233,7 +258,8 @@ function Account() {
                   PROFILE: {isProfilePublic ? "PUBLIC" : "PRIVATE"}
                 </button>
                 <p className="profile-visibility-note">
-                  Private profiles aren't set up yet as player search is a next week task.
+                  Private profiles aren't set up yet as player search is a next
+                  week task.
                 </p>
               </div>
             )}
@@ -286,12 +312,15 @@ function Account() {
         <section
           className="account-display-case"
           aria-label="Profile display case"
-          style={
-            selectedBanner
-              ? { backgroundImage: `url(${selectedBanner.image_url})` }
-              : undefined
-          }
         >
+          {selectedBanner && (
+            <img
+              className="banner-img"
+              src={selectedBanner.image_url}
+              alt=""
+              aria-hidden="true"
+            />
+          )}
           <div className="favorite-card-area">
             <div
               className="favorite-card-slot"
@@ -306,7 +335,10 @@ function Account() {
             />
           </div>
         </section>
-        <section className="account-statistics" aria-labelledby="statistics-title">
+        <section
+          className="account-statistics"
+          aria-labelledby="statistics-title"
+        >
           <div className="statistics-heading">
             <h2 id="statistics-title">DECK STATISTICS</h2>
             <select
@@ -315,7 +347,11 @@ function Account() {
               onChange={(event) => setSelectedDeckId(event.target.value)}
             >
               <option value="overall">Overall statistics</option>
-              {decks.map((deck) => <option key={deck.id} value={deck.id}>{deck.name}</option>)}
+              {decks.map((deck) => (
+                <option key={deck.id} value={deck.id}>
+                  {deck.name}
+                </option>
+              ))}
             </select>
           </div>
           <dl className="statistics-grid">
@@ -333,16 +369,27 @@ function Account() {
             </div>
           </dl>
         </section>
-        <section className="account-match-history" aria-labelledby="match-history-title">
-          <h2 id="match-history-title">MATCH HISTORY (this is fake rn im lazy sorry)</h2>
+        <section
+          className="account-match-history"
+          aria-labelledby="match-history-title"
+        >
+          <h2 id="match-history-title">
+            MATCH HISTORY (this is fake rn im lazy sorry)
+          </h2>
           <ol className="match-history-list">
-            {sampleMatchHistory.slice(0, showAllMatches ? undefined : 3).map((match) => (
-              <li key={match.id}>
-                <span className={`match-result ${match.result}`}>{match.result}</span>
-                <span>VS {match.opponent}</span>
-                <time dateTime={match.playedAt}>{new Date(match.playedAt).toLocaleDateString()}</time>
-              </li>
-            ))}
+            {sampleMatchHistory
+              .slice(0, showAllMatches ? undefined : 3)
+              .map((match) => (
+                <li key={match.id}>
+                  <span className={`match-result ${match.result}`}>
+                    {match.result}
+                  </span>
+                  <span>VS {match.opponent}</span>
+                  <time dateTime={match.playedAt}>
+                    {new Date(match.playedAt).toLocaleDateString()}
+                  </time>
+                </li>
+              ))}
           </ol>
           <button
             className="match-history-toggle"
