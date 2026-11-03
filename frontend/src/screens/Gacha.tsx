@@ -1,53 +1,80 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import PackOpening from "../components/PackOpening";
+import { RARITIES, rarityLabel, typeLabel } from "../lib/cosmetics";
 import {
-  fetchGacha,
-  rarityLabel,
-  rollGacha,
-  typeLabel,
-  type GachaPrize,
-} from "../lib/cosmetics";
+  fetchPacks,
+  openPack,
+  percent,
+  timeLeft,
+  type GachaPack,
+  type PackItem,
+  type PulledCard,
+} from "../lib/gacha";
 import "../components/CosmeticInventory.css"; // rarity colors
 import "./Gacha.css";
 
-type RollState =
-  | { stage: "idle" }
-  | { stage: "rolling" }
-  | { stage: "revealed"; prize: GachaPrize; duplicate: boolean };
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function PrizeImage({ prize }: { prize: GachaPrize }) {
+function ItemTile({
+  item,
+  large = false,
+}: {
+  item: PackItem;
+  large?: boolean;
+}) {
   const [broken, setBroken] = useState(false);
-  if (!prize.imageUrl || broken)
-    return (
-      <span className="gacha-fallback" aria-hidden="true">
-        {prize.name.charAt(0)}
+  return (
+    <li
+      className={`gacha-item rarity-${item.rarity}` + (large ? " large" : "")}
+      title={`${item.name} (${rarityLabel(item.rarity)})`}
+    >
+      <div className="gacha-item-art">
+        {item.imageUrl && !broken ? (
+          <img
+            src={item.imageUrl}
+            alt=""
+            loading="lazy"
+            onError={() => setBroken(true)}
+          />
+        ) : (
+          <span className="gacha-item-fallback" aria-hidden="true">
+            {item.name.charAt(0)}
+          </span>
+        )}
+        {item.rarity === "legendary" && (
+          <span className="foil" aria-hidden="true" />
+        )}
+        {item.isFeatured && <span className="gacha-rate-up">RATE UP</span>}
+      </div>
+      <span className="gacha-item-name">{item.name}</span>
+      <span className="gacha-item-meta">
+        <span className="gacha-item-rarity">{rarityLabel(item.rarity)}</span> ·{" "}
+        {typeLabel(item.type)}
       </span>
-    );
-  return <img src={prize.imageUrl} alt="" onError={() => setBroken(true)} />;
+    </li>
+  );
 }
 
-// 0.123 -> "12.3%", 1 -> "100%"
-const percent = (chance: number) => `${Math.round(chance * 1000) / 10}%`;
-
-// Free gacha: roll for a random cosmetic from the prize pool.
-// `revealDelayMs` is how long the capsule shakes before the prize shows (0 in tests).
-export default function Gacha({
-  revealDelayMs = 1400,
-}: {
-  revealDelayMs?: number;
-}) {
+// The gacha: pick a pack, see what's in it and your pity, and open 1 or 10 cards.
+// `openingSpeed` is passed to the pack animation (tests use 0 to skip waiting).
+export default function Gacha({ openingSpeed = 1 }: { openingSpeed?: number }) {
   const navigate = useNavigate();
-  const [prizes, setPrizes] = useState<GachaPrize[] | null>(null);
-  const [roll, setRoll] = useState<RollState>({ stage: "idle" });
+  const [packs, setPacks] = useState<GachaPack[] | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  // `pull` counts openings so "Open again" always restarts the animation.
+  const [opening, setOpening] = useState<{
+    pull: number;
+    pack: GachaPack;
+    count: number;
+    cards: PulledCard[];
+  } | null>(null);
 
   useEffect(() => {
     let isCurrent = true;
-    fetchGacha()
+    fetchPacks()
       .then((list) => {
-        if (isCurrent) setPrizes(list);
+        if (isCurrent) setPacks(list);
       })
       .catch((loadError: unknown) => {
         if (isCurrent)
@@ -62,139 +89,264 @@ export default function Gacha({
     };
   }, []);
 
-  async function doRoll() {
+  const pack =
+    packs?.find((entry) => entry.id === selectedId) ?? packs?.[0] ?? null;
+
+  async function open(target: GachaPack, count: number) {
+    setBusy(true);
     setError("");
-    setRoll({ stage: "rolling" });
     try {
-      // Let the shake animation play even if the server answers quickly.
-      const [result] = await Promise.all([rollGacha(), wait(revealDelayMs)]);
-      setRoll({
-        stage: "revealed",
-        prize: result.prize,
-        duplicate: result.duplicate,
-      });
-    } catch (rollError) {
-      setRoll({ stage: "idle" });
-      setError(
-        rollError instanceof Error
-          ? rollError.message
-          : "Could not roll the gacha.",
+      const result = await openPack(target.id, count);
+      // Update this pack's pity right away so the bar is correct when the animation closes.
+      setPacks(
+        (current) =>
+          current?.map((entry) =>
+            entry.id === target.id ? { ...entry, pity: result.pity } : entry,
+          ) ?? current,
       );
+      setOpening((current) => ({
+        pull: (current?.pull ?? 0) + 1,
+        pack: target,
+        count,
+        cards: result.cards,
+      }));
+    } catch (openError) {
+      setOpening(null);
+      setError(
+        openError instanceof Error
+          ? openError.message
+          : "Could not open the pack.",
+      );
+    } finally {
+      setBusy(false);
     }
   }
 
-  const canRoll = roll.stage !== "rolling" && (prizes?.length ?? 0) > 0;
+  const featuredItems = pack?.items.filter((item) => item.isFeatured) ?? [];
+  const pityLeft = pack ? pack.pity.limit - pack.pity.count : 0;
 
   return (
     <main className="gacha">
       <header className="gacha-header">
-        <h1>COSMETIC GACHA</h1>
+        <h1>GACHA</h1>
         <p>
-          Rolls are free for now. Every prize goes straight to your inventory.
+          Open packs to collect profile pictures, banners, map art, and card
+          art.
         </p>
       </header>
 
-      <section className="gacha-machine" aria-live="polite">
-        {roll.stage === "revealed" ? (
-          <div className={`gacha-reveal rarity-${roll.prize.rarity}`}>
-            <span
-              className={"gacha-result-tag" + (roll.duplicate ? " dup" : "")}
-            >
-              {roll.duplicate ? "ALREADY OWNED" : "NEW!"}
-            </span>
-            <div className={`gacha-reveal-art type-${roll.prize.type}`}>
-              <PrizeImage prize={roll.prize} />
-            </div>
-            <h2>{roll.prize.name}</h2>
-            <p className="gacha-reveal-meta">
-              <span className="gacha-rarity">
-                {rarityLabel(roll.prize.rarity)}
-              </span>{" "}
-              · {typeLabel(roll.prize.type)}
-            </p>
-            {roll.duplicate && (
-              <p className="gacha-dup-note">
-                You already have this one, so nothing new was added.
-              </p>
-            )}
-          </div>
-        ) : (
-          <div
-            className={
-              "gacha-capsule" + (roll.stage === "rolling" ? " shaking" : "")
-            }
-            aria-hidden="true"
-          />
-        )}
-        {roll.stage === "rolling" && <p className="gacha-status">Rolling...</p>}
+      {error && (
+        <p className="gacha-error" role="alert">
+          {error}
+        </p>
+      )}
 
-        <div className="gacha-actions">
-          <button
-            className="gacha-roll"
-            type="button"
-            disabled={!canRoll}
-            onClick={() => void doRoll()}
-          >
-            {roll.stage === "revealed" ? "ROLL AGAIN" : "ROLL"}
-          </button>
-          {roll.stage === "revealed" && (
-            <button
-              className="gacha-secondary"
-              type="button"
-              onClick={() => navigate("/account")}
-            >
-              VIEW INVENTORY
-            </button>
-          )}
-        </div>
-        {error && (
-          <p className="gacha-error" role="alert">
-            {error}
-          </p>
-        )}
-      </section>
+      {packs === null && !error && (
+        <p className="gacha-note">Loading packs...</p>
+      )}
+      {packs?.length === 0 && (
+        <p className="gacha-note">
+          No packs are open right now. Check back soon!
+        </p>
+      )}
 
-      <section className="gacha-pool" aria-label="Possible prizes">
-        <h2 className="gacha-section-title">POSSIBLE PRIZES</h2>
-        {prizes === null && !error ? (
-          <p className="gacha-note">Loading prizes...</p>
-        ) : prizes && prizes.length === 0 ? (
-          <p className="gacha-note">
-            No prizes are available right now. Check back soon!
-          </p>
-        ) : (
-          <ul className="gacha-pool-list">
-            {(prizes ?? []).map((prize) => (
-              <li
-                key={prize.id}
-                className={`gacha-pool-item rarity-${prize.rarity}`}
+      {packs && packs.length > 0 && pack && (
+        <>
+          <div className="gacha-packs" role="tablist" aria-label="Packs">
+            {packs.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                role="tab"
+                aria-selected={entry.id === pack.id}
+                className={
+                  `gacha-pack-tab ${entry.kind}` +
+                  (entry.id === pack.id ? " active" : "")
+                }
+                onClick={() => setSelectedId(entry.id)}
               >
-                <div className="gacha-pool-art">
-                  <PrizeImage prize={prize} />
-                </div>
-                <div className="gacha-pool-info">
-                  <span className="gacha-pool-name">{prize.name}</span>
-                  <span className="gacha-pool-meta">
-                    <span className="gacha-rarity">
-                      {rarityLabel(prize.rarity)}
-                    </span>{" "}
-                    · {typeLabel(prize.type)}
-                  </span>
-                </div>
-                <span className="gacha-chance">{percent(prize.chance)}</span>
-              </li>
+                <span className="gacha-pack-kind">
+                  {entry.kind === "featured" ? "FEATURED" : "STANDARD"}
+                </span>
+                <span className="gacha-pack-name">{entry.name}</span>
+                <span className="gacha-pack-time">
+                  {timeLeft(entry.endsAt) ?? "Always available"}
+                </span>
+              </button>
             ))}
-          </ul>
-        )}
-      </section>
+          </div>
 
-      <button
-        className="gacha-back"
-        type="button"
-        onClick={() => navigate("/store")}
-      >
-        ‹ STORE
-      </button>
+          <section
+            className={`gacha-pack ${pack.kind}`}
+            aria-label={pack.name}
+            role="tabpanel"
+          >
+            <div className="gacha-pack-hero">
+              <div className="gacha-pack-text">
+                <span className="gacha-pack-kind">
+                  {pack.kind === "featured" ? "FEATURED PACK" : "STANDARD PACK"}
+                </span>
+                <h2>{pack.name}</h2>
+                {pack.description && <p>{pack.description}</p>}
+                {pack.kind === "featured" && pack.endsAt && (
+                  <p className="gacha-ends">{timeLeft(pack.endsAt)}</p>
+                )}
+              </div>
+
+              {featuredItems.length > 0 && (
+                <ul className="gacha-featured" aria-label="Featured items">
+                  {featuredItems.map((item) => (
+                    <ItemTile key={item.id} item={item} large />
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="gacha-pity" aria-label="Pity">
+              <div className="gacha-pity-text">
+                <span>
+                  {pityLeft <= 1
+                    ? "Your next card is a guaranteed legendary!"
+                    : `Guaranteed legendary within ${pityLeft} cards`}
+                </span>
+                <span className="gacha-pity-count">
+                  {pack.pity.count} / {pack.pity.limit}
+                </span>
+              </div>
+              <div
+                className="gacha-pity-bar"
+                role="progressbar"
+                aria-label="Cards since your last legendary"
+                aria-valuemin={0}
+                aria-valuemax={pack.pity.limit}
+                aria-valuenow={pack.pity.count}
+              >
+                <span
+                  style={{
+                    width: `${(pack.pity.count / pack.pity.limit) * 100}%`,
+                  }}
+                />
+              </div>
+              {pack.kind === "featured" && pack.pity.guaranteedFeatured && (
+                <p className="gacha-guarantee">
+                  Your next legendary here is guaranteed to be a featured item.
+                </p>
+              )}
+            </div>
+
+            <div className="gacha-open">
+              {pack.pullSizes.map((count) => (
+                <button
+                  key={count}
+                  type="button"
+                  className={"gacha-btn" + (count === 10 ? " primary" : "")}
+                  disabled={busy}
+                  onClick={() => void open(pack, count)}
+                >
+                  OPEN {count}
+                  <span className="gacha-cost">
+                    {pack.cost > 0 ? `${pack.cost * count} S` : "FREE"}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <details className="gacha-rates">
+              <summary>Rates and rules</summary>
+              <ul className="gacha-rate-list">
+                {RARITIES.filter(
+                  (rarity) => pack.odds[rarity] !== undefined,
+                ).map((rarity) => (
+                  <li key={rarity} className={`rarity-${rarity}`}>
+                    <span className="gacha-item-rarity">
+                      {rarityLabel(rarity)}
+                    </span>
+                    <span>{percent(pack.odds[rarity] ?? 0)} per card</span>
+                  </li>
+                ))}
+              </ul>
+              <ul className="gacha-rules">
+                <li>
+                  Pity: if you open {pack.pity.limit - 1} cards in a row without
+                  a legendary, the {pack.pity.limit}th is guaranteed legendary.
+                  This pack has its own counter.
+                </li>
+                <li>Every 10-card pull has at least one rare or better.</li>
+                {pack.featuredRate !== null && (
+                  <li>
+                    When you get a legendary here, there's a{" "}
+                    {percent(pack.featuredRate)} chance it's a featured item. If
+                    it isn't, your next legendary here is guaranteed to be
+                    featured.
+                  </li>
+                )}
+                <li>
+                  Cosmetics you already own are marked "Owned" and aren't added
+                  again.
+                </li>
+              </ul>
+            </details>
+
+            <section className="gacha-contents" aria-label="Possible prizes">
+              <h3>POSSIBLE PRIZES</h3>
+              {RARITIES.slice()
+                .reverse()
+                .filter((rarity) =>
+                  pack.items.some((item) => item.rarity === rarity),
+                )
+                .map((rarity) => (
+                  <div key={rarity} className={`gacha-tier rarity-${rarity}`}>
+                    <h4>
+                      <span className="gacha-item-rarity">
+                        {rarityLabel(rarity)}
+                      </span>
+                      <span className="gacha-tier-odds">
+                        {percent(pack.odds[rarity] ?? 0)}
+                      </span>
+                    </h4>
+                    <ul className="gacha-items">
+                      {pack.items
+                        .filter((item) => item.rarity === rarity)
+                        .map((item) => (
+                          <ItemTile key={item.id} item={item} />
+                        ))}
+                    </ul>
+                  </div>
+                ))}
+            </section>
+          </section>
+        </>
+      )}
+
+      <div className="gacha-nav">
+        <button
+          className="gacha-btn"
+          type="button"
+          onClick={() => navigate("/store")}
+        >
+          ‹ STORE
+        </button>
+        <button
+          className="gacha-btn"
+          type="button"
+          onClick={() => navigate("/inventory")}
+        >
+          INVENTORY
+        </button>
+      </div>
+
+      {opening && (
+        <PackOpening
+          key={opening.pull}
+          packName={opening.pack.name}
+          featured={opening.pack.kind === "featured"}
+          cards={opening.cards}
+          speed={openingSpeed}
+          canOpenAgain={!busy}
+          onClose={() => setOpening(null)}
+          onOpenAgain={() => void open(opening.pack, opening.count)}
+        />
+      )}
     </main>
   );
 }

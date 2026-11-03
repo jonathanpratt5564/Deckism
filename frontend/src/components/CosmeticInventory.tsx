@@ -190,6 +190,10 @@ export default function CosmeticInventory({
                 >
                   <div className="inv-art">
                     <CosmeticImage item={item} />
+                    {/* Legendaries shimmer; GIF/WebP pictures also play their animation. */}
+                    {item.rarity === "legendary" && (
+                      <span className="foil" aria-hidden="true" />
+                    )}
                     {isEquipped && (
                       <span className="inv-equipped-tag">EQUIPPED</span>
                     )}

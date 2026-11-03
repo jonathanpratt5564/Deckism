@@ -1,0 +1,654 @@
+/* ===================== Pack opening overlay ===================== */
+
+.pack-opening {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: 3.5rem 1rem 2rem;
+  color: var(--text-1);
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    rgba(40, 10, 14, 0.98),
+    rgba(5, 5, 7, 0.995) 70%
+  );
+  animation: po-fade 0.25s ease-out;
+}
+
+.pack-skip {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 2;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-2);
+  background: rgba(10, 10, 12, 0.7);
+  font: 600 0.75rem var(--font-display);
+  letter-spacing: 0.15rem;
+  cursor: pointer;
+}
+.pack-skip:hover {
+  color: var(--text-1);
+  border-color: var(--red);
+}
+
+/* ---------- The sealed pack ---------- */
+
+.pack-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.pack {
+  position: relative;
+  width: 220px;
+  height: 330px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+  animation: po-float 2.6s ease-in-out infinite;
+}
+.pack:active {
+  cursor: grabbing;
+}
+.pack:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 6px;
+  border-radius: 12px;
+}
+
+.pack-top,
+.pack-body {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  background:
+    linear-gradient(
+        115deg,
+        transparent 30%,
+        rgba(255, 255, 255, 0.18) 45%,
+        transparent 60%
+      )
+      0 0 / 250% 100%,
+    linear-gradient(160deg, #e11d2a, #5c0f16 55%, #1a0508);
+  animation: po-sheen 3.2s linear infinite;
+}
+
+.pack.featured .pack-top,
+.pack.featured .pack-body {
+  border-color: rgba(245, 182, 66, 0.7);
+  background:
+    linear-gradient(
+        115deg,
+        transparent 30%,
+        rgba(255, 240, 200, 0.35) 45%,
+        transparent 60%
+      )
+      0 0 / 250% 100%,
+    linear-gradient(160deg, #f5b642, #b4471c 45%, #2a0a12);
+}
+
+.pack-top {
+  top: 0;
+  height: 46px;
+  border-radius: 12px 12px 4px 4px;
+  transform-origin: 10% 100%;
+}
+
+.pack-tear-line {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -2px;
+  border-bottom: 2px dashed rgba(255, 255, 255, 0.55);
+}
+
+.pack-body {
+  top: 44px;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  border-radius: 4px 4px 12px 12px;
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.6);
+}
+
+.pack-logo {
+  font: 700 1.5rem var(--font-display);
+  letter-spacing: 0.35rem;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+
+.pack-name {
+  padding: 0 1rem;
+  font: 600 0.85rem var(--font-display);
+  letter-spacing: 0.12rem;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.pack-count {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  color: var(--text-1);
+  background: rgba(0, 0, 0, 0.45);
+  font: 600 0.7rem var(--font-display);
+  letter-spacing: 0.15rem;
+}
+
+/* Light that pours out of the opening, in the color of the best card inside */
+.pack-light {
+  position: absolute;
+  top: 30px;
+  left: 50%;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  background: var(--best);
+  box-shadow: 0 0 60px 30px var(--best);
+  transform: translate(-50%, -50%);
+}
+
+.pack-hint {
+  min-height: 1.4em;
+  margin: 0;
+  color: var(--text-2);
+  font: 0.85rem var(--font-display);
+  letter-spacing: 0.08rem;
+  text-align: center;
+}
+
+/* ---------- Tearing ---------- */
+
+.pack.torn {
+  cursor: default;
+  animation: po-shake 0.35s ease-in-out 2;
+}
+.pack.torn .pack-top {
+  animation: po-rip 0.6s cubic-bezier(0.3, 0, 0.7, 1) forwards;
+}
+.pack.torn .pack-light {
+  animation: po-light 0.75s ease-out forwards;
+}
+
+/* ---------- Dealt cards ---------- */
+
+.pull-stage {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.pull-cards {
+  display: flex;
+  max-width: 1180px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 1rem 0 0;
+  list-style: none;
+  perspective: 1200px;
+}
+
+.pull-slot {
+  --card-w: 106px;
+  width: var(--card-w);
+  aspect-ratio: 5 / 7;
+  /* Fan: tilt each card a little and drop the outer ones lower, like cards held in a hand */
+  transform: translateY(var(--fan-y)) rotate(var(--fan-rot));
+  animation: po-deal 0.65s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
+  animation-delay: calc(var(--i) * 70ms);
+}
+
+.pull-cards.count-1 .pull-slot {
+  --card-w: 210px;
+}
+
+.pull-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+.pull-card:not(.flipped):hover {
+  transform: translateY(-8px);
+}
+.pull-card:disabled {
+  cursor: default;
+}
+.pull-card:focus-visible {
+  outline: 2px solid var(--text-1);
+  outline-offset: 4px;
+}
+
+.pull-inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+.pull-card.flipped .pull-inner {
+  transform: rotateY(180deg);
+}
+
+.pull-back,
+.pull-front {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  backface-visibility: hidden;
+}
+
+/* Card back: glows in the card's rarity color before you flip it */
+.pull-back {
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--rarity);
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.04) 0 6px,
+      transparent 6px 12px
+    ),
+    radial-gradient(circle at 50% 40%, #3b0a10, #12060a 70%);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--rarity) 55%, transparent);
+}
+.pull-card.rarity-epic .pull-back {
+  animation: po-pulse 1.6s ease-in-out infinite;
+}
+.pull-card.rarity-legendary .pull-back {
+  box-shadow: 0 0 24px 6px color-mix(in srgb, var(--rarity) 80%, transparent);
+  animation: po-pulse 0.9s ease-in-out infinite;
+}
+
+.pull-back-mark {
+  display: grid;
+  width: 46%;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 2px solid var(--red);
+  border-radius: 50%;
+  color: var(--red);
+  font: 700 1.4rem var(--font-display);
+}
+
+.pull-front {
+  transform: rotateY(180deg);
+  border: 2px solid var(--rarity);
+  background: var(--bg-1);
+}
+
+/* Legendary flip: the card pops up with a burst of light */
+.pull-card.burst {
+  z-index: 2;
+  animation: po-lift 0.9s ease-out;
+}
+.pull-card.burst::after {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--rarity-legendary) 85%, white) 0%,
+    transparent 65%
+  );
+  animation: po-burst 1s ease-out forwards;
+}
+
+.pull-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+/* ---------- Card face (also used in the summary) ---------- */
+
+.pull-face {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+}
+
+.pull-art {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg-2);
+}
+
+.pull-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pull-fallback {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: var(--text-3);
+  font: 700 2rem var(--font-display);
+}
+
+.pull-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+  padding: 0.35rem 0.45rem 0.45rem;
+  text-align: left;
+}
+
+.pull-name {
+  overflow: hidden;
+  font: 600 0.72rem var(--font-display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pull-rarity {
+  color: var(--rarity);
+  font: 700 0.58rem var(--font-display);
+  letter-spacing: 0.1rem;
+  text-transform: uppercase;
+}
+
+.pull-type {
+  color: var(--text-2);
+  font-size: 0.58rem;
+}
+
+.pull-tag,
+.pull-featured {
+  position: absolute;
+  top: 5px;
+  padding: 0.05rem 0.35rem;
+  border-radius: 4px;
+  font: 700 0.55rem var(--font-display);
+  letter-spacing: 0.1rem;
+}
+.pull-tag {
+  right: 5px;
+  color: var(--bg-0);
+  background: var(--rarity);
+}
+/* FEATURED sits at the bottom of the picture so it never covers the NEW tag */
+.pull-featured {
+  top: auto;
+  bottom: 5px;
+}
+.pull-tag.dup {
+  color: var(--text-2);
+  background: rgba(0, 0, 0, 0.75);
+}
+.pull-featured {
+  left: 5px;
+  z-index: 1;
+  color: var(--text-1);
+  background: var(--red);
+}
+
+.pull-cards.count-1 .pull-name {
+  font-size: 1rem;
+}
+.pull-cards.count-1 .pull-rarity,
+.pull-cards.count-1 .pull-type {
+  font-size: 0.75rem;
+}
+
+/* ---------- Summary ---------- */
+
+.pull-summary {
+  display: flex;
+  width: min(820px, 100%);
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  animation: po-fade 0.3s ease-out;
+}
+
+.pull-summary h2 {
+  margin: 0;
+  font: 700 1.8rem var(--font-display);
+  letter-spacing: 0.4rem;
+}
+
+.pull-summary-count {
+  margin: 0;
+  color: var(--text-2);
+}
+
+.pull-summary-grid {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pull-summary-item {
+  aspect-ratio: 5 / 7;
+  overflow: hidden;
+  border: 2px solid var(--rarity);
+  border-radius: 8px;
+  background: var(--bg-1);
+}
+.pull-summary-item.rarity-legendary {
+  box-shadow: 0 0 18px color-mix(in srgb, var(--rarity) 55%, transparent);
+}
+
+/* ---------- Shared gacha buttons ---------- */
+
+.gacha-btn {
+  min-width: 140px;
+  padding: 0.75rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-1);
+  background: rgba(20, 20, 24, 0.85);
+  font: 700 0.8rem var(--font-display);
+  letter-spacing: 0.15rem;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+}
+.gacha-btn:hover:not(:disabled) {
+  border-color: var(--red);
+  transform: translateY(-1px);
+}
+.gacha-btn.primary {
+  border-color: var(--red);
+  background: var(--red);
+}
+.gacha-btn.primary:hover:not(:disabled) {
+  background: var(--red-hover);
+  box-shadow: 0 0 22px rgba(225, 29, 42, 0.5);
+}
+.gacha-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---------- Animations ---------- */
+
+@keyframes po-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes po-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(1.5deg);
+  }
+}
+@keyframes po-sheen {
+  from {
+    background-position:
+      100% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      -150% 0,
+      0 0;
+  }
+}
+@keyframes po-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-6px) rotate(-1deg);
+  }
+  75% {
+    transform: translateX(6px) rotate(1deg);
+  }
+}
+@keyframes po-rip {
+  0% {
+    transform: none;
+    opacity: 1;
+  }
+  35% {
+    transform: translate(8px, -6px) rotate(-6deg);
+  }
+  100% {
+    transform: translate(140px, -160px) rotate(-55deg);
+    opacity: 0;
+  }
+}
+@keyframes po-light {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.2);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(3);
+  }
+  100% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(14);
+  }
+}
+@keyframes po-deal {
+  from {
+    opacity: 0;
+    transform: translateY(160px) scale(0.35) rotate(0deg);
+  }
+}
+@keyframes po-pulse {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.35);
+  }
+}
+@keyframes po-lift {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: translateY(-18px) scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes po-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+/* Small screens: two rows of five, no tilt */
+@media (max-width: 720px) {
+  .pull-cards {
+    max-width: 380px;
+    gap: 0.5rem;
+  }
+  .pull-slot {
+    --card-w: 64px;
+    transform: none;
+  }
+  .pull-cards.count-1 .pull-slot {
+    --card-w: 180px;
+  }
+  .pull-info {
+    padding: 0.2rem 0.3rem;
+  }
+  .pull-name {
+    font-size: 0.55rem;
+  }
+  .pull-rarity,
+  .pull-type {
+    font-size: 0.45rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pack,
+  .pack-top,
+  .pack-body,
+  .pull-slot,
+  .pull-back,
+  .pull-card.burst,
+  .pull-card.burst::after {
+    animation: none !important;
+  }
+  .pull-inner {
+    transition: none;
+  }
+}

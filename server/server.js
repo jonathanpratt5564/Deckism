@@ -13,12 +13,14 @@ import { getProfile, updateProfile } from "./services/profileService.js";
 import { createDeckService } from "./services/deckService.js";
 import { createDeckRouter } from "./services/deckRoutes.js";
 import { createCosmeticService } from "./services/cosmeticService.js";
+import { createGachaService } from "./services/gachaService.js";
 import { createPublicProfileService } from "./services/publicProfileService.js";
 import { createGuestAccountCleanup } from "./services/guestAccountCleanup.js";
 
 const app = express();
 const deckService = createDeckService(supabaseAdmin);
 const cosmeticService = createCosmeticService(supabaseAdmin);
+const gachaService = createGachaService(supabaseAdmin);
 const publicProfileService = createPublicProfileService(supabaseAdmin);
 const guestSocketCounts = new Map();
 const guestAccountCleanup = createGuestAccountCleanup(supabaseAdmin, {
@@ -127,22 +129,28 @@ app.post("/cosmetics/equip", requireAuth, async (req, res) => {
   }
 });
 
-//Gacha prizes and their odds
-app.get("/gacha", requireAuth, async (req, res) => {
+//Gacha packs that are open right now, with prizes, odds, and this player's pity
+app.get("/gacha/packs", requireAuth, async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   try {
-    res.json(await cosmeticService.getGacha());
+    res.json({ packs: await gachaService.listPacks(req.user.id) });
   } catch (error) {
     sendError(res, error, "Could not load the gacha.");
   }
 });
 
-//One free gacha roll; the prize is added to the player's inventory
-app.post("/gacha/roll", requireAuth, async (req, res) => {
+//Open 1 or 10 cards from a pack: { count: 1 | 10 }. New prizes go to the player's inventory.
+app.post("/gacha/packs/:packId/open", requireAuth, async (req, res) => {
   try {
-    res.json(await cosmeticService.roll(req.user.id));
+    res.json(
+      await gachaService.openPack(
+        req.user.id,
+        req.params.packId,
+        req.body?.count,
+      ),
+    );
   } catch (error) {
-    sendError(res, error, "Could not roll the gacha.");
+    sendError(res, error, "Could not open the pack.");
   }
 });
 //Any player's public profile: name, description, and equipped cosmetics (no email)

@@ -270,3 +270,35 @@
     transform: none;
   }
 }
+/* ---------- Foil shimmer on legendaries (inventory, gacha, and pack opening) ---------- */
+.foil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: color-dodge;
+  background: linear-gradient(
+      115deg,
+      transparent 20%,
+      rgba(255, 220, 140, 0.55) 38%,
+      rgba(140, 220, 255, 0.45) 50%,
+      rgba(255, 140, 220, 0.4) 62%,
+      transparent 80%
+    )
+    0 0 / 300% 100%;
+  animation: foil-sheen 3s linear infinite;
+}
+
+@keyframes foil-sheen {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -150% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .foil {
+    animation: none;
+  }
+}
