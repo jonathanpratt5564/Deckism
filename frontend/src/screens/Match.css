@@ -950,6 +950,89 @@
   color: var(--m-text-dim);
 }
 
+.match .result-reward {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  margin: 0.8rem 0 1rem;
+}
+
+.match .result-reward-balance {
+  color: var(--m-text);
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+
+.match .result-reward-current-balance {
+  color: var(--m-you);
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.match .result-reward-breakdown {
+  position: relative;
+  display: inline-block;
+  color: var(--m-text-dim);
+  font-size: 0.8rem;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2rem;
+  cursor: help;
+}
+
+.match .result-reward-tooltip {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: calc(100% + 0.65rem);
+  width: min(18rem, 80vw);
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--m-border);
+  border-radius: 6px;
+  color: var(--m-text);
+  background: var(--m-surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
+  font-size: 0.76rem;
+  line-height: 1.45;
+  text-align: left;
+  text-decoration: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 0.25rem);
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease,
+    visibility 0.15s;
+}
+
+.match .result-reward-breakdown:hover .result-reward-tooltip,
+.match .result-reward-breakdown:focus .result-reward-tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
+.match .result-coin {
+  display: inline-grid;
+  width: 1.15rem;
+  height: 1.15rem;
+  place-items: center;
+  border: 1px solid #f2c66d;
+  border-radius: 50%;
+  color: #f2c66d;
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  line-height: 1;
+  vertical-align: middle;
+  transform: translateY(-0.04em);
+}
+
+.match .result-reward-breakdown:focus-visible {
+  outline: 2px solid var(--m-you);
+  outline-offset: 3px;
+}
+
 .match .mbtn.ghost {
   margin-top: 0.75rem;
   width: 100%;
@@ -1060,4 +1143,60 @@
 .match .rematch-note.waiting {
   border-color: var(--m-border);
   color: var(--m-text-dim);
+}
+/* ---------- Equipped cosmetics on the board ---------- */
+
+/* Profile picture in the player box */
+.match .avatar.has-img {
+  overflow: hidden;
+  padding: 0;
+}
+.match .avatar.has-img img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Map art behind each player's half, darkened so cards stay readable */
+.match .band.has-art {
+  position: relative;
+  isolation: isolate;
+  padding: 0.5rem;
+  border-radius: 10px;
+  background-position: center;
+  background-size: cover;
+}
+.match .band.has-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: rgba(8, 9, 12, 0.6);
+}
+
+/* Card art on the deck pile and face-down AP cards */
+.match .deckbox.has-back,
+.match .apcard.down.has-back {
+  background-position: center;
+  background-size: cover;
+}
+.match .deckbox.has-back {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 5 / 7;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  color: var(--m-text);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+.match .deckbox.has-back::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: rgba(0, 0, 0, 0.35);
 }

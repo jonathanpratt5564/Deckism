@@ -5,6 +5,7 @@ import type { LegalGameActions, MatchAction } from "../../../shared/src/match";
 import type {
   MatchView,
   MatchPrompt,
+  PlayerLook,
   SideView,
   SlotView,
   MatchChoice,
@@ -189,17 +190,21 @@ function CardLine({
 function Profile({
   side,
   mine,
+  look,
   onViewSideline,
 }: {
   side: SideView;
   mine: boolean;
+  look?: PlayerLook;
   onViewSideline: () => void;
 }) {
   const sidelineCount = side.sidelineCount ?? side.sideline?.length ?? 0;
   return (
     <div className="pinfo">
       <div className="phead">
-        <div className="avatar">TM</div>
+        <div className={"avatar" + (look?.avatarUrl ? " has-img" : "")}>
+          {look?.avatarUrl ? <img src={look.avatarUrl} alt="" /> : "TM"}
+        </div>
         <div>
           <div className="nm">{side.name}</div>
           <div className="st">
@@ -248,9 +253,15 @@ function Profile({
           let cls = "apcard";
           if (!a.faceUp) cls += " down";
           else if (!a.active) cls += " rested";
+          const back =
+            !a.faceUp && look?.cardBackUrl
+              ? { backgroundImage: `url("${look.cardBackUrl}")` }
+              : undefined;
           return (
             <div key={i} className="apslot">
-              <div className={cls}>{a.faceUp ? "AP" : ""}</div>
+              <div className={cls + (back ? " has-back" : "")} style={back}>
+                {a.faceUp ? "AP" : ""}
+              </div>
             </div>
           );
         })}
@@ -263,6 +274,7 @@ function Band({
   side,
   mine,
   canControl = mine,
+  look,
   hl,
   onCard,
   onHover,
@@ -272,6 +284,7 @@ function Band({
   side: SideView;
   mine: boolean;
   canControl?: boolean;
+  look?: PlayerLook;
   hl: Highlights;
   onCard: (slot: SlotView) => void;
   onHover: Hover;
@@ -302,8 +315,23 @@ function Band({
   );
 
   return (
-    <div className="band" role="group" aria-label={`${side.name} board`}>
-      <Profile side={side} mine={mine} onViewSideline={onViewSideline} />
+    <div
+      className={"band" + (look?.boardUrl ? " has-art" : "")}
+      role="group"
+      aria-label={`${side.name} board`}
+      // Map art behind this player's half of the board.
+      style={
+        look?.boardUrl
+          ? { backgroundImage: `url("${look.boardUrl}")` }
+          : undefined
+      }
+    >
+      <Profile
+        side={side}
+        mine={mine}
+        look={look}
+        onViewSideline={onViewSideline}
+      />
 
       <div className="rows">
         {mine ? (
@@ -319,7 +347,15 @@ function Band({
         )}
       </div>
 
-      <div className="deckbox">
+      <div
+        className={"deckbox" + (look?.cardBackUrl ? " has-back" : "")}
+        // The deck pile shows the player's card art.
+        style={
+          look?.cardBackUrl
+            ? { backgroundImage: `url("${look.cardBackUrl}")` }
+            : undefined
+        }
+      >
         <div className="big">{side.deckCount}</div>DECK
       </div>
     </div>
@@ -391,6 +427,9 @@ interface MatchBoardProps {
   finishedActions?: ReactNode;
   completed?: boolean;
   result?: MatchOutcome;
+  looks?: { you?: PlayerLook; opponent?: PlayerLook };
+  reward?: import("../../../shared/src/match").MatchGameView["reward"];
+  currentBalance?: number | null;
 }
 
 export interface MatchOutcome {
@@ -415,9 +454,13 @@ export function MatchBoard({
   finishedActions,
   completed = false,
   result,
+  looks,
+  reward,
+  currentBalance,
 }: MatchBoardProps) {
   const [confirmConcede, setConfirmConcede] = useState(false);
   const [resultDismissed, setResultDismissed] = useState(false);
+  const displayedBalance = currentBalance ?? reward?.balance ?? null;
   const [sidelineOf, setSidelineOf] = useState<"you" | "opponent" | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -663,6 +706,7 @@ export function MatchBoard({
               side={view.opponent}
               mine={false}
               canControl={controlOpponent}
+              look={looks?.opponent}
               hl={hl}
               onCard={(slot) => clickBoard(slot, false)}
               onHover={setHovered}
@@ -674,6 +718,7 @@ export function MatchBoard({
               side={view.you}
               mine
               canControl={!controlOpponent}
+              look={looks?.you}
               hl={hl}
               onCard={(slot) => clickBoard(slot, true)}
               onHover={setHovered}
@@ -1007,6 +1052,37 @@ export function MatchBoard({
                   : "Game over"}
             </div>
             <p className="result-detail">{result.detail}</p>
+            {reward && (
+              <div className="result-reward">
+                <span className="result-reward-balance">
+                  <span className="result-coin" aria-hidden="true">
+                    S
+                  </span>{" "}
+                  Reward earned: {reward.points} schmeckles
+                </span>
+                <span
+                  className="result-reward-breakdown"
+                  tabIndex={0}
+                  aria-label={`Reward calculation: ${reward.outcome}, ${reward.endingRound} rounds, ${reward.modeRate} schmeckles per round, capped at ${reward.modeCap}.`}
+                >
+                  How was this calculated?
+                  <span className="result-reward-tooltip" role="tooltip">
+                    {reward.wasConceded && reward.endingRound <= 1
+                      ? "Round 1 concession: both players earn 0 schmeckles."
+                      : `${reward.modeRate} ${reward.mode === "private" ? "custom lobby" : reward.mode} schmeckles per round x ${reward.endingRound} rounds, capped at ${reward.modeCap} = ${reward.victorySchmeckles} victory schmeckles. ${reward.outcome === "defeat" ? `Defeat reward: floor(${reward.victorySchmeckles} x 75%) = ${reward.points} schmeckles.` : `Victory reward: ${reward.points} schmeckles.`}`}
+                  </span>
+                </span>
+              </div>
+            )}
+            {displayedBalance !== null && (
+              <div className="result-reward-current-balance">
+                Current balance:{" "}
+                <span className="result-coin" aria-hidden="true">
+                  S
+                </span>{" "}
+                {displayedBalance.toLocaleString()} schmeckles
+              </div>
+            )}
             {finishedActions}
             <button
               className="mbtn ghost"

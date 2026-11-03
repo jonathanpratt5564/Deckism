@@ -43,6 +43,18 @@ export interface LegalGameActions {
 }
 
 export interface MatchGameView {
+  reward?: {
+    points: number;
+    balance: number | null;
+    mode: "ranked" | "casual" | "private" | "tournament";
+    modeRate: number;
+    modeCap: number;
+    endingRound: number;
+    victorySchmeckles: number;
+    outcome: "victory" | "defeat";
+    defeatRate: number;
+    wasConceded: boolean;
+  };
   legalActions?: LegalGameActions;
   waitingForEffect?: boolean;
   pendingEffect?: import("./effectTypes").EffectResolution;
@@ -137,6 +149,7 @@ export interface PublicMatchState {
   matchType: "casual" | "ranked" | "private" | "tournament";
   tournamentCode?: string | null;
   turn: number;
+  round: number;
   phase: string;
   players: MatchPlayerSummary[];
   // Player IDs that have already requested a rematch for this completed match.

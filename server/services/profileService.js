@@ -1,5 +1,49 @@
 import { supabaseAdmin } from "../auth.js";
 
+function addImageUrls(cosmetics) {
+  return (cosmetics ?? []).map((cosmetic) => {
+    const storagePath = cosmetic.image_path.replace(/^cosmetics\//, "");
+    const { data } = supabaseAdmin.storage
+      .from("cosmetics")
+      .getPublicUrl(storagePath);
+    return { ...cosmetic, image_url: data.publicUrl };
+  });
+}
+
+async function validateOwnedCosmetic(userId, cosmeticId, type) {
+  const { data: ownership, error: ownershipError } = await supabaseAdmin
+    .from("user_cosmetics")
+    .select("cosmetic_id")
+    .eq("user_id", userId)
+    .eq("cosmetic_id", cosmeticId)
+    .maybeSingle();
+
+  if (ownershipError) {
+    throw new Error(`Could not verify ${type} ownership: ${ownershipError.message}`);
+  }
+  if (!ownership) {
+    const error = new Error(`You do not own that ${type}.`);
+    error.status = 400;
+    throw error;
+  }
+
+  const { data: cosmetic, error: cosmeticError } = await supabaseAdmin
+    .from("cosmetics")
+    .select("id")
+    .eq("id", cosmeticId)
+    .eq("type", type)
+    .maybeSingle();
+
+  if (cosmeticError) {
+    throw new Error(`Could not verify ${type} type: ${cosmeticError.message}`);
+  }
+  if (!cosmetic) {
+    const error = new Error(`That cosmetic is not a ${type}.`);
+    error.status = 400;
+    throw error;
+  }
+}
+
 export async function getProfile(userId) {
   const avatarCosmeticType = "avatar";
   const bannerCosmeticType = "banner";
@@ -7,7 +51,7 @@ export async function getProfile(userId) {
   //Get the user's profile, including the IDs of their selected cosmetics
   const { data: profile, error: profileError } = await supabaseAdmin
     .from("profiles")
-    .select("id, username, description, avatar_id, banner_id")
+    .select("id, username, description, avatar_id, banner_id, points_balance")
     .eq("id", userId)
     .single();
 
@@ -58,23 +102,8 @@ export async function getProfile(userId) {
   }
 
   //Convert each bucket path into a URL the browser can load
-  const avatarsWithImageUrls = (availableAvatars ?? []).map((cosmetic) => {
-    //The database path includes the bucket name, so remove that prefix first
-    const storagePath = cosmetic.image_path.replace(/^cosmetics\//, "");
-    const { data } = supabaseAdmin.storage
-      .from("cosmetics")
-      .getPublicUrl(storagePath);
-
-    return { ...cosmetic, image_url: data.publicUrl };
-  });
-  const bannersWithImageUrls = (availableBanners ?? []).map((cosmetic) => {
-    const storagePath = cosmetic.image_path.replace(/^cosmetics\//, "");
-    const { data } = supabaseAdmin.storage
-      .from("cosmetics")
-      .getPublicUrl(storagePath);
-
-    return { ...cosmetic, image_url: data.publicUrl };
-  });
+  const avatarsWithImageUrls = addImageUrls(availableAvatars);
+  const bannersWithImageUrls = addImageUrls(availableBanners);
 
   //Match selected cosmetic IDs to their full cosmetic records.
   const avatar = avatarsWithImageUrls.find((cosmetic) => cosmetic.id === profile.avatar_id) ?? null;
@@ -103,72 +132,12 @@ export async function updateProfile(userId, { username, description, avatarId, b
 
   //Only allow selecting an avatar the user owns
   if (avatarId !== null && avatarId !== undefined) {
-    const { data: ownership, error: ownershipError } = await supabaseAdmin
-      .from("user_cosmetics")
-      .select("cosmetic_id")
-      .eq("user_id", userId)
-      .eq("cosmetic_id", avatarId)
-      .maybeSingle();
-
-    if (ownershipError) {
-      throw new Error(`Could not verify avatar ownership: ${ownershipError.message}`);
-    }
-    if (!ownership) {
-      const error = new Error("You do not own that avatar.");
-      error.status = 400;
-      throw error;
-    }
-
-    const { data: avatar, error: avatarError } = await supabaseAdmin
-      .from("cosmetics")
-      .select("id")
-      .eq("id", avatarId)
-      .eq("type", "avatar")
-      .maybeSingle();
-
-    if (avatarError) {
-      throw new Error(`Could not verify avatar type: ${avatarError.message}`);
-    }
-    if (!avatar) {
-      const error = new Error("That cosmetic is not an avatar.");
-      error.status = 400;
-      throw error;
-    }
+    await validateOwnedCosmetic(userId, avatarId, "avatar");
   }
 
   //Only allow selecting a banner the user owns.
   if (bannerId !== null && bannerId !== undefined) {
-    const { data: ownership, error: ownershipError } = await supabaseAdmin
-      .from("user_cosmetics")
-      .select("cosmetic_id")
-      .eq("user_id", userId)
-      .eq("cosmetic_id", bannerId)
-      .maybeSingle();
-
-    if (ownershipError) {
-      throw new Error(`Could not verify banner ownership: ${ownershipError.message}`);
-    }
-    if (!ownership) {
-      const error = new Error("You do not own that banner.");
-      error.status = 400;
-      throw error;
-    }
-
-    const { data: banner, error: bannerError } = await supabaseAdmin
-      .from("cosmetics")
-      .select("id")
-      .eq("id", bannerId)
-      .eq("type", "banner")
-      .maybeSingle();
-
-    if (bannerError) {
-      throw new Error(`Could not verify banner type: ${bannerError.message}`);
-    }
-    if (!banner) {
-      const error = new Error("That cosmetic is not a banner.");
-      error.status = 400;
-      throw error;
-    }
+    await validateOwnedCosmetic(userId, bannerId, "banner");
   }
 
   //Save the validated fields to this user's profile row.

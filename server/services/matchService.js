@@ -1,10 +1,36 @@
 import { getLegalGameActions } from "../../engine/src/legalActions.ts";
+import { calculateMatchReward } from "./matchRewards.ts";
 import { randomUUID } from "node:crypto";
 
 const MAX_PLAYERS = 2;
 const DISCONNECT_GRACE_MS = 20 * 1000;
 const PLAY_TIMER_MS = 60 * 1000;
 const MAX_DISCONNECT_COUNT = 5;
+
+async function calculateAndStoreMatchRewards(match, winner, loser, wasConceded, awardMatchPoints) {
+  const endingRound = match.gameState?.round ?? match.round ?? 0;
+  match.rewards = new Map();
+  await Promise.all(match.players.map(async (participant) => {
+    const isWinner = participant.id === winner?.id;
+    const reward = calculateMatchReward({
+      mode: match.matchType,
+      outcome: isWinner ? "victory" : "defeat",
+      endingRound,
+      wasConceded,
+    });
+    if (!awardMatchPoints) {
+      match.rewards.set(participant.id, { ...reward, balance: null });
+      return;
+    }
+    const { data, error } = await awardMatchPoints(match.id, participant.id, reward.points);
+    if (error) throw error;
+    const saved = Array.isArray(data) ? data[0] : data;
+    if (!saved || !Number.isInteger(saved.points_balance)) {
+      throw new Error("The points award did not return the saved balance.");
+    }
+    match.rewards.set(participant.id, { ...reward, balance: saved.points_balance });
+  }));
+}
 
 function createLogger(initialEntries = []) {
   const entries = initialEntries.map((entry, index) => ({
@@ -73,7 +99,7 @@ export class MatchService {
   constructor(
     onMatchChanged,
     disconnectGraceMs = DISCONNECT_GRACE_MS,
-    { createGameState = null, processGameAction = null, playTimerMs, maxDisconnectCount } = {},
+    { createGameState = null, processGameAction = null, playTimerMs, maxDisconnectCount, awardMatchPoints = null } = {},
   ) {
     this.matches = new Map();
     this.socketMatch = new Map();
@@ -87,6 +113,7 @@ export class MatchService {
     this.processGameAction = processGameAction;
     this.playTimerMs = playTimerMs ?? PLAY_TIMER_MS;
     this.maxDisconnectCount = maxDisconnectCount ?? MAX_DISCONNECT_COUNT;
+    this.awardMatchPoints = awardMatchPoints;
   }
 
   getMatchState(match) {
@@ -98,6 +125,7 @@ export class MatchService {
       matchType: match.matchType ?? "private",
       tournamentCode: match.tournamentCode ?? null,
       turn: match.gameState?.turn ?? match.turn ?? 1,
+      round: match.gameState?.round ?? match.round ?? 1,
       phase: match.gameState?.gamePhase ?? match.phase ?? "setup",
       players: match.players.map((player) => ({
         id: player.id,
@@ -186,6 +214,7 @@ export class MatchService {
         (match.gameState.gamePhase === "mulliganFirstPlayer" ||
           match.gameState.gamePhase === "mulliganSecondPlayer") &&
         match.gameState.activePlayer === player.enginePlayerId,
+      reward: match.rewards?.get(player.id),
       // Send the user's entire hand, but only public board cards for either player.
       you: {
         name: player.username,
@@ -258,12 +287,15 @@ export class MatchService {
       });
     }
 
+
     //All actions for a match run in order, including calls that arrive in the same event-loop turn.
     const previous = match.actionQueue ?? Promise.resolve();
     const current = previous.then(() => this.applyPlayerAction(match, player, request));
-    match.actionQueue = current.catch(() => {});
+    match.actionQueue = current.catch(() => { });
     return current;
   }
+
+
 
   async applyPlayerAction(match, player, request) {
     const requestId = request?.requestId;
@@ -327,10 +359,14 @@ export class MatchService {
       }
       const leaveSocketIds = [];
       if (match.gameState.gamePhase === "gameOver" && match.gameState.winner) {
+
         const winner = match.players.find(
           (entry) => entry.enginePlayerId === match.gameState.winner,
         );
         const loser = match.players.find((entry) => entry !== winner);
+
+        await calculateAndStoreMatchRewards(match, winner, loser, false, this.awardMatchPoints);
+
         match.status = "completed";
         match.result = { winnerId: winner.id, loserId: loser.id, reason: "life" };
         this.appendLog(match, `${winner.username} won the match.`);
@@ -564,7 +600,7 @@ export class MatchService {
     throw new Error("You do not have an active match to reconnect to.");
   }
 
-  forfeitUser(userId, reason = "resigned") {
+  async forfeitUser(userId, reason = "resigned") {
     const matchId = this.userMatch.get(userId);
     const match = matchId ? this.matches.get(matchId) : null;
     if (!match) throw new Error("You are not in an active match.");
@@ -574,6 +610,7 @@ export class MatchService {
     if (!forfeitingPlayer) throw new Error("You are not a participant in this match.");
 
     const winner = match.players.find((player) => player.id !== userId);
+    await calculateAndStoreMatchRewards(match, winner, forfeitingPlayer, true, this.awardMatchPoints);
     match.status = "completed";
     match.rematchSocketIds = new Map(
       match.players.map((player) => [player.id, new Set(player.socketIds)]),
@@ -755,7 +792,9 @@ export class MatchService {
       match.playTimer = null;
       target.playTimer = null;
       if (match.status !== "completed") {
-        this.forfeitUser(target.id, "play_timeout");
+        void this.forfeitUser(target.id, "play_timeout").catch((error) => {
+          console.error("Could not persist timeout match rewards:", error);
+        });
       }
     }, this.playTimerMs);
     timer.unref?.();

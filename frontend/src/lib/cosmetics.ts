@@ -20,8 +20,6 @@ export type Inventory = {
   equipped: Record<CosmeticType, string | null>;
 };
 
-export type GachaPrize = Cosmetic & { chance: number }; // chance is 0–1
-
 // ================= Labels =================
 // Add a new cosmetic type here to give it its own inventory tab.
 
@@ -104,18 +102,4 @@ export async function equipCosmetic(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ type, cosmeticId }),
   });
-}
-
-export async function fetchGacha(): Promise<GachaPrize[]> {
-  const response = await apiFetch("/gacha");
-  const body: { prizes?: GachaPrize[] } = await response.json();
-  return body.prizes ?? [];
-}
-
-export async function rollGacha(): Promise<{
-  prize: GachaPrize;
-  duplicate: boolean;
-}> {
-  const response = await apiFetch("/gacha/roll", { method: "POST" });
-  return response.json();
 }

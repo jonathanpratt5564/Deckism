@@ -1,6 +1,4 @@
-// Cosmetic inventory, equipping, and the gacha.
-// The database client is passed in so tests can use a fake one.
-import { GACHA_POOL, RARITY_WEIGHTS } from "./gachaPool.js";
+// Cosmetic inventory and equipping.// The database client is passed in so tests can use a fake one.
 
 // Each cosmetic type and the profile column that stores the equipped one.
 // To add a new kind of cosmetic, add it here (and a column on `profiles`).
@@ -19,10 +17,7 @@ function badRequest(message, status = 400) {
   return error;
 }
 
-export function createCosmeticService(
-  database,
-  { pool = GACHA_POOL, random = Math.random } = {},
-) {
+export function createCosmeticService(database) {
   // Turn a storage path like "cosmetics/banners/x.png" into a URL the browser can load.
   function toCosmetic(row) {
     const storagePath = (row.image_path ?? "").replace(/^cosmetics\//, "");
@@ -49,41 +44,6 @@ export function createCosmeticService(
     if (error)
       throw new Error(`Could not check cosmetic ownership: ${error.message}`);
     return Boolean(data);
-  }
-
-  async function getGacha() {
-    const slugs = pool.map((entry) => entry.slug);
-    if (slugs.length === 0) return { prizes: [] };
-
-    const { data, error } = await database
-      .from("cosmetics")
-      .select(COSMETIC_COLUMNS)
-      .in("slug", slugs)
-      .eq("is_active", true);
-    if (error) throw new Error(`Could not load gacha prizes: ${error.message}`);
-
-    // Keep the pool's order, skip prizes that aren't in the database yet.
-    const prizes = pool
-      .map((entry) => {
-        const row = (data ?? []).find(
-          (cosmetic) => cosmetic.slug === entry.slug,
-        );
-        if (!row) return null;
-        const cosmetic = toCosmetic(row);
-        return {
-          ...cosmetic,
-          weight: entry.weight ?? RARITY_WEIGHTS[cosmetic.rarity] ?? 1,
-        };
-      })
-      .filter(Boolean);
-
-    const totalWeight = prizes.reduce((sum, prize) => sum + prize.weight, 0);
-    return {
-      prizes: prizes.map(({ weight, ...prize }) => ({
-        ...prize,
-        chance: totalWeight > 0 ? weight / totalWeight : 0,
-      })),
-    };
   }
 
   return {
@@ -125,11 +85,15 @@ export function createCosmeticService(
       if (cosmeticsError)
         throw new Error(`Could not load cosmetics: ${cosmeticsError.message}`);
 
+      const acquiredAtByCosmeticId = new Map();
+      for (const owned of ownedRows ?? []) {
+        if (!acquiredAtByCosmeticId.has(owned.cosmetic_id)) {
+          acquiredAtByCosmeticId.set(owned.cosmetic_id, owned.acquired_at);
+        }
+      }
       const items = (cosmetics ?? []).map((row) => ({
         ...toCosmetic(row),
-        acquiredAt:
-          ownedRows.find((owned) => owned.cosmetic_id === row.id)
-            ?.acquired_at ?? null,
+        acquiredAt: acquiredAtByCosmeticId.get(row.id) ?? null,
       }));
       return { items, equipped };
     },
@@ -165,37 +129,6 @@ export function createCosmeticService(
       if (updateError)
         throw new Error(`Could not equip cosmetic: ${updateError.message}`);
       return { type, cosmeticId };
-    },
-
-    // The prizes and their odds, for the gacha screen.
-    getGacha,
-
-    // One free roll: pick a prize by weight and add it to the player's inventory.
-    async roll(userId) {
-      const { prizes } = await getGacha();
-      if (prizes.length === 0)
-        throw badRequest("The gacha has no prizes right now.", 503);
-
-      let ticket = random();
-      let prize = prizes[prizes.length - 1];
-      for (const candidate of prizes) {
-        if (ticket < candidate.chance) {
-          prize = candidate;
-          break;
-        }
-        ticket -= candidate.chance;
-      }
-
-      // Already owned prizes are reported as duplicates instead of being added twice.
-      const duplicate = await ownsCosmetic(userId, prize.id);
-      if (!duplicate) {
-        const { error } = await database
-          .from("user_cosmetics")
-          .insert({ user_id: userId, cosmetic_id: prize.id });
-        if (error && error.code !== "23505")
-          throw new Error(`Could not add prize: ${error.message}`);
-      }
-      return { prize, duplicate };
     },
   };
 }
