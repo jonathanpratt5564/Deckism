@@ -4,6 +4,7 @@ import type { CSSProperties, Dispatch, SetStateAction } from "react";
 import { Link } from "react-router-dom";
 import type { Card } from "../../../shared/src/card";
 import { cards } from "../../../shared/src/cards/index";
+import CardImage from "../components/CardImage";
 import "./Cards.css";
 
 type FilterOption = {
@@ -126,7 +127,7 @@ function Cards() {
             .filter((card) => colors.length === 0 || colors.includes(card.color ?? "None"))
             .filter((card) => triggers.length === 0 || triggers.includes(card.trigger ?? ""))
             .sort((a, b) => {
-                let result = 0;
+                let result: number;
 
                 if (sortBy === "name") {
                     result = a.name.localeCompare(b.name);
@@ -296,12 +297,7 @@ function Cards() {
 
             <div className="cards-grid">
                 {visibleCards.map((card) => (
-                    <img
-                        key={card.id}
-                        src={card.imageUrl}
-                        alt={card.name}
-                        className="card-image"
-                    />
+                    <CardImage key={card.id} card={card} />
                 ))}
             </div>
         </main>

@@ -4,6 +4,7 @@ import type { DeckEntry } from "../../../shared/src/deck";
 import type { SavedDeck } from "../../../shared/src/savedDeck";
 import { cards, cardsById } from "../../../shared/src/cards";
 import { apiFetch } from "../lib/api";
+import CardPreview from "../components/CardPreview";
 import "./DeckEditor.css";
 
 const MAIN_DECK_LIMIT = 50;
@@ -177,20 +178,18 @@ function DeckEditor() {
                 const card = cardsById[entry.cardId];
                 return (
                   <li key={entry.cardId}>
-                    <div className="deck-card-info">
-                      {card?.imageUrl && <img src={card.imageUrl} alt="" loading="lazy" />}
-                      <div><strong>{card?.name ?? entry.cardId}</strong><span>{entry.cardId}</span></div>
-                    </div>
-                    <div className="deck-quantity-controls" aria-label={`${card?.name ?? entry.cardId} quantity`}>
-                      <button type="button" aria-label={`Decrease ${card?.name ?? entry.cardId}`}
-                        disabled={saving} onClick={() => changeQuantity(entry.cardId, entry.quantity - 1)}>−</button>
-                      <output aria-label={`${card?.name ?? entry.cardId} count`}>{entry.quantity}</output>
-                      <button type="button" aria-label={`Increase ${card?.name ?? entry.cardId}`}
-                        disabled={saving || entry.quantity >= CARD_COPY_LIMIT || mainCardCount >= MAIN_DECK_LIMIT}
-                        onClick={() => changeQuantity(entry.cardId, entry.quantity + 1)}>+</button>
-                    </div>
-                    <button className="deck-remove-button" type="button" disabled={saving}
-                      onClick={() => changeQuantity(entry.cardId, 0)}>Remove</button>
+                    <CardPreview card={card ?? { id: entry.cardId, name: entry.cardId, color: null, type: "Character" }}>
+                      <div className="deck-quantity-controls" aria-label={`${card?.name ?? entry.cardId} quantity`}>
+                        <button type="button" aria-label={`Decrease ${card?.name ?? entry.cardId}`}
+                          disabled={saving} onClick={() => changeQuantity(entry.cardId, entry.quantity - 1)}>−</button>
+                        <output aria-label={`${card?.name ?? entry.cardId} count`}>{entry.quantity}</output>
+                        <button type="button" aria-label={`Increase ${card?.name ?? entry.cardId}`}
+                          disabled={saving || entry.quantity >= CARD_COPY_LIMIT || mainCardCount >= MAIN_DECK_LIMIT}
+                          onClick={() => changeQuantity(entry.cardId, entry.quantity + 1)}>+</button>
+                      </div>
+                      <button className="deck-remove-button" type="button" disabled={saving}
+                        onClick={() => changeQuantity(entry.cardId, 0)}>Remove</button>
+                    </CardPreview>
                   </li>
                 );
               })}
@@ -202,8 +201,9 @@ function DeckEditor() {
               <ul className="deck-ap-list">
                 {apCardIds.map((cardId, index) => (
                   <li key={`${cardId}-${index}`}>
-                    <span>{cardsById[cardId]?.name ?? cardId}</span>
-                    <button type="button" disabled={saving} onClick={() => removeApCard(index)}>Remove</button>
+                    <CardPreview card={cardsById[cardId] ?? { id: cardId, name: cardId, color: null, type: "AP" }}>
+                      <button type="button" disabled={saving} onClick={() => removeApCard(index)}>Remove</button>
+                    </CardPreview>
                   </li>
                 ))}
               </ul>
@@ -225,11 +225,12 @@ function DeckEditor() {
                 : quantity >= CARD_COPY_LIMIT || mainCardCount >= MAIN_DECK_LIMIT);
               return (
                 <li key={card.id}>
-                  <span><strong>{card.name}</strong><small>{card.id} · {card.type}</small></span>
-                  <button type="button" disabled={disabled}
-                    onClick={() => isAp ? addApCard(card.id) : changeQuantity(card.id, quantity + 1)}>
-                    {isAp ? "Add AP" : quantity ? `Add (${quantity}/4)` : "Add"}
-                  </button>
+                  <CardPreview card={card}>
+                    <button type="button" disabled={disabled}
+                      onClick={() => isAp ? addApCard(card.id) : changeQuantity(card.id, quantity + 1)}>
+                      {isAp ? "Add AP" : quantity ? `Add (${quantity}/4)` : "Add"}
+                    </button>
+                  </CardPreview>
                 </li>
               );
             })}

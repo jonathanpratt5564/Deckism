@@ -1,0 +1,27 @@
+.library-card {
+  overflow: hidden;
+  border: 1px solid #30313b;
+  border-radius: 0.75rem;
+  background: #1a1b22;
+}
+
+.library-card-info {
+  padding: 0.85rem;
+}
+
+.library-card-info > span,
+.library-card-info > p {
+  color: #a6a7b0;
+  font-size: 0.85rem;
+}
+
+.library-card-info h2 {
+  margin: 0.35rem 0;
+  font-size: 1rem;
+}
+
+.library-card-info p {
+  margin: 0.35rem 0 0;
+}
+
+.library-card-actions { padding: 0 0.85rem 0.85rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }

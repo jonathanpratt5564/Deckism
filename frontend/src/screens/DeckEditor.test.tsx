@@ -38,6 +38,11 @@ describe("DeckEditor", () => {
     expect(await screen.findByRole("heading", { name: deck.name })).toBeInTheDocument();
     const cardList = screen.getAllByRole("list")[0];
     expect(within(cardList).getByText("Kiyotaka Ijichi")).toBeInTheDocument();
+    expect(within(cardList).getByRole("img", { name: "Kiyotaka Ijichi" })).toHaveAttribute("src", expect.any(String));
+    const apList = screen.getAllByRole("list")[1];
+    expect(within(apList).getByRole("img", { name: "Action Point Card(JUJUTSU KAISEN)" })).toBeInTheDocument();
+    const catalog = screen.getAllByRole("list")[2];
+    expect(within(catalog).getAllByRole("img").length).toBeGreaterThan(0);
     expect(screen.getByText("2", { selector: "output" })).toBeInTheDocument();
     expect(screen.getByText("2 / 50")).toBeInTheDocument();
     expect(screen.getByText("48")).toBeInTheDocument();

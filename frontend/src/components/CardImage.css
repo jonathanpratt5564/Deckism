@@ -1,0 +1,15 @@
+.card-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.card-image-fallback {
+  display: grid;
+  aspect-ratio: 3 / 4;
+  place-items: center;
+  padding: 1rem;
+  color: #c5c6cf;
+  background: #242630;
+  text-align: center;
+}
