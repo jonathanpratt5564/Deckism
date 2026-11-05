@@ -99,7 +99,7 @@ export class MatchService {
   constructor(
     onMatchChanged,
     disconnectGraceMs = DISCONNECT_GRACE_MS,
-    { createGameState = null, processGameAction = null, playTimerMs, maxDisconnectCount, awardMatchPoints = null } = {},
+    { createGameState = null, processGameAction = null, playTimerMs, maxDisconnectCount, awardMatchPoints = null, saveMatchResult = null } = {},
   ) {
     this.matches = new Map();
     this.socketMatch = new Map();
@@ -114,6 +114,7 @@ export class MatchService {
     this.playTimerMs = playTimerMs ?? PLAY_TIMER_MS;
     this.maxDisconnectCount = maxDisconnectCount ?? MAX_DISCONNECT_COUNT;
     this.awardMatchPoints = awardMatchPoints;
+    this.saveMatchResult = saveMatchResult;
   }
 
   getMatchState(match) {
@@ -369,6 +370,7 @@ export class MatchService {
 
         match.status = "completed";
         match.result = { winnerId: winner.id, loserId: loser.id, reason: "life" };
+        if (this.saveMatchResult) await this.persistMatchResult(match);
         this.appendLog(match, `${winner.username} won the match.`);
         for (const participant of match.players) {
           this.clearDisconnectTimer(participant);
@@ -621,6 +623,7 @@ export class MatchService {
       loserId: userId,
       reason,
     };
+    if (this.saveMatchResult) await this.persistMatchResult(match);
     this.appendLog(
       match,
       reason === "disconnect_timeout"
@@ -712,6 +715,25 @@ export class MatchService {
 
   hasRequestedRematch(matchId, userId) {
     return this.matches.get(matchId)?.rematchRequests?.has(userId) ?? false;
+  }
+
+  // The callback is injected so the match service stays testable without Supabase.
+  async persistMatchResult(match) {
+    if (!this.saveMatchResult || !match.result?.winnerId) return;
+    const winner = match.players.find((player) => player.id === match.result.winnerId);
+    const loser = match.players.find((player) => player.id === match.result.loserId);
+    if (!winner || !loser) throw new Error("Completed match is missing a participant.");
+
+    await this.saveMatchResult({
+      id: match.id,
+      matchType: match.matchType,
+      winnerId: winner.id,
+      loserId: loser.id,
+      winnerDeckId: winner.deckId ?? null,
+      loserDeckId: loser.deckId ?? null,
+      resultReason: match.result.reason,
+      completedAt: new Date().toISOString(),
+    });
   }
 
   //Keep completed-match rematch invitations current after a socket disconnects.

@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "../auth.js";
+import { cardsById } from "../../shared/src/cards/index.ts";
 
 function addImageUrls(cosmetics) {
   return (cosmetics ?? []).map((cosmetic) => {
@@ -51,7 +52,7 @@ export async function getProfile(userId) {
   //Get the user's profile, including the IDs of their selected cosmetics
   const { data: profile, error: profileError } = await supabaseAdmin
     .from("profiles")
-    .select("id, username, description, avatar_id, banner_id, points_balance")
+    .select("id, username, description, avatar_id, banner_id, favorite_card_id, favorite_deck_id, points_balance")
     .eq("id", userId)
     .single();
 
@@ -119,7 +120,7 @@ export async function getProfile(userId) {
   };
 }
 
-export async function updateProfile(userId, { username, description, avatarId, bannerId }) {
+export async function updateProfile(userId, { username, description, avatarId, bannerId, favoriteCardId, favoriteDeckId }) {
   //Trim text and enforce username rules 
   const cleanUsername = typeof username === "string" ? username.trim() : "";
   const cleanDescription = typeof description === "string" ? description.trim() : "";
@@ -140,6 +141,28 @@ export async function updateProfile(userId, { username, description, avatarId, b
     await validateOwnedCosmetic(userId, bannerId, "banner");
   }
 
+  if (favoriteCardId !== null && favoriteCardId !== undefined &&
+      (typeof favoriteCardId !== "string" || !cardsById[favoriteCardId])) {
+    const error = new Error("That favorite card does not exist.");
+    error.status = 400;
+    throw error;
+  }
+
+  if (favoriteDeckId !== null && favoriteDeckId !== undefined) {
+    const { data: deck, error: deckError } = await supabaseAdmin
+      .from("decks")
+      .select("id")
+      .eq("id", favoriteDeckId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (deckError) throw new Error(`Could not verify favorite deck: ${deckError.message}`);
+    if (!deck) {
+      const error = new Error("You can only feature one of your own decks.");
+      error.status = 400;
+      throw error;
+    }
+  }
+
   //Save the validated fields to this user's profile row.
   const { data: profile, error: updateError } = await supabaseAdmin
     .from("profiles")
@@ -148,9 +171,11 @@ export async function updateProfile(userId, { username, description, avatarId, b
       description: cleanDescription,
       avatar_id: avatarId ?? null,
       banner_id: bannerId ?? null,
+      favorite_card_id: favoriteCardId ?? null,
+      favorite_deck_id: favoriteDeckId ?? null,
     })
     .eq("id", userId)
-    .select("id, username, description, avatar_id, banner_id")
+    .select("id, username, description, avatar_id, banner_id, favorite_card_id, favorite_deck_id")
     .single();
 
   if (updateError) {

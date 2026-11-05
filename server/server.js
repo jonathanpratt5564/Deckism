@@ -29,6 +29,51 @@ const guestAccountCleanup = createGuestAccountCleanup(supabaseAdmin, {
 });
 const GUEST_CLEANUP_INTERVAL_MS = 15 * 60 * 1000;
 
+function matchResultRow(result) {
+  return {
+    id: result.id,
+    match_type: result.matchType,
+    winner_id: result.winnerId,
+    loser_id: result.loserId,
+    winner_deck_id: result.winnerDeckId,
+    loser_deck_id: result.loserDeckId,
+    result_reason: result.resultReason,
+    completed_at: result.completedAt,
+  };
+}
+
+async function saveMatchResult(result) {
+  const { error } = await supabaseAdmin
+    .from("match_results")
+    .upsert(matchResultRow(result), { onConflict: "id", ignoreDuplicates: true });
+  if (error) throw new Error(`Could not save match result: ${error.message}`);
+}
+
+function matchStatistics(rows, userId, deckId) {
+  const matches = (rows ?? []).filter((row) =>
+    !deckId ||
+    (row.winner_id === userId && row.winner_deck_id === deckId) ||
+    (row.loser_id === userId && row.loser_deck_id === deckId),
+  );
+  const wins = matches.filter((row) => row.winner_id === userId).length;
+  return {
+    matchesPlayed: matches.length,
+    wins,
+    losses: matches.length - wins,
+    winRate: matches.length === 0 ? 0 : Math.round((wins / matches.length) * 100),
+  };
+}
+
+async function loadUserMatchResults(userId) {
+  const { data, error } = await supabaseAdmin
+    .from("match_results")
+    .select("id, match_type, winner_id, loser_id, winner_deck_id, loser_deck_id, result_reason, completed_at")
+    .or(`winner_id.eq.${userId},loser_id.eq.${userId}`)
+    .order("completed_at", { ascending: false });
+  if (error) throw new Error(`Could not load match results: ${error.message}`);
+  return data ?? [];
+}
+
 async function sweepExpiredGuests() {
   try {
     await guestAccountCleanup.sweep();
@@ -167,6 +212,45 @@ app.patch("/profile", requireAuth, async (req, res) => {
   }
 });
 
+app.get("/profile/match-history", requireAuth, async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 20, 1), 100);
+    const rows = (await loadUserMatchResults(req.user.id)).slice(0, limit);
+    const opponentIds = [...new Set(rows.map((row) =>
+      row.winner_id === req.user.id ? row.loser_id : row.winner_id,
+    ))];
+    const { data: opponents, error } = opponentIds.length === 0
+      ? { data: [], error: null }
+      : await supabaseAdmin.from("profiles").select("id, username").in("id", opponentIds);
+    if (error) throw new Error(`Could not load opponents: ${error.message}`);
+    const names = new Map((opponents ?? []).map((opponent) => [opponent.id, opponent.username]));
+    res.json({ matches: rows.map((row) => {
+      const opponentId = row.winner_id === req.user.id ? row.loser_id : row.winner_id;
+      return {
+        id: row.id,
+        opponent: names.get(opponentId) ?? "Unknown player",
+        opponentId,
+        result: row.winner_id === req.user.id ? "win" : "loss",
+        matchType: row.match_type,
+        reason: row.result_reason,
+        playedAt: row.completed_at,
+      };
+    }) });
+  } catch (error) {
+    sendError(res, error, "Could not load match history.");
+  }
+});
+
+app.get("/profile/statistics", requireAuth, async (req, res) => {
+  try {
+    const deckId = typeof req.query.deckId === "string" ? req.query.deckId : null;
+    if (deckId) await deckService.getDeck(req.user.id, deckId);
+    res.json(matchStatistics(await loadUserMatchResults(req.user.id), req.user.id, deckId));
+  } catch (error) {
+    sendError(res, error, "Could not load statistics.");
+  }
+});
+
 //Authenticate each socket connection
 io.use(async (socket, next) => {
   try {
@@ -235,6 +319,7 @@ const matchService = new MatchService(
   {
     createGameState: createInitialGame,
     processGameAction,
+    saveMatchResult,
   },
 ); //Create and process authoritative game state for each match.
 
