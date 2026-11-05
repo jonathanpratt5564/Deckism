@@ -40,3 +40,23 @@ PGlite (PostgreSQL in process). PGlite uses one connection; it verifies capacity
 constraints and slot reuse but does not simulate multiple database connections.
 These tests do not modify live Supabase. Apply both deck migrations in the order
 listed above to enable the feature in a deployed environment.
+
+Deck validation and completion require applying
+`Supabase/migrations/20261104_deck_drafts.sql` after the two deck migrations.
+It adds `is_draft` (existing decks remain drafts) and prevents authenticated
+clients from inserting unvalidated complete decks directly. Completion goes
+through the authenticated API using its trusted card catalog.
+
+`PUT /decks/:id` accepts `isDraft: true` (default for older clients) or
+`isDraft: false`. Drafts may be unfinished or exceed limited-trigger totals;
+card IDs, quantities, maximum deck size, and AP types remain checked.
+Complete decks must have exactly 50 main cards, three AP cards, a single main-deck
+source title, legal card-number copy counts, and at most four each of Special,
+Color, and Final triggers. Other triggers and mixed colors are allowed. Current
+North American restricted-copy limits are recorded in `shared/src/deck.ts`;
+review those against the official list when importing additional titles.
+
+The editor displays every validation issue and limited-trigger count at the top,
+and also flags invalid decks that were previously marked complete. The API
+independently rejects invalid completion requests with HTTP 400 and rule details.
+The engine uses the same validator before creating deck instances.

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useBlocker, useNavigate, useParams } from "react-router-dom";
+import { MAIN_DECK_LIMIT, AP_CARD_LIMIT, getCardCopyLimit, getTriggerCounts, LIMITED_TRIGGERS, TRIGGER_LIMIT, validateDeck } from "../../../shared/src/deck";
 import type { DeckEntry } from "../../../shared/src/deck";
 import type { SavedDeck } from "../../../shared/src/savedDeck";
 import { cardsById } from "../../../shared/src/cards";
@@ -8,15 +9,12 @@ import CardBrowser from "../components/CardBrowser";
 import CardPreview from "../components/CardPreview";
 import "./DeckEditor.css";
 
-const MAIN_DECK_LIMIT = 50;
-const CARD_COPY_LIMIT = 4;
-const AP_CARD_LIMIT = 3;
-
 function DeckEditor() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [deck, setDeck] = useState<SavedDeck | null>(null);
   const [entries, setEntries] = useState<DeckEntry[]>([]);
+  const [isDraft, setIsDraft] = useState(true);
   const [apCardIds, setApCardIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -25,9 +23,13 @@ function DeckEditor() {
   const [saveError, setSaveError] = useState("");
 
   const mainCardCount = entries.reduce((total, entry) => total + entry.quantity, 0);
+  const validationErrors = validateDeck({ cards: entries, apCardIds });
+  const triggerCounts = getTriggerCounts(entries);
+  const savedCompleteDeckInvalid = deck?.isDraft === false && validateDeck(deck).length > 0;
   const isDirty = !!deck && (
     JSON.stringify(entries) !== JSON.stringify(deck.cards) ||
-    JSON.stringify(apCardIds) !== JSON.stringify(deck.apCardIds)
+    JSON.stringify(apCardIds) !== JSON.stringify(deck.apCardIds) ||
+    isDraft !== (deck.isDraft ?? true)
   );
   const blocker = useBlocker(isDirty);
 
@@ -42,6 +44,7 @@ function DeckEditor() {
         const result: { deck: SavedDeck } = await response.json();
         if (!controller.signal.aborted) {
           setDeck(result.deck);
+          setIsDraft(result.deck.isDraft ?? true);
           setEntries(result.deck.cards.map((entry) => ({ ...entry })));
           setApCardIds([...result.deck.apCardIds]);
         }
@@ -74,7 +77,7 @@ function DeckEditor() {
       const currentEntry = current.find((entry) => entry.cardId === cardId);
       if (quantity > (currentEntry?.quantity ?? 0) &&
           mainCardCount >= MAIN_DECK_LIMIT) return current;
-      if (quantity > CARD_COPY_LIMIT) return current;
+      if (quantity > getCardCopyLimit(cardId)) return current;
       return quantity <= 0
         ? current.filter((entry) => entry.cardId !== cardId)
         : currentEntry
@@ -98,6 +101,10 @@ function DeckEditor() {
 
   async function saveDeck() {
     if (!deck || saving || !isDirty) return;
+    if (!isDraft && validationErrors.length > 0) {
+      setSaveError(`Cannot save a complete deck: ${validationErrors.join(" ")}`);
+      return;
+    }
     setSaving(true);
     setSaveError("");
     setFeedback("");
@@ -105,10 +112,11 @@ function DeckEditor() {
       const response = await apiFetch(`/decks/${deck.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cards: entries, apCardIds }),
+        body: JSON.stringify({ cards: entries, apCardIds, isDraft }),
       });
       const result: { deck: SavedDeck } = await response.json();
       setDeck(result.deck);
+      setIsDraft(result.deck.isDraft ?? true);
       setEntries(result.deck.cards.map((entry) => ({ ...entry })));
       setApCardIds([...result.deck.apCardIds]);
       setFeedback("Deck saved successfully.");
@@ -122,6 +130,7 @@ function DeckEditor() {
 
   function discardAndLeave() {
     if (blocker.state !== "blocked" || !deck) return;
+    setIsDraft(deck.isDraft ?? true);
     setEntries(deck.cards.map((entry) => ({ ...entry })));
     setApCardIds([...deck.apCardIds]);
     blocker.proceed();
@@ -152,6 +161,28 @@ function DeckEditor() {
           {saving ? "Saving…" : "Save changes"}
         </button>
       </header>
+      <label className="deck-draft-toggle">
+        <input type="checkbox" checked={isDraft} disabled={saving}
+          onChange={(event) => { setIsDraft(event.target.checked); setSaveError(""); setFeedback(""); }} />
+        Save as draft
+      </label>
+      <p className="deck-draft-help">Drafts can be unfinished. Complete decks must pass every deck rule.</p>
+      {(validationErrors.length > 0 || savedCompleteDeckInvalid) && (
+        <section className="deck-validation" role={(!isDraft || savedCompleteDeckInvalid) ? "alert" : "status"}
+          aria-label="Deck validation" aria-live="polite">
+          <h2>{savedCompleteDeckInvalid ? "Saved complete deck is invalid" : "Deck rule warnings"}</h2>
+          {savedCompleteDeckInvalid && <p>This deck was marked complete but violates deck rules. Fix it or save it as a draft.</p>}
+          <ul>{validationErrors.map((error) => <li key={error}>{error}</li>)}</ul>
+          {isDraft && <p>You can save these edits as a draft.</p>}
+        </section>
+      )}
+      <section className="deck-trigger-counts" aria-label="Limited triggers">
+        {LIMITED_TRIGGERS.map((trigger) => (
+          <span key={trigger} className={triggerCounts[trigger] > TRIGGER_LIMIT ? "deck-trigger-over" : ""}>
+            {trigger[0].toUpperCase() + trigger.slice(1)} triggers: {triggerCounts[trigger]} / {TRIGGER_LIMIT}
+          </span>
+        ))}
+      </section>
       <section className="deck-metrics" aria-label="Deck metrics">
         <div><span>Main deck</span><strong>{mainCardCount} / {MAIN_DECK_LIMIT}</strong></div>
         <div><span>Cards remaining</span><strong>{MAIN_DECK_LIMIT - mainCardCount}</strong></div>
@@ -169,12 +200,12 @@ function DeckEditor() {
             const isAp = card.type === "AP";
             const disabled = saving || (isAp
               ? apCardIds.length >= AP_CARD_LIMIT
-              : quantity >= CARD_COPY_LIMIT || mainCardCount >= MAIN_DECK_LIMIT);
+              : quantity >= getCardCopyLimit(card.id) || mainCardCount >= MAIN_DECK_LIMIT);
             return (
                 <CardPreview card={card}>
                   <button type="button" disabled={disabled}
                     onClick={() => isAp ? addApCard(card.id) : changeQuantity(card.id, quantity + 1)}>
-                    {isAp ? "Add AP" : quantity ? `Add (${quantity}/4)` : "Add"}
+                    {isAp ? "Add AP" : quantity ? `Add (${quantity}/${getCardCopyLimit(card.id)})` : "Add"}
                   </button>
                 </CardPreview>
             );
@@ -195,7 +226,7 @@ function DeckEditor() {
                           disabled={saving} onClick={() => changeQuantity(entry.cardId, entry.quantity - 1)}>−</button>
                         <output aria-label={`${card?.name ?? entry.cardId} count`}>{entry.quantity}</output>
                         <button type="button" aria-label={`Increase ${card?.name ?? entry.cardId}`}
-                          disabled={saving || entry.quantity >= CARD_COPY_LIMIT || mainCardCount >= MAIN_DECK_LIMIT}
+                          disabled={saving || entry.quantity >= getCardCopyLimit(entry.cardId) || mainCardCount >= MAIN_DECK_LIMIT}
                           onClick={() => changeQuantity(entry.cardId, entry.quantity + 1)}>+</button>
                       </div>
                       <button className="deck-remove-button" type="button" disabled={saving}

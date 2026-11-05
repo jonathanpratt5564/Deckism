@@ -86,33 +86,31 @@ describe.each(["viewer", "deck builder"])("%s search, sort, and filters", (surfa
         await user.selectOptions(sort, "bp");
         expect(visibleNames()).toEqual(expectedBy("baseBp", false));
     });
-    it("shows the full catalog and applies every filter group", async () => {
+    const filters: [string, (card: Card) => string][] = [
+        ["Type", (card) => card.type],
+        ["Cost", (card) => String(card.baseEnergyRequired ?? "")],
+        ["AP", (card) => String(card.baseAp ?? "")],
+        ["Energy", (card) => String(card.baseEnergyGeneration ?? "")],
+        ["BP", (card) => String(card.baseBp ?? "")],
+        ["Rarity", (card) => card.rarity ?? ""],
+        ["Color", (card) => card.color ?? "None"],
+        ["Trigger", (card) => card.trigger ?? ""],
+    ];
+    it.each(filters)("shows the full catalog and filters by %s", async (label, getValue) => {
         await mount();
         const user = userEvent.setup();
         expect(visibleNames()).toHaveLength(cards.length);
         await user.click(screen.getByRole("button", { name: "Show filters" }));
-        const filters: [string, (card: Card) => string][] = [
-            ["Type", (card) => card.type],
-            ["Cost", (card) => String(card.baseEnergyRequired ?? "")],
-            ["AP", (card) => String(card.baseAp ?? "")],
-            ["Energy", (card) => String(card.baseEnergyGeneration ?? "")],
-            ["BP", (card) => String(card.baseBp ?? "")],
-            ["Rarity", (card) => card.rarity ?? ""],
-            ["Color", (card) => card.color ?? "None"],
-            ["Trigger", (card) => card.trigger ?? ""],
-        ];
-        for (const [label, getValue] of filters) {
-            const pill = within(screen.getByRole("group", { name: label, exact: true })).getAllByRole("button")[0];
-            const selected = (pill.getAttribute("aria-label") ?? pill.textContent ?? "").toLowerCase();
-            await user.click(pill);
-            expect(pill).toHaveAttribute("aria-pressed", "true");
-            const expected = cards.filter((card) => getValue(card).toLowerCase() === selected)
-                .sort((a, b) => (a.baseEnergyRequired ?? 0) - (b.baseEnergyRequired ?? 0))
-                .map((card) => card.name);
-            expect(visibleNames()).toEqual(expected);
-            await user.click(screen.getByRole("button", { name: "Clear all filters" }));
-            expect(visibleNames()).toHaveLength(cards.length);
-        }
+        const pill = within(screen.getByRole("group", { name: label, exact: true })).getAllByRole("button")[0];
+        const selected = (pill.getAttribute("aria-label") ?? pill.textContent ?? "").toLowerCase();
+        await user.click(pill);
+        expect(pill).toHaveAttribute("aria-pressed", "true");
+        const expected = cards.filter((card) => getValue(card).toLowerCase() === selected)
+            .sort((a, b) => (a.baseEnergyRequired ?? 0) - (b.baseEnergyRequired ?? 0))
+            .map((card) => card.name);
+        expect(visibleNames()).toEqual(expected);
+        await user.click(screen.getByRole("button", { name: "Clear all filters" }));
+        expect(visibleNames()).toHaveLength(cards.length);
         await user.click(screen.getByRole("button", { name: "Hide filters" }));
         expect(screen.queryByRole("group", { name: "Type" })).not.toBeInTheDocument();
     });

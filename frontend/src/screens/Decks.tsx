@@ -166,7 +166,7 @@ function Decks() {
             <li key={deck.id}>
               <h2>{deck.name}</h2>
               <p>Slot {deck.slot}</p>
-              <p>{deck.cards.reduce((total, card) => total + card.quantity, 0)} cards · Draft</p>
+              <p>{deck.cards.reduce((total, card) => total + card.quantity, 0)} cards · {deck.isDraft === false ? "Complete" : "Draft"}</p>
               <Link className="deck-edit-link" to={`/decks/${deck.id}/edit`}>Edit</Link>
               {editingId === deck.id ? (
                 <form className="deck-create-form" onSubmit={renameDeck}>

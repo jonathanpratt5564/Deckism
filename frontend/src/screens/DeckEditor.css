@@ -42,3 +42,13 @@
   .deck-editor-header > button { justify-self: start; }
   .deck-card-section, .deck-catalog { padding: 16px; }
 }
+
+.deck-draft-toggle { display: flex; align-items: center; gap: 8px; }
+.deck-draft-help { color: var(--text-2); margin: 8px 0 16px; }
+.deck-validation { border: 1px solid #d9aa4d; background: #d9aa4d15; border-radius: 8px; padding: 16px 20px; margin-bottom: 16px; }
+.deck-validation h2 { margin: 0 0 8px; }
+.deck-validation ul { padding-left: 20px; }
+.deck-validation p { margin-top: 8px; }
+.deck-validation[role="alert"] { border-color: var(--red); }
+.deck-trigger-counts { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 16px; color: var(--text-2); }
+.deck-trigger-over { color: #f2bc57; font-weight: 700; }

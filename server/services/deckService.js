@@ -1,10 +1,11 @@
+import { validateDeck, getCardCopyLimit } from "../../shared/src/deck.ts";
 import { MAX_DECKS } from "../../shared/src/deckLimits.ts";
 import { cardsById } from "../../shared/src/cards/index.ts";
 
-const columns = "id, name, cards, ap_card_ids, created_at, slot";
+const columns = "id, name, cards, ap_card_ids, created_at, slot, is_draft";
 function toDeck(row) {
   return { id: row.id, name: row.name, cards: row.cards,
-    apCardIds: row.ap_card_ids, createdAt: row.created_at, slot: row.slot };
+    isDraft: row.is_draft ?? true, apCardIds: row.ap_card_ids, createdAt: row.created_at, slot: row.slot };
 }
 
 function validateName(input) {
@@ -27,11 +28,20 @@ function notFound() {
   return Object.assign(new Error("Deck not found."), { status: 404 });
 }
 
+function assertCompleteDeck(contents, isDraft) {
+  if (isDraft) return;
+  const errors = validateDeck(contents);
+  if (errors.length) {
+    throw Object.assign(new Error(`Cannot save a complete deck: ${errors.join(" ")}`), { status: 400 });
+  }
+}
+
 // Inject the client to test persistence operations without account credentials.
 export function createDeckService(database) {
-  async function insertDeck(userId, name, cards, apCardIds) {
+  async function insertDeck(userId, name, cards, apCardIds, isDraft = true) {
+    assertCompleteDeck({ cards, apCardIds }, isDraft);
     const { data, error } = await database.from("decks")
-      .insert({ user_id: userId, name, cards, ap_card_ids: apCardIds })
+      .insert({ user_id: userId, name, cards, ap_card_ids: apCardIds, is_draft: isDraft })
       .select(columns).single();
     if (error?.message === "DECK_CAPACITY_REACHED" ||
         (error?.code === "23505" && error.message.includes("decks_owner_slot_unique"))) {
@@ -88,8 +98,8 @@ export function createDeckService(database) {
           throw Object.assign(new Error("Deck contains an invalid card or quantity."), { status: 400 });
         }
         const quantity = (quantities.get(entry.cardId) ?? 0) + entry.quantity;
-        if (quantity > 4) {
-          throw Object.assign(new Error(`Maximum 4 copies of ${entry.cardId}.`), { status: 400 });
+        if (quantity > getCardCopyLimit(entry.cardId)) {
+          throw Object.assign(new Error(`Maximum ${getCardCopyLimit(entry.cardId)} copies of ${entry.cardId}.`), { status: 400 });
         }
         quantities.set(entry.cardId, quantity);
         totalCards += entry.quantity;
@@ -102,8 +112,13 @@ export function createDeckService(database) {
         throw Object.assign(new Error("Deck contains invalid AP cards."), { status: 400 });
       }
 
+      if (input.isDraft !== undefined && typeof input.isDraft !== "boolean") {
+        throw Object.assign(new Error("isDraft must be a boolean."), { status: 400 });
+      }
+      const isDraft = input.isDraft ?? true;
+      assertCompleteDeck(input, isDraft);
       const { data, error } = await database.from("decks")
-        .update({ cards: input.cards, ap_card_ids: input.apCardIds })
+        .update({ cards: input.cards, ap_card_ids: input.apCardIds, is_draft: isDraft })
         .eq("user_id", userId).eq("id", deckId).select(columns).maybeSingle();
       if (error) throw new Error(`Could not save deck: ${error.message}`);
       if (!data) throw notFound();
@@ -118,7 +133,7 @@ export function createDeckService(database) {
       const defaultName = [...data.name].slice(0, 45).join("") + " Copy";
       const name = validateName({ name: input?.name === undefined ? defaultName : input.name });
       // Copy the persisted list, never client-supplied contents, ID, or slot.
-      return insertDeck(userId, name, structuredClone(data.cards), [...data.ap_card_ids]);
+      return insertDeck(userId, name, structuredClone(data.cards), [...data.ap_card_ids], data.is_draft ?? true);
     },
     async deleteDeck(userId, deckId, input) {
       validateId(deckId);

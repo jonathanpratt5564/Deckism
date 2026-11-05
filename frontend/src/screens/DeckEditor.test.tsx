@@ -1,7 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cards, cardsById } from "../../../shared/src/cards";
+import { jjkBlueSukunaStarterDeck } from "../../../shared/src/starterDecks/jjkBlueSukunaStarterDeck";
 import type { SavedDeck } from "../../../shared/src/savedDeck";
 import { apiFetch } from "../lib/api";
 import DeckEditor from "./DeckEditor";
@@ -30,6 +32,7 @@ function mountEditor() {
 
 describe("DeckEditor", () => {
   beforeEach(() => vi.resetAllMocks());
+  afterEach(() => { delete cardsById["JJK-9-999"]; });
 
   it("loads the saved deck and displays its quantities and metrics", async () => {
     fetchMock.mockResolvedValueOnce(response({ deck }));
@@ -104,7 +107,7 @@ describe("DeckEditor", () => {
     expect(await screen.findByText("Deck saved successfully.")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenLastCalledWith(`/decks/${deck.id}`, expect.objectContaining({
       method: "PUT",
-      body: JSON.stringify({ cards: updatedDeck.cards, apCardIds: [] }),
+      body: JSON.stringify({ cards: updatedDeck.cards, apCardIds: [], isDraft: true }),
     }));
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
@@ -178,7 +181,79 @@ describe("DeckEditor", () => {
     expect(await screen.findByText("Deck list destination")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenLastCalledWith(`/decks/${deck.id}`, expect.objectContaining({
       method: "PUT",
-      body: JSON.stringify({ cards: updatedDeck.cards, apCardIds: deck.apCardIds }),
+      body: JSON.stringify({ cards: updatedDeck.cards, apCardIds: deck.apCardIds, isDraft: true }),
     }));
   });
+  it.each(["special", "color", "final"] as const)("warns with %s trigger counts, permits draft edits, and clears resolved warnings", async (trigger) => {
+    const matching = cards.filter((card) => card.trigger === trigger).slice(0, 2);
+    if (matching.length === 1) {
+      cardsById["JJK-9-999"] = { ...matching[0], id: "JJK-9-999" };
+      matching.push(cardsById["JJK-9-999"]);
+    }
+    const input = { ...deck, isDraft: true, cards: matching.map((card, index) => ({ cardId: card.id, quantity: index ? 1 : 4 })) };
+    fetchMock.mockResolvedValueOnce(response({ deck: input }));
+    mountEditor();
+    const user = userEvent.setup();
+    const warnings = await screen.findByRole("status", { name: "Deck validation" });
+    expect(warnings).toHaveTextContent(`Maximum 4 ${trigger} trigger cards; found 5.`);
+    expect(screen.getByText(`${trigger[0].toUpperCase() + trigger.slice(1)} triggers: 5 / 4`)).toBeInTheDocument();
+    const selected = screen.getByRole("list", { name: "Selected cards" });
+    const row = within(selected).getByText(matching[1].id).closest("li")!;
+    await user.click(within(row).getByRole("button", { name: /Increase/ }));
+    expect(warnings).toHaveTextContent(`Maximum 4 ${trigger} trigger cards; found 6.`);
+    fetchMock.mockResolvedValueOnce(response({ deck: { ...input, cards: [{ ...input.cards[0] }, { ...input.cards[1], quantity: 2 }] } }));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("Deck saved successfully.")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenLastCalledWith(`/decks/${deck.id}`, expect.objectContaining({
+      body: JSON.stringify({ cards: [{ ...input.cards[0] }, { ...input.cards[1], quantity: 2 }], apCardIds: input.apCardIds, isDraft: true }),
+    }));
+    await user.click(within(row).getByRole("button", { name: "Remove" }));
+    expect(warnings).not.toHaveTextContent(`Maximum 4 ${trigger} trigger cards`);
+  });
+
+  it("blocks incomplete complete-deck saves and includes draft status in unsaved changes", async () => {
+    fetchMock.mockResolvedValueOnce(response({ deck }));
+    mountEditor();
+    const user = userEvent.setup();
+    const draftToggle = await screen.findByRole("checkbox", { name: "Save as draft" });
+    expect(draftToggle).toBeChecked();
+    await user.click(draftToggle);
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(screen.getByText(/Cannot save a complete deck:/)).toHaveTextContent("Expected 50 main-deck cards; found 2.");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("link", { name: /Your decks/ }));
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+  });
+
+  it("saves a valid deck as complete", async () => {
+    const input = { ...deck, ...jjkBlueSukunaStarterDeck, id: deck.id, name: deck.name, isDraft: true };
+    fetchMock.mockResolvedValueOnce(response({ deck: input }))
+      .mockResolvedValueOnce(response({ deck: { ...input, isDraft: false } }));
+    mountEditor();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("checkbox", { name: "Save as draft" }));
+    expect(screen.queryByRole("alert", { name: "Deck validation" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("Deck saved successfully.")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenLastCalledWith(`/decks/${deck.id}`, expect.objectContaining({
+      body: JSON.stringify({ cards: input.cards, apCardIds: input.apCardIds, isDraft: false }),
+    }));
+    expect(screen.getByRole("checkbox", { name: "Save as draft" })).not.toBeChecked();
+  });
+
+  it("displays an error for an invalid saved complete deck and allows recovery as draft", async () => {
+    fetchMock.mockResolvedValueOnce(response({ deck: { ...deck, isDraft: false } }))
+      .mockResolvedValueOnce(response({ deck: { ...deck, isDraft: true } }));
+    mountEditor();
+    const user = userEvent.setup();
+    const error = await screen.findByRole("alert", { name: "Deck validation" });
+    expect(error).toHaveTextContent("Saved complete deck is invalid");
+    expect(error).toHaveTextContent("Expected 50 main-deck cards; found 2.");
+    await user.click(screen.getByRole("checkbox", { name: "Save as draft" }));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("Deck saved successfully.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert", { name: "Deck validation" })).not.toBeInTheDocument();
+  });
+
 });

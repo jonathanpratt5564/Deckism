@@ -29,11 +29,48 @@ function getCard(id: string): Card | undefined { // finds a card instance by id,
         : undefined;
 }
 
-export function validateDeck(deck: Deck): string[] {
+// Standard constructed rules, shared by the editor, API, and game setup.
+export const MAIN_DECK_LIMIT = 50;
+export const AP_CARD_LIMIT = 3;
+export const CARD_COPY_LIMIT = 4;
+export const LIMITED_TRIGGERS = ["special", "color", "final"] as const;
+export const TRIGGER_LIMIT = 4;
+
+// Official North American restrictions effective November 1, 2026.
+// https://www.unionarena-tcg.com/na/rules/limited.php
+const restrictedCopies: Record<string, number> = {
+    "SLG-1-035": 2,
+    "EVA-1-051": 1,
+    "EVA-1-063": 1,
+};
+
+function cardNumber(id: string): string {
+    // Set prefixes and alternate illustrations do not give extra copies.
+    return id.split("/").pop()!.replace(/_p\d+$/i, "");
+}
+
+export function getCardCopyLimit(id: string): number {
+    return restrictedCopies[cardNumber(id)] ?? CARD_COPY_LIMIT;
+}
+
+export function getTriggerCounts(entries: DeckEntry[]) {
+    const counts = { special: 0, color: 0, final: 0 };
+    for (const entry of entries) {
+        const trigger = getCard(entry.cardId)?.trigger;
+        if (Number.isSafeInteger(entry.quantity) && entry.quantity > 0 &&
+            (trigger === "special" || trigger === "color" || trigger === "final")) {
+            counts[trigger] += entry.quantity;
+        }
+    }
+    return counts;
+}
+
+export function validateDeck(deck: Pick<Deck, "cards" | "apCardIds">): string[] {
     const errors: string[] = [];
     let totalCards = 0;
     const copiesByCardId = new Map<string, number>(); // can't have more than 4 of a card... most of the time
-    const triggerTotals = { special: 0, color: 0, final: 0 }; // can't have more than 4 of any of these
+    const triggerTotals = getTriggerCounts(deck.cards);
+    const titles = new Set<string>();
 
     for (const entry of deck.cards) {
         const card = getCard(entry.cardId);
@@ -54,32 +91,38 @@ export function validateDeck(deck: Deck): string[] {
             totalCards += entry.quantity;
 
             if (card && card.type !== "AP") {
-                // combine copies even when the same card appears in multiple entries.
-                copiesByCardId.set(
-                    entry.cardId,
-                    (copiesByCardId.get(entry.cardId) ?? 0) + entry.quantity,
-                );
-
-                const trigger = card.trigger;
-                if (trigger === "special" || trigger === "color" || trigger === "final") {
-                    //HIGHKEY deal with this later we are not setup enough yet - jon
-                }
+                const number = cardNumber(card.id);
+                copiesByCardId.set(number, (copiesByCardId.get(number) ?? 0) + entry.quantity);
+                titles.add(number.split("-")[0]);
             }
         }
     }
 
+    for (const [id, quantity] of copiesByCardId) {
+        const limit = getCardCopyLimit(id);
+        if (quantity > limit) errors.push(`Maximum ${limit} copies of ${id}; found ${quantity}.`);
+    }
+
     for (const [trigger, quantity] of Object.entries(triggerTotals)) {
-        if (quantity > 4) {
-            errors.push(`Maximum 4 ${trigger} trigger cards; found ${quantity}.`);
+        if (quantity > TRIGGER_LIMIT) {
+            errors.push(`Maximum ${TRIGGER_LIMIT} ${trigger} trigger cards; found ${quantity}.`);
         }
     }
 
-    if (totalCards !== 50) {
-        errors.push(`Expected 50 main-deck cards; found ${totalCards}.`);
+    if (totalCards !== MAIN_DECK_LIMIT) {
+        errors.push(`Expected ${MAIN_DECK_LIMIT} main-deck cards; found ${totalCards}.`);
     }
 
-    // Union Arena decks are built from a single title (series).
-    // need to enforce this later maybe, if we add more than JJK
+    if (titles.size > 1) {
+        errors.push(`Main deck must use one source title; found ${[...titles].sort().join(", ")}.`);
+    }
+    if (deck.apCardIds.length !== AP_CARD_LIMIT) {
+        errors.push(`Expected ${AP_CARD_LIMIT} AP cards; found ${deck.apCardIds.length}.`);
+    }
+    for (const id of deck.apCardIds) {
+        const card = getCard(id);
+        if (!card || card.type !== "AP") errors.push(`Invalid AP card: ${id}.`);
+    }
 
     return errors;
 }
