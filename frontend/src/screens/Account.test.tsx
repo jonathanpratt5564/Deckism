@@ -73,9 +73,8 @@ describe("Account profile customization", () => {
     expect(await screen.findByRole("heading", { name: "CardMaster" })).toBeInTheDocument();
     expect(screen.getByText("Building a new deck.")).toBeInTheDocument();
     expect(screen.getByAltText("Profile avatar")).toHaveAttribute("src", avatars[1].image_url);
-    await waitFor(() => expect(screen.getByLabelText("Profile display case")).toHaveStyle({
-      backgroundImage: `url(${banners[1].image_url})`,
-    }));
+    expect(screen.getByLabelText("Profile display case").querySelector("img"))
+      .toHaveAttribute("src", banners[1].image_url);
   });
 
   it("lists saved decks as selectable statistic views", async () => {
@@ -85,6 +84,12 @@ describe("Account profile customization", () => {
           { id: "deck-1", name: "Sukuna Control", cards: [], apCardIds: [] },
           { id: "deck-2", name: "Yuji Aggro", cards: [], apCardIds: [] },
         ] }) });
+      }
+      if (path === "/profile/statistics") {
+        return Promise.resolve({ json: async () => ({ matchesPlayed: 6, wins: 4, losses: 2, winRate: 67 }) });
+      }
+      if (path === "/profile/statistics?deckId=deck-2") {
+        return Promise.resolve({ json: async () => ({ matchesPlayed: 3, wins: 3, losses: 0, winRate: 100 }) });
       }
       return Promise.resolve(profileResponse({
         username: "CardMaster",
@@ -98,8 +103,13 @@ describe("Account profile customization", () => {
 
     const deckSelect = await screen.findByLabelText("Select deck statistics");
     expect(deckSelect).toHaveValue("overall");
+    expect(screen.getByRole("heading", { name: "STATISTICS" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("67%")).toBeInTheDocument());
     await userEvent.setup().selectOptions(deckSelect, "deck-2");
     expect(deckSelect).toHaveValue("deck-2");
+    expect(screen.getByRole("heading", { name: "DECK STATISTICS" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("100%")).toBeInTheDocument());
+    expect(apiFetchMock).toHaveBeenCalledWith("/profile/statistics?deckId=deck-2", expect.anything());
   });
 
   it("toggles the temporary profile-visibility preview", async () => {
@@ -116,20 +126,34 @@ describe("Account profile customization", () => {
     expect(visibilityButton).toHaveAttribute("aria-pressed", "true");
     await userEvent.setup().click(visibilityButton);
     expect(screen.getByRole("button", { name: "PROFILE: PRIVATE" })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByText("Visibility is a temporary preview and is not saved yet.")).toBeInTheDocument();
+    expect(screen.getByText("Private profiles aren't set up yet as player search is a next week task.")).toBeInTheDocument();
   });
 
-  it("shows temporary match-history examples and expands them on request", async () => {
-    apiFetchMock.mockResolvedValue(profileResponse({
-      username: "CardMaster",
-      description: "Building a new deck.",
-      avatarId: "avatar-red",
-      bannerId: "banner-gold",
-    }));
+  it("shows saved match history and expands it on request", async () => {
+    apiFetchMock.mockImplementation((path: string) => {
+      if (path === "/profile/match-history?limit=100") {
+        return Promise.resolve({ json: async () => ({ matches: [
+          { id: "match-1", opponent: "Player One", result: "win", playedAt: "2026-11-01" },
+          { id: "match-2", opponent: "Player Two", result: "loss", playedAt: "2026-10-31" },
+          { id: "match-3", opponent: "Player Three", result: "win", playedAt: "2026-10-30" },
+          { id: "match-4", opponent: "Player Four", result: "win", playedAt: "2026-10-29" },
+        ] }) });
+      }
+      if (path === "/profile/statistics") {
+        return Promise.resolve({ json: async () => ({ matchesPlayed: 4, wins: 3, losses: 1, winRate: 75 }) });
+      }
+      return Promise.resolve(profileResponse({
+        username: "CardMaster",
+        description: "Building a new deck.",
+        avatarId: "avatar-red",
+        bannerId: "banner-gold",
+      }));
+    });
 
     renderAccount();
 
     expect(await screen.findByText("VS Player One")).toBeInTheDocument();
+    expect(screen.getByText("75%")).toBeInTheDocument();
     expect(screen.queryByText("VS Player Four")).not.toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "SHOW MORE" }));
     expect(screen.getByText("VS Player Four")).toBeInTheDocument();
@@ -171,6 +195,8 @@ describe("Account profile customization", () => {
         description: "A saved profile.",
         avatarId: "avatar-default",
         bannerId: "banner-default",
+        favoriteCardId: null,
+        favoriteDeckId: null,
       }),
     }));
     await screen.findByRole("button", { name: "EDIT PROFILE" });
@@ -181,8 +207,7 @@ describe("Account profile customization", () => {
     expect(await screen.findByRole("heading", { name: "BannerAce" })).toBeInTheDocument();
     expect(screen.getByText("A saved profile.")).toBeInTheDocument();
     expect(screen.getByAltText("Profile avatar")).toHaveAttribute("src", avatars[0].image_url);
-    await waitFor(() => expect(screen.getByLabelText("Profile display case")).toHaveStyle({
-      backgroundImage: `url(${banners[0].image_url})`,
-    }));
+    expect(screen.getByLabelText("Profile display case").querySelector("img"))
+      .toHaveAttribute("src", banners[0].image_url);
   });
 });

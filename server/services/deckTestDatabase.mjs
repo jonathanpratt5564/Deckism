@@ -16,7 +16,7 @@ export async function createDeckTestDatabase() {
     CREATE TABLE public.profiles(id uuid PRIMARY KEY);
     INSERT INTO public.profiles VALUES ('${ownerId}'), ('${otherId}');
   `);
-  for (const name of ["20261025_create_decks.sql", "20261025_deck_capacity.sql"]) {
+  for (const name of ["20261025_create_decks.sql", "20261025_deck_capacity.sql", "20261104_deck_drafts.sql"]) {
     await pg.exec(await readFile(new URL(`../../Supabase/migrations/${name}`, import.meta.url), "utf8"));
   }
   await pg.exec("GRANT USAGE ON SCHEMA public, auth TO authenticated; GRANT SELECT, INSERT ON public.decks TO authenticated;");

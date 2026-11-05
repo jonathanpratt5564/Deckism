@@ -99,7 +99,7 @@ export class MatchService {
   constructor(
     onMatchChanged,
     disconnectGraceMs = DISCONNECT_GRACE_MS,
-    { createGameState = null, processGameAction = null, playTimerMs, maxDisconnectCount, awardMatchPoints = null } = {},
+    { createGameState = null, processGameAction = null, playTimerMs, maxDisconnectCount, awardMatchPoints = null, saveMatchResult = null, loadPlayerDeck = null, onSearchFailed = null } = {},
   ) {
     this.matches = new Map();
     this.socketMatch = new Map();
@@ -107,6 +107,10 @@ export class MatchService {
     // Keep public matchmaking isolated so players only meet within their selected mode.
     this.publicQueues = { casual: [], ranked: [] };
     this.queuedUser = new Map();
+    this.startingUsers = new Set();
+    this.pendingSearch = new Map();
+    this.loadPlayerDeck = loadPlayerDeck;
+    this.onSearchFailed = onSearchFailed;
     this.onMatchChanged = onMatchChanged;
     this.disconnectGraceMs = disconnectGraceMs;
     this.createGameState = createGameState;
@@ -114,6 +118,7 @@ export class MatchService {
     this.playTimerMs = playTimerMs ?? PLAY_TIMER_MS;
     this.maxDisconnectCount = maxDisconnectCount ?? MAX_DISCONNECT_COUNT;
     this.awardMatchPoints = awardMatchPoints;
+    this.saveMatchResult = saveMatchResult;
   }
 
   getMatchState(match) {
@@ -369,6 +374,7 @@ export class MatchService {
 
         match.status = "completed";
         match.result = { winnerId: winner.id, loserId: loser.id, reason: "life" };
+        if (this.saveMatchResult) await this.persistMatchResult(match);
         this.appendLog(match, `${winner.username} won the match.`);
         for (const participant of match.players) {
           this.clearDisconnectTimer(participant);
@@ -440,6 +446,27 @@ export class MatchService {
       { id: owner.id ?? "player1", username: owner.username, socketIds: [] },
       { id: "player2", username: "Waiting for opponent", socketIds: [] },
     ]);
+  }
+
+  async preparePlayersForMatch(players) {
+    return Promise.all(players.map(async (player) => ({
+      ...player,
+      ...(this.loadPlayerDeck ? { deck: await this.loadPlayerDeck(player.id) } : {}),
+    })));
+  }
+
+  // Reload selected decks and reserve players while storage validation is pending.
+  async startMatchForPlayers(players, matchType = "private", tournamentCode = null) {
+    if (players.some((player) => this.startingUsers.has(player.id))) {
+      throw new Error("A match is already starting for a player.");
+    }
+    for (const player of players) this.startingUsers.add(player.id);
+    try {
+      const prepared = await this.preparePlayersForMatch(players);
+      return this.createMatchForPlayers(prepared, matchType, tournamentCode);
+    } finally {
+      for (const player of players) this.startingUsers.delete(player.id);
+    }
   }
 
   // tournamentCode links each bracket match back to its lobby when the match ends.
@@ -537,8 +564,19 @@ export class MatchService {
     return { view: this.getMatchState(match), entry };
   }
 
-  findPublicMatch(socketId, userId, username, mode = "casual") {
-    if (this.userMatch.has(userId) || this.socketMatch.has(socketId)) {
+  async findPublicMatch(socketId, userId, username, mode = "casual") {
+    if (!Object.hasOwn(this.publicQueues, mode)) throw new Error("Choose casual or ranked matchmaking.");
+    if (this.startingUsers.has(userId)) throw new Error("Your match is already starting.");
+    const search = {};
+    this.pendingSearch.set(socketId, search);
+    try {
+      if (this.loadPlayerDeck) await this.loadPlayerDeck(userId);
+    } finally {
+      if (this.pendingSearch.get(socketId) === search) this.pendingSearch.delete(socketId);
+      else search.cancelled = true;
+    }
+    if (search.cancelled) return { queued: false, cancelled: true };
+    if (this.startingUsers.has(userId) || this.userMatch.has(userId) || this.socketMatch.has(socketId)) {
       throw new Error("Your account is already in a match.");
     }
 
@@ -562,14 +600,20 @@ export class MatchService {
 
     const [opponent] = queue.splice(opponentIndex, 1);
     this.queuedUser.delete(opponent.userId);
-    const match = this.createMatchForPlayers(
-      [
-        { id: opponent.userId, username: opponent.username, socketIds: [opponent.socketId] },
-        { id: userId, username, socketIds: [socketId] },
-      ],
-      mode,
-    );
-    return { queued: false, match };
+    try {
+      const match = await this.startMatchForPlayers(
+        [
+          { id: opponent.userId, username: opponent.username, socketIds: [opponent.socketId] },
+          { id: userId, username, socketIds: [socketId] },
+        ],
+        mode,
+      );
+      return { queued: false, match };
+    } catch (error) {
+      // The waiting player must also leave the search state if a stale deck fails.
+      this.onSearchFailed?.(opponent.socketId, error.message);
+      throw error;
+    }
   }
 
   reconnectMatch(socketId, userId, username, requestedMatchId) {
@@ -621,6 +665,7 @@ export class MatchService {
       loserId: userId,
       reason,
     };
+    if (this.saveMatchResult) await this.persistMatchResult(match);
     this.appendLog(
       match,
       reason === "disconnect_timeout"
@@ -649,7 +694,7 @@ export class MatchService {
     return this.getMatchState(match);
   }
 
-  requestRematch(matchId, userId, socketId) {
+  async requestRematch(matchId, userId, socketId) {
     const match = this.matches.get(matchId);
     if (!match || match.status !== "completed") {
       throw new Error("A rematch can only be requested after the match ends.");
@@ -694,7 +739,7 @@ export class MatchService {
       username: entry.username,
       socketIds: [...(match.rematchSocketIds.get(entry.id) ?? [])],
     }));
-    const rematchState = this.createMatchForPlayers(rematchPlayers, match.matchType);
+    const rematchState = await this.startMatchForPlayers(rematchPlayers, match.matchType);
     match.rematchMatchId = rematchState.id;
 
     return {
@@ -712,6 +757,25 @@ export class MatchService {
 
   hasRequestedRematch(matchId, userId) {
     return this.matches.get(matchId)?.rematchRequests?.has(userId) ?? false;
+  }
+
+  // The callback is injected so the match service stays testable without Supabase.
+  async persistMatchResult(match) {
+    if (!this.saveMatchResult || !match.result?.winnerId) return;
+    const winner = match.players.find((player) => player.id === match.result.winnerId);
+    const loser = match.players.find((player) => player.id === match.result.loserId);
+    if (!winner || !loser) throw new Error("Completed match is missing a participant.");
+
+    await this.saveMatchResult({
+      id: match.id,
+      matchType: match.matchType,
+      winnerId: winner.id,
+      loserId: loser.id,
+      winnerDeckId: winner.deckId ?? null,
+      loserDeckId: loser.deckId ?? null,
+      resultReason: match.result.reason,
+      completedAt: new Date().toISOString(),
+    });
   }
 
   //Keep completed-match rematch invitations current after a socket disconnects.
@@ -821,8 +885,9 @@ export class MatchService {
   //--- Queue helpers ---------------------------------------------------------
 
   cancelPublicSearch(socketId, userId) {
+    const pending = this.pendingSearch.delete(socketId);
     const entry = this.queuedUser.get(userId);
-    if (!entry || entry.socketId !== socketId) return false;
+    if (!entry || entry.socketId !== socketId) return pending;
 
     this.queuedUser.delete(userId);
     this.publicQueues[entry.mode] = this.publicQueues[entry.mode]
@@ -833,6 +898,7 @@ export class MatchService {
   //--- Socket lifecycle ------------------------------------------------------
 
   leaveSocket(socketId) {
+    this.pendingSearch.delete(socketId);
     const queuedUserId = [...this.queuedUser.entries()].find(
       ([, entry]) => entry.socketId === socketId,
     )?.[0];

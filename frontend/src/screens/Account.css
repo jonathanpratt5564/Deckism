@@ -63,15 +63,19 @@
   min-width: 0;
   flex-direction: column;
   gap: 0.75rem;
+  height: 100%;
 }
 .showcase-title {
   position: relative;
   z-index: 1;
   display: grid;
   place-items: center;
-  margin: -1.25rem 0;
-  padding: 1.25rem 0;
-  border-inline: 1px solid var(--border);
+  align-self: center;
+  margin: 0;
+  padding: 0.9rem 0.55rem;
+  border: 2px double var(--border);
+  border-radius: 8px;
+  background: rgba(5, 7, 10, 0.84);
   color: var(--text-2);
   font: 1.15rem/1 var(--font-display);
   letter-spacing: 0.12rem;
@@ -81,10 +85,36 @@
 }
 .favorite-card-slot {
   width: 100%;
-  aspect-ratio: 5 / 7;
+  height: 100%;
   border: 1px dashed var(--border);
   border-radius: 10px;
   background: rgba(10, 12, 16, 0.7);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 0.5rem;
+}
+.favorite-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  width: 100%;
+  height: 100%;
+}
+.favorite-card-slot img {
+  width: 100%;
+  height: 0;
+  flex: 1;
+  min-height: 0;
+  object-fit: contain;
+}
+.favorite-card-name {
+  margin: 0;
+  color: var(--text-2);
+  font: 0.8rem/1.2 var(--font-display);
+  letter-spacing: 0.03rem;
 }
 .favorite-deck-slot {
   width: 100%;
@@ -92,6 +122,47 @@
   border: 1px dashed var(--border);
   border-radius: 10px;
   background: rgba(10, 12, 16, 0.7);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+.favorite-deck-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+.favorite-deck-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  width: 100%;
+  height: 100%;
+}
+.favorite-deck-name {
+  margin: 0;
+  color: var(--text-2);
+  font: 0.9rem/1.2 var(--font-display);
+  letter-spacing: 0.04rem;
+  text-align: center;
+}
+.favorite-deck-cards img,
+.favorite-deck-cards span {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.favorite-deck-cards span {
+  display: grid;
+  place-items: center;
+  background: rgba(10, 12, 16, 0.7);
+  padding: 0.25rem;
 }
 
 .account-statistics,

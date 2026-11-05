@@ -1,0 +1,6 @@
+.game-deck-selector { display: grid; gap: 10px; margin: 20px 0; text-align: left; }
+.game-deck-selector select { width: 100%; padding: 12px; color: var(--text-1); background: var(--bg-1); border: 1px solid var(--border); border-radius: 6px; }
+.game-deck-selector p { color: var(--text-2); }
+.game-deck-selector a { color: var(--red-hover); }
+.game-deck-selector button { justify-self: start; }
+.game-deck-selector [role="alert"] { color: var(--red-hover); }

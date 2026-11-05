@@ -2,12 +2,14 @@ import express from "express";
 import { once } from "node:events";
 import { beforeAll, afterAll, beforeEach, describe, it, expect, vi } from "vitest";
 import { createDeckRouter } from "./deckRoutes.js";
+import { createClientCors } from "./clientCors.js";
 
 describe("authenticated deck HTTP API", () => {
   let server, base;
-  const service = Object.fromEntries(["listDecks", "createDeck", "renameDeck", "duplicateDeck", "deleteDeck"].map((key) => [key, vi.fn()]));
+  const service = Object.fromEntries(["listDecks", "getDeck", "updateDeckContents", "createDeck", "renameDeck", "duplicateDeck", "deleteDeck"].map((key) => [key, vi.fn()]));
   beforeAll(async () => {
     const app = express();
+    app.use(createClientCors("https://deckism.example"));
     app.use(express.json());
     app.use("/decks", createDeckRouter(service, (req, res, next) => {
       if (req.headers.authorization !== "Bearer valid") return res.sendStatus(401);
@@ -25,12 +27,50 @@ describe("authenticated deck HTTP API", () => {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
-  it.each([["", "GET"], ["", "POST"], ["/id", "PATCH"], ["/id/duplicate", "POST"], ["/id", "DELETE"]])(
+  it.each([["", "GET"], ["", "POST"], ["/id", "PATCH"], ["/id", "PUT"], ["/id/duplicate", "POST"], ["/id", "DELETE"]])(
     "requires authentication for %s %s", async (path, method) => {
       expect((await fetch(base + path, { method })).status).toBe(401);
       for (const operation of Object.values(service)) expect(operation).not.toHaveBeenCalled();
     },
   );
+
+  it("allows the browser preflight and authenticated PUT used to save a deck", async () => {
+    const origin = "https://deckism.example";
+    const preflight = await fetch(base + "/id", {
+      method: "OPTIONS",
+      headers: {
+        Origin: origin,
+        "Access-Control-Request-Method": "PUT",
+        "Access-Control-Request-Headers": "authorization,content-type",
+      },
+    });
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("access-control-allow-origin")).toBe(origin);
+    expect(preflight.headers.get("access-control-allow-methods").split(/,\s*/)).toContain("PUT");
+    expect(preflight.headers.get("access-control-allow-headers")).toBe("Authorization, Content-Type");
+    for (const operation of Object.values(service)) expect(operation).not.toHaveBeenCalled();
+
+    const contents = { cards: [{ cardId: "JJK-1-036", quantity: 2 }], apCardIds: ["JJK-1-AP01"] };
+    service.updateDeckContents.mockResolvedValue({ id: "id", ...contents });
+    const saved = await fetch(base + "/id", {
+      method: "PUT",
+      headers: { Origin: origin, Authorization: "Bearer valid", "Content-Type": "application/json" },
+      body: JSON.stringify(contents),
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.headers.get("access-control-allow-origin")).toBe(origin);
+    expect(await saved.json()).toEqual({ deck: { id: "id", ...contents } });
+    expect(service.updateDeckContents).toHaveBeenCalledWith("authenticated-owner", "id", contents);
+  });
+
+  it("does not allow preflights from other origins", async () => {
+    const response = await fetch(base + "/id", {
+      method: "OPTIONS",
+      headers: { Origin: "https://other.example", "Access-Control-Request-Method": "PUT" },
+    });
+    expect(response.headers.get("access-control-allow-origin")).toBeNull();
+    expect(response.headers.get("access-control-allow-methods")).toBeNull();
+  });
 
   it("returns the saved list and capacity without caching", async () => {
     service.listDecks.mockResolvedValue([{ id: "saved", slot: 1 }]);

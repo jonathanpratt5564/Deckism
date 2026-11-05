@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { apiFetch } from "../lib/api";
 import type { Deck } from "../../../shared/src/deck";
+import { cards, cardsById } from "../../../shared/src/cards/index";
 import "./Account.css";
 
 //avatar cosmetic returned by the server
@@ -12,33 +13,27 @@ type AvatarCosmetic = {
   image_url: string;
 };
 
-// Temporary presentation data until saved match results are available from the server.
-const sampleMatchHistory = [
-  {
-    id: "sample-1",
-    opponent: "Player One",
-    result: "win",
-    playedAt: "2026-11-01",
-  },
-  {
-    id: "sample-2",
-    opponent: "Player Two",
-    result: "loss",
-    playedAt: "2026-10-31",
-  },
-  {
-    id: "sample-3",
-    opponent: "Player Three",
-    result: "win",
-    playedAt: "2026-10-30",
-  },
-  {
-    id: "sample-4",
-    opponent: "Player Four",
-    result: "win",
-    playedAt: "2026-10-29",
-  },
-] as const;
+type MatchHistoryItem = {
+  id: string;
+  opponent: string;
+  result: "win" | "loss";
+  playedAt: string;
+};
+
+type Statistics = {
+  matchesPlayed: number;
+  wins: number;
+  losses: number;
+  winRate: number;
+};
+
+function isStatistics(value: unknown): value is Statistics {
+  return typeof value === "object" && value !== null &&
+    "matchesPlayed" in value && typeof value.matchesPlayed === "number" &&
+    "wins" in value && typeof value.wins === "number" &&
+    "losses" in value && typeof value.losses === "number" &&
+    "winRate" in value && typeof value.winRate === "number";
+}
 
 type ProfileResponse = {
   username: string;
@@ -49,6 +44,8 @@ type ProfileResponse = {
   banner_id: number | string | null;
   availableAvatars: AvatarCosmetic[];
   availableBanners: AvatarCosmetic[];
+  favorite_card_id: string | null;
+  favorite_deck_id: string | null;
 };
 
 function Account() {
@@ -77,6 +74,26 @@ function Account() {
   const [selectedDeckId, setSelectedDeckId] = useState("overall");
   const [showAllMatches, setShowAllMatches] = useState(false);
   const [isProfilePublic, setIsProfilePublic] = useState(true);
+  const [matchHistory, setMatchHistory] = useState<MatchHistoryItem[]>([]);
+  const [statistics, setStatistics] = useState<Statistics | null>(null);
+  const viewingDeckStatistics = selectedDeckId !== "overall";
+  const [favoriteCardId, setFavoriteCardId] = useState<string | null>(null);
+  const [favoriteDeckId, setFavoriteDeckId] = useState<string | null>(null);
+  const [draftFavoriteCardId, setDraftFavoriteCardId] = useState("");
+  const [draftFavoriteDeckId, setDraftFavoriteDeckId] = useState("");
+  const favoriteCard = favoriteCardId ? cardsById[favoriteCardId] : undefined;
+  const favoriteDeck = decks.find((deck) => deck.id === favoriteDeckId);
+  const featuredDeckCards = useMemo(() => {
+    if (!favoriteDeck) return [];
+    const copies = favoriteDeck.cards.flatMap((entry) =>
+      Array.from({ length: entry.quantity }, () => entry.cardId),
+    ).filter((cardId) => cardsById[cardId]);
+    for (let index = copies.length - 1; index > 0; index -= 1) {
+      const randomIndex = Math.floor(Math.random() * (index + 1));
+      [copies[index], copies[randomIndex]] = [copies[randomIndex], copies[index]];
+    }
+    return copies.slice(0, 3).map((cardId) => cardsById[cardId]);
+  }, [favoriteDeck]);
 
   useEffect(() => {
     let isCurrent = true;
@@ -108,6 +125,10 @@ function Account() {
           setSelectedAvatar(profile.avatar.image_url);
         setSelectedBanner(profile.banner);
         setSavedBanner(profile.banner);
+        setFavoriteCardId(profile.favorite_card_id ?? null);
+        setFavoriteDeckId(profile.favorite_deck_id ?? null);
+        setDraftFavoriteCardId(profile.favorite_card_id ?? "");
+        setDraftFavoriteDeckId(profile.favorite_deck_id ?? "");
       } catch (error) {
         console.error("Could not load account profile:", error);
       }
@@ -118,6 +139,41 @@ function Account() {
       isCurrent = false;
     };
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadMatchHistory() {
+      try {
+        const response = await apiFetch("/profile/match-history?limit=100", {
+          signal: controller.signal,
+        });
+        const result: { matches?: MatchHistoryItem[] } = await response.json();
+        if (!controller.signal.aborted) setMatchHistory(result.matches ?? []);
+      } catch {
+        if (!controller.signal.aborted) setMatchHistory([]);
+      }
+    }
+    void loadMatchHistory();
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadStatistics() {
+      try {
+        const query = selectedDeckId === "overall" ? "" : `?deckId=${encodeURIComponent(selectedDeckId)}`;
+        const response = await apiFetch(`/profile/statistics${query}`, {
+          signal: controller.signal,
+        });
+        const result: unknown = await response.json();
+        if (!controller.signal.aborted) setStatistics(isStatistics(result) ? result : null);
+      } catch {
+        if (!controller.signal.aborted) setStatistics(null);
+      }
+    }
+    void loadStatistics();
+    return () => controller.abort();
+  }, [selectedDeckId]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -162,6 +218,8 @@ function Account() {
           description: draftDescription.trim(),
           avatarId: selectedAvatarId,
           bannerId: selectedBanner?.id ?? null,
+          favoriteCardId: draftFavoriteCardId || null,
+          favoriteDeckId: draftFavoriteDeckId || null,
         }),
       });
 
@@ -172,6 +230,8 @@ function Account() {
           null,
       );
       setSavedBanner(selectedBanner);
+      setFavoriteCardId(draftFavoriteCardId || null);
+      setFavoriteDeckId(draftFavoriteDeckId || null);
       setIsEditing(false);
     } catch (error) {
       setSaveError(
@@ -189,6 +249,8 @@ function Account() {
     setSelectedAvatarId(savedAvatar?.id ?? null);
     setSelectedAvatar(savedAvatar?.image_url ?? "");
     setSelectedBanner(savedBanner);
+    setDraftFavoriteCardId(favoriteCardId ?? "");
+    setDraftFavoriteDeckId(favoriteDeckId ?? "");
     setIsEditing(false);
   }
 
@@ -288,6 +350,28 @@ function Account() {
                   rows={3}
                   onChange={(event) => setDraftDescription(event.target.value)}
                 />
+                <label htmlFor="favorite-card">FAVORITE CARD</label>
+                <select
+                  id="favorite-card"
+                  value={draftFavoriteCardId}
+                  onChange={(event) => setDraftFavoriteCardId(event.target.value)}
+                >
+                  <option value="">No favorite card</option>
+                  {cards.map((card) => (
+                    <option key={card.id} value={card.id}>{card.name}</option>
+                  ))}
+                </select>
+                <label htmlFor="favorite-deck">FAVORITE DECK</label>
+                <select
+                  id="favorite-deck"
+                  value={draftFavoriteDeckId}
+                  onChange={(event) => setDraftFavoriteDeckId(event.target.value)}
+                >
+                  <option value="">No favorite deck</option>
+                  {decks.map((deck) => (
+                    <option key={deck.id} value={deck.id}>{deck.name}</option>
+                  ))}
+                </select>
                 {saveError && <p className="account-error">{saveError}</p>}
                 <div className="account-form-actions">
                   <button
@@ -322,17 +406,37 @@ function Account() {
             />
           )}
           <div className="favorite-card-area">
-            <div
-              className="favorite-card-slot"
-              aria-label="Favorite card slot"
-            />
+            <div className="favorite-card-slot" aria-label="Favorite card slot">
+              {favoriteCard?.imageUrl ? (
+                <div className="favorite-card-content">
+                  <img src={favoriteCard.imageUrl} alt={favoriteCard.name} />
+                  <p className="favorite-card-name">{favoriteCard.name}</p>
+                </div>
+              ) : (
+                <span>{favoriteCard?.name ?? "No favorite card"}</span>
+              )}
+            </div>
           </div>
           <h2 className="showcase-title">SHOWCASE</h2>
           <div className="favorite-deck-area">
-            <div
-              className="favorite-deck-slot"
-              aria-label="Favorite deck slot"
-            />
+            <div className="favorite-deck-slot" aria-label="Favorite deck slot">
+              {featuredDeckCards.length > 0 ? (
+                <div className="favorite-deck-content">
+                  <div className="favorite-deck-cards" aria-label={`${favoriteDeck?.name} featured cards`}>
+                    {featuredDeckCards.map((card, index) => (
+                      card.imageUrl ? (
+                        <img key={`${card.id}-${index}`} src={card.imageUrl} alt={card.name} />
+                      ) : (
+                        <span key={`${card.id}-${index}`}>{card.name}</span>
+                      )
+                    ))}
+                  </div>
+                  <p className="favorite-deck-name">{favoriteDeck?.name}</p>
+                </div>
+              ) : (
+                favoriteDeck?.name ?? "No favorite deck"
+              )}
+            </div>
           </div>
         </section>
         <section
@@ -340,7 +444,9 @@ function Account() {
           aria-labelledby="statistics-title"
         >
           <div className="statistics-heading">
-            <h2 id="statistics-title">DECK STATISTICS</h2>
+            <h2 id="statistics-title">
+              {viewingDeckStatistics ? "DECK STATISTICS" : "STATISTICS"}
+            </h2>
             <select
               aria-label="Select deck statistics"
               value={selectedDeckId}
@@ -357,11 +463,11 @@ function Account() {
           <dl className="statistics-grid">
             <div>
               <dt>MATCHES PLAYED</dt>
-              <dd>—</dd>
+              <dd>{statistics?.matchesPlayed ?? "—"}</dd>
             </div>
             <div>
               <dt>WIN RATE</dt>
-              <dd>—</dd>
+              <dd>{statistics ? `${statistics.winRate}%` : "—"}</dd>
             </div>
             <div>
               <dt>RANK</dt>
@@ -374,10 +480,10 @@ function Account() {
           aria-labelledby="match-history-title"
         >
           <h2 id="match-history-title">
-            MATCH HISTORY (this is fake rn im lazy sorry)
+            MATCH HISTORY
           </h2>
           <ol className="match-history-list">
-            {sampleMatchHistory
+            {matchHistory
               .slice(0, showAllMatches ? undefined : 3)
               .map((match) => (
                 <li key={match.id}>
@@ -390,14 +496,17 @@ function Account() {
                   </time>
                 </li>
               ))}
+            {matchHistory.length === 0 && <li>No completed matches yet.</li>}
           </ol>
-          <button
-            className="match-history-toggle"
-            type="button"
-            onClick={() => setShowAllMatches((current) => !current)}
-          >
-            {showAllMatches ? "SHOW LESS" : "SHOW MORE"}
-          </button>
+          {matchHistory.length > 3 && (
+            <button
+              className="match-history-toggle"
+              type="button"
+              onClick={() => setShowAllMatches((current) => !current)}
+            >
+              {showAllMatches ? "SHOW LESS" : "SHOW MORE"}
+            </button>
+          )}
         </section>
       </div>
       <button className="account-home" onClick={() => navigate("/")}>

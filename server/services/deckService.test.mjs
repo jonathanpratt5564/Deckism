@@ -1,4 +1,6 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { jjkBlueSukunaStarterDeck } from "../../shared/src/starterDecks/jjkBlueSukunaStarterDeck.ts";
+import { cards, cardsById } from "../../shared/src/cards/index.ts";
 import { createDeckService } from "./deckService.js";
 
 function setup(result) {
@@ -14,6 +16,7 @@ function setup(result) {
 }
 
 describe("saved decks", () => {
+  afterEach(() => { delete cardsById["JJK-9-999"]; });
   const deckId = "12345678-1234-1234-1234-123456789abc";
 
   it("duplicates only the saved contents and lets the database allocate identity and slot", async () => {
@@ -22,7 +25,7 @@ describe("saved decks", () => {
     query.single.mockResolvedValueOnce({ data: { ...original, id: "copy-id", name: "Source Copy", slot: 2 }, error: null });
     const copy = await service.duplicateDeck("owner", deckId, { cards: [], slot: 1, user_id: "other" });
     expect(copy).toMatchObject({ id: "copy-id", name: "Source Copy", slot: 2, cards: original.cards });
-    expect(query.insert).toHaveBeenCalledWith({ user_id: "owner", name: "Source Copy", cards: original.cards, ap_card_ids: ["ap"] });
+    expect(query.insert).toHaveBeenCalledWith({ user_id: "owner", name: "Source Copy", cards: original.cards, ap_card_ids: ["ap"], is_draft: true });
     expect(query.eq).toHaveBeenCalledWith("user_id", "owner");
     expect(query.eq).toHaveBeenCalledWith("id", deckId);
   });
@@ -92,7 +95,7 @@ describe("saved decks", () => {
       name: "  Sukuna  ", user_id: "other", cards: [{ cardId: "bad", quantity: 50 }],
     });
     expect(query.insert).toHaveBeenCalledWith({
-      user_id: "owner", name: "Sukuna", cards: [], ap_card_ids: [],
+      user_id: "owner", name: "Sukuna", cards: [], ap_card_ids: [], is_draft: true,
     });
     expect(deck).toMatchObject({ id: "new-id", name: "Sukuna", apCardIds: [] });
   });
@@ -111,7 +114,7 @@ describe("saved decks", () => {
       { id: "saved", name: "Returning deck", cards, ap_card_ids: ["ap"] },
     ], error: null });
     expect(await service.listDecks("returning-user")).toEqual([
-      { id: "saved", name: "Returning deck", cards, apCardIds: ["ap"], createdAt: undefined },
+      { id: "saved", name: "Returning deck", cards, apCardIds: ["ap"], createdAt: undefined, isDraft: true },
     ]);
     expect(query.eq).toHaveBeenCalledWith("user_id", "returning-user");
   });
@@ -121,4 +124,54 @@ describe("saved decks", () => {
     await expect(service.createDeck("owner", { name: "Deck" })).rejects.toThrow("Could not create deck");
     await expect(service.listDecks("owner")).rejects.toThrow("Could not load decks");
   });
+  it("rejects incomplete non-drafts without touching the database", async () => {
+    const { service, database } = setup({});
+    await expect(service.updateDeckContents("owner", deckId, { cards: [], apCardIds: [], isDraft: false }))
+      .rejects.toMatchObject({ status: 400, message: expect.stringContaining("Expected 50 main-deck cards; found 0.") });
+    expect(database.from).not.toHaveBeenCalled();
+  });
+
+  it.each(["false", "true", 0, null])("rejects non-boolean draft status %j", async (isDraft) => {
+    const { service, database } = setup({});
+    await expect(service.updateDeckContents("owner", deckId, { cards: [], apCardIds: [], isDraft }))
+      .rejects.toMatchObject({ status: 400 });
+    expect(database.from).not.toHaveBeenCalled();
+  });
+
+  it.each(["special", "color", "final"])("rejects a complete 50-card deck with too many %s triggers but permits a draft", async (trigger) => {
+    const matching = cards.filter((card) => card.trigger === trigger).slice(0, 2);
+    if (matching.length === 1) {
+      cardsById["JJK-9-999"] = { ...matching[0], id: "JJK-9-999" };
+      matching.push(cardsById["JJK-9-999"]);
+    }
+    const contents = { cards: matching.map((card) => ({ cardId: card.id, quantity: 3 })), apCardIds: [...jjkBlueSukunaStarterDeck.apCardIds] };
+    let remaining = 44;
+    for (const card of cards.filter((card) => card.type !== "AP" && !["special", "color", "final"].includes(card.trigger))) {
+      const quantity = Math.min(remaining, 4);
+      if (!quantity) break;
+      contents.cards.push({ cardId: card.id, quantity });
+      remaining -= quantity;
+    }
+    expect(remaining).toBe(0);
+    const { service, database, query } = setup({ data: { id: deckId, cards: contents.cards, ap_card_ids: contents.apCardIds, is_draft: true }, error: null });
+    await expect(service.updateDeckContents("owner", deckId, { ...contents, isDraft: false }))
+      .rejects.toMatchObject({ status: 400, message: expect.stringContaining(`Maximum 4 ${trigger} trigger cards; found 6.`) });
+    expect(database.from).not.toHaveBeenCalled();
+    await expect(service.updateDeckContents("owner", deckId, { ...contents, isDraft: true })).resolves.toMatchObject({ isDraft: true });
+    expect(query.update).toHaveBeenCalledWith({ cards: contents.cards, ap_card_ids: contents.apCardIds, is_draft: true });
+  });
+
+  it("persists valid complete decks with server-validated contents", async () => {
+    const { cards, apCardIds } = jjkBlueSukunaStarterDeck;
+    const { service, query } = setup({ data: { id: deckId, cards, ap_card_ids: apCardIds, is_draft: false }, error: null });
+    await expect(service.updateDeckContents("owner", deckId, { cards, apCardIds, isDraft: false })).resolves.toMatchObject({ isDraft: false });
+    expect(query.update).toHaveBeenCalledWith({ cards, ap_card_ids: apCardIds, is_draft: false });
+  });
+
+  it("cannot duplicate a corrupted complete deck as complete", async () => {
+    const { service, query } = setup({ data: { id: deckId, name: "Invalid", cards: [], ap_card_ids: [], is_draft: false }, error: null });
+    await expect(service.duplicateDeck("owner", deckId)).rejects.toMatchObject({ status: 400 });
+    expect(query.insert).not.toHaveBeenCalled();
+  });
+
 });

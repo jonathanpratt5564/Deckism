@@ -1,3 +1,4 @@
+import DeckSelector from "../components/DeckSelector";
 import { useState, useEffect, useRef } from "react";
 import { socket, type LobbyReply, type MatchReply, type ServerMatchState } from "../lib/socket";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -17,6 +18,7 @@ function Lobbies() {
     const [socketConnected, setSocketConnected] = useState(socket.connected);
     const [activeMatch, setActiveMatch] = useState<ServerMatchState | null>(null);
     const [confirmForfeit, setConfirmForfeit] = useState(false);
+    const [deckReady, setDeckReady] = useState(false);
     const queuedRef = useRef(false);
 
     useEffect(() => {
@@ -89,9 +91,16 @@ function Lobbies() {
             setMatchErr("Connection lost. You were dequeued.");
         };
 
+        const onSearchFailed = ({ error }: { error: string }) => {
+            queuedRef.current = false;
+            setqueuing(null);
+            setMatchErr(error);
+        };
+        socket.on("match:searchFailed", onSearchFailed);
         socket.on("match:updated", onMatchUpdated);
         socket.on("disconnect", onDisconnect);
         return () => {
+            socket.off("match:searchFailed", onSearchFailed);
             socket.off("match:updated", onMatchUpdated);
             socket.off("disconnect", onDisconnect);
         };
@@ -99,6 +108,7 @@ function Lobbies() {
 
     function findMatch(mode: "casual" | "ranked") {
         setMatchErr("");
+        if (!deckReady) { setMatchErr("Select a complete, valid deck before playing."); return; }
         if (!socket.connected) {
             setMatchErr("Attempting to connect.");
             socket.connect();
@@ -191,9 +201,10 @@ function Lobbies() {
                         </div>
                     </div>
                 )} 
+                <DeckSelector onReady={setDeckReady} disabled={!!queuing || !!activeMatch} />
                 <div className="queue-grid">
-                    <button className = {"queue-button" + (queuing === "casual" ? " active" : "")} onClick={() => findMatch("casual")} disabled={!!queuing || !socketConnected || !!activeMatch}>CASUAL</button>
-                    <button className = {"queue-button" + (queuing === "ranked" ? " active" : "")} onClick={() => findMatch("ranked")} disabled={!!queuing || !socketConnected || !!activeMatch}>RANKED</button>
+                    <button className = {"queue-button" + (queuing === "casual" ? " active" : "")} onClick={() => findMatch("casual")} disabled={!deckReady || !!queuing || !socketConnected || !!activeMatch}>CASUAL</button>
+                    <button className = {"queue-button" + (queuing === "ranked" ? " active" : "")} onClick={() => findMatch("ranked")} disabled={!deckReady || !!queuing || !socketConnected || !!activeMatch}>RANKED</button>
                     <button className="queue-button practice" onClick={() => navigate("/match")}>LOCAL EFFECT PRACTICE</button>
                 </div>
 

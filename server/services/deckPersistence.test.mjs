@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, afterAll, describe, it, expect } from "vitest";
 import { createDeckService } from "./deckService.js";
 import { createDeckTestDatabase, ownerId, otherId } from "./deckTestDatabase.mjs";
+import { jjkBlueSukunaStarterDeck } from "../../shared/src/starterDecks/jjkBlueSukunaStarterDeck.ts";
 import { MAX_DECKS } from "../../shared/src/deckLimits.ts";
 
 describe("deck persistence and database constraints", () => {
@@ -85,4 +86,37 @@ describe("deck persistence and database constraints", () => {
       await pg.exec("RESET ROLE");
     }
   });
+  it("persists completion, preserves it on duplication, and rejects invalid complete updates", async () => {
+    const draft = await service.createDeck(ownerId, { name: "Validated" });
+    expect(draft.isDraft).toBe(true);
+    const contents = { cards: jjkBlueSukunaStarterDeck.cards, apCardIds: jjkBlueSukunaStarterDeck.apCardIds, isDraft: false };
+    const complete = await service.updateDeckContents(ownerId, draft.id, contents);
+    expect(complete.isDraft).toBe(false);
+    expect(await createDeckService(database).getDeck(ownerId, draft.id)).toEqual(complete);
+    expect((await service.duplicateDeck(ownerId, draft.id)).isDraft).toBe(false);
+    await expect(service.updateDeckContents(ownerId, draft.id, { cards: [], apCardIds: [], isDraft: false }))
+      .rejects.toMatchObject({ status: 400 });
+    expect(await service.getDeck(ownerId, draft.id)).toEqual(complete);
+    expect((await service.updateDeckContents(ownerId, draft.id, { cards: [], apCardIds: [], isDraft: true })).isDraft).toBe(true);
+  });
+
+  it("does not let authenticated clients insert unvalidated complete decks directly", async () => {
+    await pg.exec(`SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', '${ownerId}', false);`);
+    try {
+      await expect(pg.query("INSERT INTO decks(user_id, name, is_draft) VALUES ($1, 'Bypass', false)", [ownerId]))
+        .rejects.toMatchObject({ code: "42501" });
+    } finally { await pg.exec("RESET ROLE"); }
+  });
+
+  it("reopens an incomplete saved draft and continues editing the same deck", async () => {
+    const draft = await service.createDeck(ownerId, { name: "Work in progress" });
+    const contents = { cards: [{ cardId: "JJK-1-036", quantity: 2 }], apCardIds: ["JJK-1-AP01"], isDraft: true };
+    await service.updateDeckContents(ownerId, draft.id, contents);
+    const fresh = createDeckService(database);
+    expect(await fresh.getDeck(ownerId, draft.id)).toMatchObject(contents);
+    expect((await fresh.listDecks(ownerId))[0]).toMatchObject({ id: draft.id, ...contents });
+    const continued = await fresh.updateDeckContents(ownerId, draft.id, { ...contents, cards: [{ cardId: "JJK-1-036", quantity: 3 }] });
+    expect(continued).toMatchObject({ id: draft.id, isDraft: true, cards: [{ cardId: "JJK-1-036", quantity: 3 }] });
+  });
+
 });
