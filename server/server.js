@@ -183,7 +183,7 @@ app.post("/gacha/packs/:packId/open", requireAuth, async (req, res) => {
 //Any player's public profile: name, description, and equipped cosmetics (no email)
 app.get("/users/:userId/profile", requireAuth, async (req, res) => {
   try {
-    res.json(await publicProfileService.getPublicProfile(req.params.userId));
+    res.json(await publicProfileService.getPublicProfile(req.params.userId, req.user.id));
   } catch (error) {
     sendError(res, error, "Could not load player profile.");
   }

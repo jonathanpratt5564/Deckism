@@ -405,8 +405,8 @@ function Match({ viewerId }: { viewerId?: string }) {
             >
               Play again
             </button>
-            <button className="mbtn" onClick={() => navigate("/lobbies")}>
-              Return to Play
+            <button className="mbtn" onClick={() => navigate("/")}>
+              Return to Home
             </button>
           </div>
         }
@@ -468,13 +468,13 @@ function Match({ viewerId }: { viewerId?: string }) {
             navigate(
               serverMatch?.tournamentCode
                 ? `/lobby/${serverMatch.tournamentCode}`
-                : "/lobbies",
+                : "/",
             )
           }
         >
           {serverMatch?.tournamentCode
             ? "Return to Tournament"
-            : "Return to Play"}
+            : "Return to Home"}
         </button>
       </div>
     </>
@@ -494,8 +494,8 @@ function Match({ viewerId }: { viewerId?: string }) {
             <button className="mbtn" onClick={() => socket.connect()}>
               Reconnect
             </button>
-            <button className="mbtn" onClick={() => navigate("/lobbies")}>
-              Return to Play
+            <button className="mbtn" onClick={() => navigate("/")}>
+              Return to Home
             </button>
           </section>
         </main>

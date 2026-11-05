@@ -126,7 +126,7 @@ describe("Account profile customization", () => {
     expect(visibilityButton).toHaveAttribute("aria-pressed", "true");
     await userEvent.setup().click(visibilityButton);
     expect(screen.getByRole("button", { name: "PROFILE: PRIVATE" })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByText("Private profiles aren't set up yet as player search is a next week task.")).toBeInTheDocument();
+    expect(screen.getByText("Your profile is hidden from other players.")).toBeInTheDocument();
   });
 
   it("shows saved match history and expands it on request", async () => {
@@ -197,6 +197,7 @@ describe("Account profile customization", () => {
         bannerId: "banner-default",
         favoriteCardId: null,
         favoriteDeckId: null,
+        isPublic: true,
       }),
     }));
     await screen.findByRole("button", { name: "EDIT PROFILE" });

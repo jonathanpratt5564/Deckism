@@ -46,6 +46,7 @@ type ProfileResponse = {
   availableBanners: AvatarCosmetic[];
   favorite_card_id: string | null;
   favorite_deck_id: string | null;
+  is_public: boolean;
 };
 
 function Account() {
@@ -69,6 +70,7 @@ function Account() {
   );
   const [savedBanner, setSavedBanner] = useState<AvatarCosmetic | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isChangingVisibility, setIsChangingVisibility] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [decks, setDecks] = useState<Deck[]>([]);
   const [selectedDeckId, setSelectedDeckId] = useState("overall");
@@ -125,6 +127,7 @@ function Account() {
           setSelectedAvatar(profile.avatar.image_url);
         setSelectedBanner(profile.banner);
         setSavedBanner(profile.banner);
+        setIsProfilePublic(profile.is_public !== false);
         setFavoriteCardId(profile.favorite_card_id ?? null);
         setFavoriteDeckId(profile.favorite_deck_id ?? null);
         setDraftFavoriteCardId(profile.favorite_card_id ?? "");
@@ -220,6 +223,7 @@ function Account() {
           bannerId: selectedBanner?.id ?? null,
           favoriteCardId: draftFavoriteCardId || null,
           favoriteDeckId: draftFavoriteDeckId || null,
+          isPublic: isProfilePublic,
         }),
       });
 
@@ -252,6 +256,32 @@ function Account() {
     setDraftFavoriteCardId(favoriteCardId ?? "");
     setDraftFavoriteDeckId(favoriteDeckId ?? "");
     setIsEditing(false);
+  }
+
+  async function changeProfileVisibility() {
+    const nextVisibility = !isProfilePublic;
+    setIsChangingVisibility(true);
+    setSaveError("");
+    try {
+      await apiFetch("/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: displayName,
+          description,
+          avatarId: savedAvatar?.id ?? null,
+          bannerId: savedBanner?.id ?? null,
+          favoriteCardId,
+          favoriteDeckId,
+          isPublic: nextVisibility,
+        }),
+      });
+      setIsProfilePublic(nextVisibility);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Could not change profile visibility.");
+    } finally {
+      setIsChangingVisibility(false);
+    }
   }
 
   return (
@@ -315,14 +345,15 @@ function Account() {
                   className="account-tool-button"
                   type="button"
                   aria-pressed={isProfilePublic}
-                  onClick={() => setIsProfilePublic((current) => !current)}
+                  disabled={isChangingVisibility}
+                  onClick={() => void changeProfileVisibility()}
                 >
-                  PROFILE: {isProfilePublic ? "PUBLIC" : "PRIVATE"}
+                  PROFILE: {isChangingVisibility ? "LOADING..." : isProfilePublic ? "PUBLIC" : "PRIVATE"}
                 </button>
                 <p className="profile-visibility-note">
-                  Private profiles aren't set up yet as player search is a next
-                  week task.
+                  {isProfilePublic ? "Your profile can appear in player search." : "Your profile is hidden from other players."}
                 </p>
+                {saveError && <p className="account-error">{saveError}</p>}
               </div>
             )}
             {isEditing && (

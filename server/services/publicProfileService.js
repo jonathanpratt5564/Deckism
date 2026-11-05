@@ -32,7 +32,7 @@ export function createPublicProfileService(database) {
 
   return {
     // Only public fields are returned: never email or anything account-related.
-    async getPublicProfile(userId) {
+    async getPublicProfile(userId, viewerId) {
       if (typeof userId !== "string" || !UUID_PATTERN.test(userId)) {
         throw httpError("Invalid player ID.", 400);
       }
@@ -44,6 +44,7 @@ export function createPublicProfileService(database) {
             "id",
             "username",
             "description",
+            "is_public",
             ...EQUIPPED_SLOTS.map(([, column]) => column),
           ].join(", "),
         )
@@ -52,6 +53,9 @@ export function createPublicProfileService(database) {
       if (profileError)
         throw new Error(`Could not load profile: ${profileError.message}`);
       if (!profile) throw httpError("Player not found.", 404);
+      if (!profile.is_public && profile.id !== viewerId) {
+        throw httpError("This profile is private.", 403);
+      }
 
       // Look up all equipped cosmetics in one query.
       const equippedIds = EQUIPPED_SLOTS.map(
