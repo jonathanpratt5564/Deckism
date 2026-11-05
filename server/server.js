@@ -12,6 +12,7 @@ import { registerMatchActionHandler } from "./services/matchSocketHandlers.js";
 import { getProfile, updateProfile } from "./services/profileService.js";
 import { createDeckService } from "./services/deckService.js";
 import { createDeckRouter } from "./services/deckRoutes.js";
+import { createClientCors } from "./services/clientCors.js";
 import { createCosmeticService } from "./services/cosmeticService.js";
 import { createGachaService } from "./services/gachaService.js";
 import { createPublicProfileService } from "./services/publicProfileService.js";
@@ -42,29 +43,8 @@ const guestCleanupTimer = setInterval(
 );
 guestCleanupTimer.unref?.();
 
-//Allow client calls
-app.use((req, res, next) => {
-  const origin = req.headers.origin;
-
-  if (origin && origin === process.env.CLIENT_ORIGIN) {
-    res.setHeader("Access-Control-Allow-Origin", origin);
-    res.setHeader("Vary", "Origin");
-    res.setHeader(
-      "Access-Control-Allow-Methods",
-      "GET, POST, PATCH, DELETE, OPTIONS",
-    );
-    res.setHeader(
-      "Access-Control-Allow-Headers",
-      "Authorization, Content-Type",
-    );
-  }
-
-  if (req.method === "OPTIONS") {
-    return res.sendStatus(204);
-  }
-
-  next();
-});
+//Allow client calls, including preflight requests for deck saves.
+app.use(createClientCors(process.env.CLIENT_ORIGIN));
 
 app.use(express.json());
 const server = http.createServer(app);
