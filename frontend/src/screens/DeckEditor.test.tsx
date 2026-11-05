@@ -36,12 +36,12 @@ describe("DeckEditor", () => {
     mountEditor();
 
     expect(await screen.findByRole("heading", { name: deck.name })).toBeInTheDocument();
-    const cardList = screen.getAllByRole("list")[0];
+    const cardList = screen.getByRole("list", { name: "Selected cards" });
     expect(within(cardList).getByText("Kiyotaka Ijichi")).toBeInTheDocument();
     expect(within(cardList).getByRole("img", { name: "Kiyotaka Ijichi" })).toHaveAttribute("src", expect.any(String));
-    const apList = screen.getAllByRole("list")[1];
+    const apList = screen.getByRole("list", { name: "Selected AP cards" });
     expect(within(apList).getByRole("img", { name: "Action Point Card(JUJUTSU KAISEN)" })).toBeInTheDocument();
-    const catalog = screen.getAllByRole("list")[2];
+    const catalog = screen.getByRole("list", { name: "Card catalog" });
     expect(within(catalog).getAllByRole("img").length).toBeGreaterThan(0);
     expect(screen.getByText("2", { selector: "output" })).toBeInTheDocument();
     expect(screen.getByText("2 / 50")).toBeInTheDocument();
@@ -59,12 +59,12 @@ describe("DeckEditor", () => {
     const user = userEvent.setup();
 
     await screen.findByRole("heading", { name: deck.name });
-    const cardList = screen.getAllByRole("list")[0];
+    const cardList = screen.getByRole("list", { name: "Selected cards" });
     await user.click(screen.getByRole("button", { name: "Increase Kiyotaka Ijichi" }));
     expect(screen.getByText("3", { selector: "output" })).toBeInTheDocument();
     expect(screen.getByText("3 / 50")).toBeInTheDocument();
 
-    await user.type(screen.getByRole("searchbox", { name: "Search by name or card ID" }), "JJK-1-037");
+    await user.type(screen.getByRole("searchbox", { name: "Search cards" }), "JJK-1-037");
     await user.click(screen.getByRole("button", { name: "Add" }));
     const yujiRow = within(cardList).getByText("Yuji Itadori").closest("li");
     expect(yujiRow).not.toBeNull();
@@ -74,7 +74,7 @@ describe("DeckEditor", () => {
     expect(within(cardList).queryByText("Yuji Itadori")).not.toBeInTheDocument();
     expect(screen.getByText("3 / 50")).toBeInTheDocument();
 
-    const search = screen.getByRole("searchbox", { name: "Search by name or card ID" });
+    const search = screen.getByRole("searchbox", { name: "Search cards" });
     await user.clear(search);
     await user.type(search, "JJK-1-AP01");
     await user.click(screen.getByRole("button", { name: "Add AP" }));
@@ -96,7 +96,7 @@ describe("DeckEditor", () => {
 
     await screen.findByRole("heading", { name: deck.name });
     await user.click(screen.getByRole("button", { name: "Increase Kiyotaka Ijichi" }));
-    const apRow = screen.getByText("Action Point Card(JUJUTSU KAISEN)").closest("li");
+    const apRow = within(screen.getByRole("list", { name: "Selected AP cards" })).getByText("Action Point Card(JUJUTSU KAISEN)").closest("li");
     expect(apRow).not.toBeNull();
     await user.click(within(apRow as HTMLElement).getByRole("button", { name: "Remove" }));
     await user.click(screen.getByRole("button", { name: "Save changes" }));

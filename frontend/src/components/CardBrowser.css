@@ -1,0 +1,161 @@
+/* Layout */
+.card-browser .card-controls,
+.card-browser .filter-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.card-browser .card-controls {
+  margin: 24px 0;
+}
+
+.card-browser .filter-panel {
+  margin-bottom: 24px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-1);
+}
+
+/* Labels and filter groups */
+.card-browser .card-controls label,
+.card-browser .filter-group {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  color: var(--text-1);
+  font-size: 1rem;
+}
+
+.card-browser .filter-group {
+  border: 0;
+  padding: 6px 4px;
+}
+
+.card-browser .filter-group legend {
+  margin-bottom: 4px;
+  color: var(--text-1);
+}
+
+/* Shared form controls */
+.card-browser .card-controls select,
+.card-browser .card-controls input,
+.card-browser .card-controls button,
+.card-browser .filter-panel select,
+.card-browser .filter-panel button {
+  min-height: 40px;
+  padding: 8px 12px;
+  color: var(--text-1);
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.card-browser .card-controls select,
+.card-browser .card-controls button,
+.card-browser .filter-panel select,
+.card-browser .filter-panel button {
+  cursor: pointer;
+}
+
+.card-browser .card-controls select option {
+  color: var(--text-1);
+  background: var(--bg-1);
+}
+
+.card-browser .card-controls input[type="search"] {
+  flex: 1;
+  min-width: 200px;
+}
+
+/* Filter pills */
+.card-browser .filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.card-browser .filter-panel .filter-pill {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+}
+
+.card-browser .filter-panel .filter-pill[aria-pressed="true"] {
+  border: 2px solid white;
+}
+
+.card-browser .filter-panel .number-filter .filter-pill,
+.card-browser .filter-panel .color-pill {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.card-browser .filter-panel .color-pill {
+  background: var(--pill-color);
+  color: #111;
+}
+
+/* Icon buttons */
+.card-browser .filter-panel .icon-button {
+  display: grid;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  place-items: center;
+}
+
+/* Card grid */
+.card-browser .cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 16px;
+}
+
+.card-browser .sort-control {
+  display: grid;
+  gap: 10px;
+  color: var(--text-1);
+}
+
+.card-browser .sort-control-box {
+  display: flex;
+  min-height: 40px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-1);
+}
+
+.card-browser .sort-control-box select,
+.card-browser .sort-control-box button {
+  min-height: 40px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.card-browser .sort-control-box select {
+  padding: 8px 12px;
+  color: var(--text-1);
+}
+
+.card-browser .sort-control-box button {
+  min-width: 40px;
+  padding: 8px;
+  border-left: 1px solid var(--border);
+  color: var(--text-1);
+  cursor: pointer;
+}
+
+.card-browser .cards-grid { list-style: none; padding: 0; margin: 0; }
+.card-browser .cards-grid > li { min-width: 0; }
+.card-browser-empty { color: var(--text-2); }

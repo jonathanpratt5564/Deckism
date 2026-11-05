@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useBlocker, useNavigate, useParams } from "react-router-dom";
 import type { DeckEntry } from "../../../shared/src/deck";
 import type { SavedDeck } from "../../../shared/src/savedDeck";
-import { cards, cardsById } from "../../../shared/src/cards";
+import { cardsById } from "../../../shared/src/cards";
 import { apiFetch } from "../lib/api";
+import CardBrowser from "../components/CardBrowser";
 import CardPreview from "../components/CardPreview";
 import "./DeckEditor.css";
 
@@ -17,7 +18,6 @@ function DeckEditor() {
   const [deck, setDeck] = useState<SavedDeck | null>(null);
   const [entries, setEntries] = useState<DeckEntry[]>([]);
   const [apCardIds, setApCardIds] = useState<string[]>([]);
-  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -66,14 +66,6 @@ function DeckEditor() {
     window.addEventListener("beforeunload", warnBeforeUnload);
     return () => window.removeEventListener("beforeunload", warnBeforeUnload);
   }, [isDirty]);
-
-  const filteredCards = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase();
-    return cards.filter((card) =>
-      !query || card.name.toLocaleLowerCase().includes(query) ||
-      card.id.toLocaleLowerCase().includes(query),
-    ).slice(0, 12);
-  }, [search]);
 
   function changeQuantity(cardId: string, quantity: number) {
     setFeedback("");
@@ -170,10 +162,29 @@ function DeckEditor() {
       {saveError && <p className="deck-editor-error" role="alert">{saveError}</p>}
 
       <div className="deck-editor-layout">
+        <section className="deck-catalog" aria-label="Add cards">
+          <h2>Add cards</h2>
+          <CardBrowser renderCard={(card) => {
+            const quantity = entries.find((entry) => entry.cardId === card.id)?.quantity ?? 0;
+            const isAp = card.type === "AP";
+            const disabled = saving || (isAp
+              ? apCardIds.length >= AP_CARD_LIMIT
+              : quantity >= CARD_COPY_LIMIT || mainCardCount >= MAIN_DECK_LIMIT);
+            return (
+                <CardPreview card={card}>
+                  <button type="button" disabled={disabled}
+                    onClick={() => isAp ? addApCard(card.id) : changeQuantity(card.id, quantity + 1)}>
+                    {isAp ? "Add AP" : quantity ? `Add (${quantity}/4)` : "Add"}
+                  </button>
+                </CardPreview>
+            );
+          }} />
+        </section>
+
         <section className="deck-card-section">
           <h2>Cards in this deck</h2>
           {entries.length === 0 ? <p className="deck-editor-empty">No cards added yet.</p> : (
-            <ul className="deck-card-list">
+            <ul className="deck-card-list" aria-label="Selected cards">
               {entries.map((entry) => {
                 const card = cardsById[entry.cardId];
                 return (
@@ -198,7 +209,7 @@ function DeckEditor() {
           <section className="deck-ap-section">
             <h2>AP cards</h2>
             {apCardIds.length === 0 ? <p className="deck-editor-empty">No AP cards added.</p> : (
-              <ul className="deck-ap-list">
+              <ul className="deck-ap-list" aria-label="Selected AP cards">
                 {apCardIds.map((cardId, index) => (
                   <li key={`${cardId}-${index}`}>
                     <CardPreview card={cardsById[cardId] ?? { id: cardId, name: cardId, color: null, type: "AP" }}>
@@ -211,34 +222,6 @@ function DeckEditor() {
           </section>
         </section>
 
-        <aside className="deck-catalog">
-          <h2>Add cards</h2>
-          <label htmlFor="card-search">Search by name or card ID</label>
-          <input id="card-search" type="search" value={search}
-            onChange={(event) => setSearch(event.target.value)} placeholder="Search cards…" />
-          <ul>
-            {filteredCards.map((card) => {
-              const quantity = entries.find((entry) => entry.cardId === card.id)?.quantity ?? 0;
-              const isAp = card.type === "AP";
-              const disabled = saving || (isAp
-                ? apCardIds.length >= AP_CARD_LIMIT
-                : quantity >= CARD_COPY_LIMIT || mainCardCount >= MAIN_DECK_LIMIT);
-              return (
-                <li key={card.id}>
-                  <CardPreview card={card}>
-                    <button type="button" disabled={disabled}
-                      onClick={() => isAp ? addApCard(card.id) : changeQuantity(card.id, quantity + 1)}>
-                      {isAp ? "Add AP" : quantity ? `Add (${quantity}/4)` : "Add"}
-                    </button>
-                  </CardPreview>
-                </li>
-              );
-            })}
-            {filteredCards.length === 0 && <li className="deck-editor-empty">No matching cards.</li>}
-          </ul>
-          {cards.length > filteredCards.length && !search.trim() &&
-            <p className="deck-catalog-hint">Search to find other cards.</p>}
-        </aside>
       </div>
 
       {blocker.state === "blocked" && (
