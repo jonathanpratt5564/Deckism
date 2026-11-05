@@ -108,4 +108,15 @@ describe("deck persistence and database constraints", () => {
     } finally { await pg.exec("RESET ROLE"); }
   });
 
+  it("reopens an incomplete saved draft and continues editing the same deck", async () => {
+    const draft = await service.createDeck(ownerId, { name: "Work in progress" });
+    const contents = { cards: [{ cardId: "JJK-1-036", quantity: 2 }], apCardIds: ["JJK-1-AP01"], isDraft: true };
+    await service.updateDeckContents(ownerId, draft.id, contents);
+    const fresh = createDeckService(database);
+    expect(await fresh.getDeck(ownerId, draft.id)).toMatchObject(contents);
+    expect((await fresh.listDecks(ownerId))[0]).toMatchObject({ id: draft.id, ...contents });
+    const continued = await fresh.updateDeckContents(ownerId, draft.id, { ...contents, cards: [{ cardId: "JJK-1-036", quantity: 3 }] });
+    expect(continued).toMatchObject({ id: draft.id, isDraft: true, cards: [{ cardId: "JJK-1-036", quantity: 3 }] });
+  });
+
 });

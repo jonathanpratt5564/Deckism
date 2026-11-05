@@ -1,5 +1,5 @@
 // Advance the bracket only after a tournament match has a completed result.
-export function handleTournamentMatchChange(change, lobbyService, matchService) {
+export async function handleTournamentMatchChange(change, lobbyService, matchService) {
   const match = change?.match;
   const result = match?.result;
   if (
@@ -18,7 +18,7 @@ export function handleTournamentMatchChange(change, lobbyService, matchService) 
     result.loserId,
   );
   for (const pairing of advancement?.pairings ?? []) {
-    matchService.createMatchForPlayers(pairing, "tournament", advancement.code);
+    await matchService.startMatchForPlayers(pairing, "tournament", advancement.code);
   }
   return advancement;
 }

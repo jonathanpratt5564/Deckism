@@ -60,3 +60,17 @@ The editor displays every validation issue and limited-trigger count at the top,
 and also flags invalid decks that were previously marked complete. The API
 independently rejects invalid completion requests with HTTP 400 and rule details.
 The engine uses the same validator before creating deck instances.
+
+Gameplay deck selection uses `GET /game-deck` and
+`PUT /game-deck` with `{ "deckId": "owned-deck-id" }`. Only a valid complete
+saved deck can be selected. Selection lasts for the server session; after a
+server restart, select a deck again. The reusable selector on Play and lobby
+screens labels and disables drafts and invalid decks. The saved deck list labels
+Draft, Invalid, and Complete decks, and keeps every deck available for editing.
+
+The server reloads selected decks using authenticated owner IDs before public,
+private, tournament, and rematch games. Queue entry also checks eligibility;
+match creation checks again in case a waiting deck was edited or deleted.
+Gameplay uses those saved contents, with no automatic starter-deck fallback.
+First-round tournament decks are loaded for the entire roster before locking
+the bracket. Later rounds revalidate through the same match-start path.

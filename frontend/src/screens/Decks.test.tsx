@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiFetch } from "../lib/api";
 import Decks from "./Decks";
+import { jjkBlueSukunaStarterDeck } from "../../../shared/src/starterDecks/jjkBlueSukunaStarterDeck";
 
 vi.mock("../lib/api", () => ({ apiFetch: vi.fn() }));
 const fetchMock = vi.mocked(apiFetch);
@@ -148,4 +149,18 @@ describe("Decks", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByRole("heading", { name: deck.name })).toBeInTheDocument();
   });
+  it("labels drafts, complete decks, and invalid decks and keeps drafts editable", async () => {
+    fetchMock.mockResolvedValueOnce(response({ decks: [
+      { ...deck, name: "Work in progress", isDraft: true },
+      { ...deck, ...jjkBlueSukunaStarterDeck, id: "ready", name: "Ready", isDraft: false, slot: 2 },
+      { ...deck, id: "invalid", name: "Invalid", isDraft: false, slot: 3 },
+    ] }));
+    mount();
+    const draftRow = (await screen.findByRole("heading", { name: "Work in progress" })).closest("li")!;
+    expect(within(draftRow).getByText(/cards.*Draft/)).toBeInTheDocument();
+    expect(within(draftRow).getByRole("link", { name: "Edit" })).toHaveAttribute("href", `/decks/${deck.id}/edit`);
+    expect(within(screen.getByRole("heading", { name: "Ready" }).closest("li")!).getByText(/cards.*Complete/)).toBeInTheDocument();
+    expect(within(screen.getByRole("heading", { name: "Invalid" }).closest("li")!).getByText(/cards.*Invalid/)).toBeInTheDocument();
+  });
+
 });

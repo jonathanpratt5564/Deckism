@@ -7,6 +7,7 @@ import http from "node:http";
 import { Server } from "socket.io";
 import { io as createClient } from "socket.io-client";
 import { move } from "../../engine/src/gameActions.ts";
+import { jjkBlueSukunaStarterDeck } from "../../shared/src/starterDecks/jjkBlueSukunaStarterDeck.ts";
 import { createInitialGame } from "./gameSetupService.js";
 import { processGameAction } from "../../engine/src/actionProcessor.ts";
 import { MatchService } from "./matchService.js";
@@ -14,19 +15,19 @@ import { LobbyService } from "./lobbyService.js";
 import { handleTournamentMatchChange } from "./tournamentMatchHandler.js";
 import { registerMatchActionHandler } from "./matchSocketHandlers.js";
 
-test("casual and ranked matchmaking stay in separate queues", () => {
+test("casual and ranked matchmaking stay in separate queues", async () => {
   const matchService = new MatchService(() => {});
 
   assert.deepEqual(
-    matchService.findPublicMatch("casual-1", "casual-player", "Casual", "casual"),
+    await matchService.findPublicMatch("casual-1", "casual-player", "Casual", "casual"),
     { queued: true },
   );
   assert.deepEqual(
-    matchService.findPublicMatch("ranked-1", "ranked-player", "Ranked", "ranked"),
+    await matchService.findPublicMatch("ranked-1", "ranked-player", "Ranked", "ranked"),
     { queued: true },
   );
 
-  const rankedResult = matchService.findPublicMatch(
+  const rankedResult = await matchService.findPublicMatch(
     "ranked-2",
     "ranked-player-2",
     "Ranked 2",
@@ -39,7 +40,7 @@ test("casual and ranked matchmaking stay in separate queues", () => {
     ["ranked-player", "ranked-player-2"],
   );
 
-  const casualResult = matchService.findPublicMatch(
+  const casualResult = await matchService.findPublicMatch(
     "casual-2",
     "casual-player-2",
     "Casual 2",
@@ -53,12 +54,12 @@ test("casual and ranked matchmaking stay in separate queues", () => {
   );
 });
 
-test("searching in another mode moves the player to that mode's queue", () => {
+test("searching in another mode moves the player to that mode's queue", async () => {
   const matchService = new MatchService(() => {});
-  matchService.findPublicMatch("player-1", "player-1", "Player 1", "casual");
-  matchService.findPublicMatch("player-2", "player-2", "Player 2", "ranked");
+  await matchService.findPublicMatch("player-1", "player-1", "Player 1", "casual");
+  await matchService.findPublicMatch("player-2", "player-2", "Player 2", "ranked");
 
-  const movedPlayer = matchService.findPublicMatch(
+  const movedPlayer = await matchService.findPublicMatch(
     "player-1",
     "player-1",
     "Player 1",
@@ -177,7 +178,7 @@ test("tournament randomly pairs each round, advances a bye, and eliminates match
   assert.equal(state.members.find((member) => member.id === finalPair.id).eliminated, false);
 });
 
-test("a real tournament match result advances the lobby bracket", () => {
+test("a real tournament match result advances the lobby bracket", async () => {
   const lobbyService = new LobbyService();
   const lobby = lobbyService.createLobby("winner-socket", "bracket-winner", "Winner", "tournament", 2);
   lobbyService.joinLobby("loser-socket", "bracket-loser", "Loser", lobby.code);
@@ -191,7 +192,7 @@ test("a real tournament match result advances the lobby bracket", () => {
   assert.equal(createdMatch.matchType, "tournament");
   assert.equal(createdMatch.tournamentCode, lobby.code);
 
-  matchService.forfeitUser("bracket-loser");
+  await matchService.forfeitUser("bracket-loser");
   const state = lobbyService.getLobbyState(lobbyService.lobbies.get(lobby.code));
   assert.equal(state.tournamentChampionId, "bracket-winner");
   assert.equal(state.members.find((member) => member.id === "bracket-loser").eliminated, true);
@@ -230,7 +231,7 @@ test("authenticated socket action commits through the engine and rejects stale o
       }
     }
   }, 1000, {
-    createGameState: createInitialGame,
+    createGameState: (players) => createInitialGame(players.map((player) => ({ ...player, deck: { ...jjkBlueSukunaStarterDeck, isDraft: false } }))),
     processGameAction,
   });
 

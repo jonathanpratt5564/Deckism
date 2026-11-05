@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { createPublicProfileService } from "./publicProfileService.js";
 
 test("public profiles expose only the allowed profile fields", async () => {

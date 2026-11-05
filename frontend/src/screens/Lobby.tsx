@@ -1,3 +1,4 @@
+import DeckSelector from "../components/DeckSelector";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "../lib/supabase";
@@ -12,6 +13,7 @@ function Lobby() {
   const [myId, setMyId] = useState<string | null>(null);
   const [startingMatch, setStartingMatch] = useState(false);
   const [matchError, setMatchError] = useState("");
+  const [deckReady, setDeckReady] = useState(false);
   const [kickError, setKickError] = useState("");
 
   useEffect(() => {
@@ -63,6 +65,8 @@ function Lobby() {
       );
     };
 
+    const onStartFailed = ({ error }: { error: string }) => setMatchError(error);
+    socket.on("match:startFailed", onStartFailed);
     socket.on("lobby:updated", onUpdated);
     socket.on("match:updated", onMatchUpdated);
     socket.on("lobby:kicked", onKicked);
@@ -81,6 +85,7 @@ function Lobby() {
     })();
 
     return () => {
+      socket.off("match:startFailed", onStartFailed);
       socket.off("lobby:updated", onUpdated);
       socket.off("match:updated", onMatchUpdated);
       socket.off("lobby:kicked", onKicked);
@@ -173,6 +178,7 @@ function Lobby() {
           <button onClick={copyLobbyCode}>COPY</button>
         </div>
 
+        <DeckSelector onReady={setDeckReady} disabled={startingMatch || lobby.tournamentStarted} />
         <h2>PLAYERS ({lobby.members.length}/{lobby.maxPlayers})</h2>
         {lobby.type === "tournament" && lobby.tournamentStarted && (
           <p className="tournament-description">
@@ -202,12 +208,12 @@ function Lobby() {
         {lobby.type === "private" && lobby.members.length < lobby.maxPlayers && <p>Waiting for players...</p>}
 
          {lobby.type === "private" && isHost && lobbyFull && (
-          <button className="queue-button" onClick={startMatch} disabled={startingMatch}>
+          <button className="queue-button" onClick={startMatch} disabled={startingMatch || !deckReady}>
             {startingMatch ? "STARTING MATCH..." : "START MATCH"}
           </button>
         )}
         {lobby.type === "tournament" && !lobby.tournamentStarted && isHost && lobby.members.length >= 2 && (
-          <button className="queue-button" onClick={startTournament} disabled={startingMatch}>
+          <button className="queue-button" onClick={startTournament} disabled={startingMatch || !deckReady}>
             {startingMatch ? "STARTING TOURNAMENT..." : "START TOURNAMENT"}
           </button>
         )}
