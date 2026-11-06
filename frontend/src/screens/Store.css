@@ -49,6 +49,27 @@
   letter-spacing: 0.12rem;
 }
 
+.store-topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.75rem; }
+.store-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 22rem); gap: 1.25rem; width: min(72rem, 100%); align-items: start; }
+.store-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.8rem; margin: 0; padding: 0; list-style: none; }
+.store-item { position: relative; display: flex; width: 100%; min-height: 14rem; flex-direction: column; align-items: flex-start; gap: 0.4rem; padding: 0.65rem; border: 1px solid var(--border); color: var(--text-1); background: var(--bg-1); text-align: left; cursor: pointer; }
+.store-item.selected, .store-item:hover, .store-item:focus-visible { border-color: var(--red); outline: none; }
+.store-item.is-unavailable { filter: grayscale(1); opacity: 0.62; }
+.store-item-art { display: grid; width: 100%; height: 8rem; place-items: center; overflow: hidden; background: var(--bg-2); color: var(--text-2); font-size: 2rem; }
+.store-item-art img { width: 100%; height: 100%; object-fit: cover; }
+.store-item-name { font-weight: 700; }
+.store-item-meta, .store-item-price, .store-note { color: var(--text-2); font-size: 0.8rem; }
+.store-item-status { color: #f2c66d; font: 700 0.72rem var(--font-display); letter-spacing: 0.08rem; text-transform: uppercase; }
+.store-item .store-item-status { position: absolute; top: 0.8rem; left: 0.8rem; padding: 0.3rem 0.45rem; background: rgba(0, 0, 0, 0.78); }
+.store-preview { position: sticky; top: 1rem; display: flex; flex-direction: column; align-items: flex-start; gap: 0.65rem; padding: 1rem; border: 1px solid var(--border); background: var(--bg-1); }
+.store-preview h2, .store-preview p { margin: 0; }
+.store-preview img, .store-preview-fallback { width: 100%; max-height: 20rem; object-fit: contain; background: var(--bg-2); }
+.store-preview-fallback { display: grid; min-height: 12rem; place-items: center; color: var(--text-2); font-size: 4rem; }
+.store-buy-button { width: 100%; padding: 0.75rem; border: 1px solid var(--red); color: var(--text-1); background: rgba(225, 29, 42, 0.2); font: 700 0.9rem var(--font-display); cursor: pointer; }
+.store-buy-button:disabled { opacity: 0.6; cursor: not-allowed; }
+.store-error { color: #ff777e; }
+@media (max-width: 700px) { .store-layout { grid-template-columns: 1fr; } .store-preview { position: static; } }
+
 .store-gacha-button,
 .store-home-button {
   padding: 0.85rem 1.6rem;
