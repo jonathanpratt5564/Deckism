@@ -1,4 +1,4 @@
-// Each tier covers a 100-point band; the final tier includes the 2000-point cap.
+// Tiers cover 100-point bands; the final tier continues indefinitely above 1,900 RP.
 export const RANK_TIERS = [
   { name: "Paper", image: "paper.svg" },
   { name: "Cardboard", image: "cardboard.svg" },
@@ -24,7 +24,7 @@ export const RANK_TIERS = [
 
 export function getRankTier(points: number) {
   const safePoints = Number.isFinite(points)
-    ? Math.max(0, Math.min(2000, Math.floor(points)))
+    ? Math.max(0, Math.floor(points))
     : 0;
   const index = Math.min(RANK_TIERS.length - 1, Math.floor(safePoints / 100));
   return { tier: index + 1, ...RANK_TIERS[index] };

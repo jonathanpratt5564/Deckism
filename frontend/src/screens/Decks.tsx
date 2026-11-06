@@ -138,7 +138,7 @@ function Decks() {
       <h1>Your decks</h1>
       <p>Create a named draft. Your decks are saved to your account.</p>
       {!loading && !loadError && <p>{decks.length} / {MAX_DECKS} decks</p>}
-      {atCapacity && <p>Deck capacity reached. You can still rename existing decks.</p>}
+      {atCapacity && <p>Deck capacity reached. Delete a deck to make room for another one.</p>}
       <ul className="deck-list" aria-label="Built-in decks">
         <li>
           <h2>{jjkBlueSukunaStarterDeck.name}</h2>

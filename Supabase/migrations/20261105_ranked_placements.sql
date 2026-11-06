@@ -24,7 +24,7 @@ SET games_played = profile.ranked_games_played
 FROM public.profiles AS profile
 WHERE profile.id = result.player_id;
 
--- Unplaced players begin at the midpoint of the 0–2000 visible rating scale.
+-- Unplaced players begin at the midpoint of the visible rating scale.
 ALTER TABLE public.profiles ALTER COLUMN ranked_points SET DEFAULT 1000;
 UPDATE public.profiles AS profile
 SET ranked_points = 1000

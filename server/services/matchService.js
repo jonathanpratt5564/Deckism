@@ -1,3 +1,4 @@
+import { jjkBlueSukunaStarterDeck } from "../../shared/src/starterDecks/jjkBlueSukunaStarterDeck.ts";
 import { getLegalGameActions } from "../../engine/src/legalActions.ts";
 import { calculateMatchReward } from "./matchRewards.ts";
 import { randomUUID } from "node:crypto";
@@ -13,29 +14,79 @@ const RANKED_RANGE_INTERVAL_MS = 5 * 1000;
 const RANKED_MATCHMAKING_POLL_MS = 1000;
 const DEFAULT_RANKED_RATING = 1000;
 
-async function calculateAndStoreMatchRewards(match, winner, loser, wasConceded, awardMatchPoints) {
+// Match-history deck columns reference saved deck UUIDs. Built-in decks have no row.
+function savedDeckId(id) {
+  return id === jjkBlueSukunaStarterDeck.id ? null : (id ?? null);
+}
+// What the match summary shows about each deck. Saved with the result because
+// the deck can be edited or deleted later, and the starter deck isn't stored.
+function deckSnapshot(deck) {
+  if (!deck || !Array.isArray(deck.cards)) return null;
+  return {
+    id: deck.id ?? null,
+    name: deck.name ?? "Deck",
+    cards: deck.cards.map(({ cardId, quantity }) => ({ cardId, quantity })),
+    apCardIds: [...(deck.apCardIds ?? [])],
+  };
+}
+// Counted while the match is played (see processPlayerAction).
+function emptyPlayerStats() {
+  return { cardsPlayed: 0, attacks: 0, abilitiesUsed: 0 };
+}
+// Each player's stats for the match summary: the counters above, plus what's
+// left on their side of the board when the match ends.
+function finalPlayerStats(match, participant) {
+  const side = participant?.enginePlayerId
+    ? match.gameState?.[participant.enginePlayerId]
+    : null;
+  return {
+    ...emptyPlayerStats(),
+    ...(participant?.stats ?? {}),
+    lifeLeft: Array.isArray(side?.life) ? side.life.length : null,
+    cardsOnField: side
+      ? (side.frontLine?.length ?? 0) + (side.energyLine?.length ?? 0)
+      : null,
+  };
+}
+
+async function calculateAndStoreMatchRewards(
+  match,
+  winner,
+  loser,
+  wasConceded,
+  awardMatchPoints,
+) {
   const endingRound = match.gameState?.round ?? match.round ?? 0;
   match.rewards = new Map();
-  await Promise.all(match.players.map(async (participant) => {
-    const isWinner = participant.id === winner?.id;
-    const reward = calculateMatchReward({
-      mode: match.matchType,
-      outcome: isWinner ? "victory" : "defeat",
-      endingRound,
-      wasConceded,
-    });
-    if (!awardMatchPoints) {
-      match.rewards.set(participant.id, { ...reward, balance: null });
-      return;
-    }
-    const { data, error } = await awardMatchPoints(match.id, participant.id, reward.points);
-    if (error) throw error;
-    const saved = Array.isArray(data) ? data[0] : data;
-    if (!saved || !Number.isInteger(saved.points_balance)) {
-      throw new Error("The points award did not return the saved balance.");
-    }
-    match.rewards.set(participant.id, { ...reward, balance: saved.points_balance });
-  }));
+  await Promise.all(
+    match.players.map(async (participant) => {
+      const isWinner = participant.id === winner?.id;
+      const reward = calculateMatchReward({
+        mode: match.matchType,
+        outcome: isWinner ? "victory" : "defeat",
+        endingRound,
+        wasConceded,
+      });
+      if (!awardMatchPoints) {
+        match.rewards.set(participant.id, { ...reward, balance: null });
+        return;
+      }
+      const { data, error } = await awardMatchPoints(
+        match.id,
+        participant.id,
+        reward.points,
+      );
+      if (error) throw error;
+      const saved = Array.isArray(data) ? data[0] : data;
+      if (!saved || !Number.isInteger(saved.points_balance)) {
+        throw new Error("The points award did not return the saved balance.");
+      }
+      match.rewards.set(participant.id, {
+        ...reward,
+        balance: saved.points_balance,
+      });
+    }),
+  );
 }
 
 function createLogger(initialEntries = []) {
@@ -105,7 +156,18 @@ export class MatchService {
   constructor(
     onMatchChanged,
     disconnectGraceMs = DISCONNECT_GRACE_MS,
-    { createGameState = null, processGameAction = null, playTimerMs, maxDisconnectCount, awardMatchPoints = null, applyRankedResult = null, saveMatchResult = null, loadPlayerDeck = null, loadRankedRating = null, onSearchFailed = null } = {},
+    {
+      createGameState = null,
+      processGameAction = null,
+      playTimerMs,
+      maxDisconnectCount,
+      awardMatchPoints = null,
+      applyRankedResult = null,
+      saveMatchResult = null,
+      loadPlayerDeck = null,
+      loadRankedRating = null,
+      onSearchFailed = null,
+    } = {},
   ) {
     this.matches = new Map();
     this.socketMatch = new Map();
@@ -121,7 +183,10 @@ export class MatchService {
     this.rankedQueueProcessing = false;
     // Recheck every second so a window expands as soon as each five-second step passes.
     this.rankedQueueTimer = this.loadRankedRating
-      ? setInterval(() => void this.processRankedQueue(), RANKED_MATCHMAKING_POLL_MS)
+      ? setInterval(
+          () => void this.processRankedQueue(),
+          RANKED_MATCHMAKING_POLL_MS,
+        )
       : null;
     this.rankedQueueTimer?.unref?.();
     this.onMatchChanged = onMatchChanged;
@@ -140,7 +205,9 @@ export class MatchService {
     return {
       id: match.id,
       matchId: match.id,
-      status: match.status ?? (match.players.length === MAX_PLAYERS ? "ready" : "waiting"),
+      status:
+        match.status ??
+        (match.players.length === MAX_PLAYERS ? "ready" : "waiting"),
       matchType: match.matchType ?? "private",
       tournamentCode: match.tournamentCode ?? null,
       turn: match.gameState?.turn ?? match.turn ?? 1,
@@ -149,7 +216,9 @@ export class MatchService {
       players: match.players.map((player) => ({
         id: player.id,
         username: player.username,
-        connected: player.socketIds.size > 0 || Boolean(match.rematchSocketIds?.get(player.id)?.size),
+        connected:
+          player.socketIds.size > 0 ||
+          Boolean(match.rematchSocketIds?.get(player.id)?.size),
         disconnectCount: player.disconnectCount ?? 0,
         noGracePeriod: this.isDisconnectTimerDisabled(player),
       })),
@@ -171,13 +240,19 @@ export class MatchService {
     const player = match.players.find((entry) => entry.id === userId);
     if (!player || !match.gameState) return null;
 
-    const legalActions = getLegalGameActions(match.gameState, player.enginePlayerId);
+    const legalActions = getLegalGameActions(
+      match.gameState,
+      player.enginePlayerId,
+    );
     const ownState = match.gameState[player.enginePlayerId];
     const opponentState =
-      match.gameState[player.enginePlayerId === "player1" ? "player2" : "player1"];
+      match.gameState[
+        player.enginePlayerId === "player1" ? "player2" : "player1"
+      ];
     const opponent = match.players.find((entry) => entry.id !== player.id);
     //Only send public AP status for the opponent; their hand contents stay private.
-    const toApView = (cards) => cards.map(({ faceUp, active }) => ({ faceUp, active }));
+    const toApView = (cards) =>
+      cards.map(({ faceUp, active }) => ({ faceUp, active }));
     const toBoardView = (cards) =>
       cards.map(
         ({
@@ -206,14 +281,18 @@ export class MatchService {
       energyActive: cards
         .filter((card) => card.active)
         .reduce((total, card) => total + card.energyGeneration, 0),
-      energyTotal: cards.reduce((total, card) => total + card.energyGeneration, 0),
+      energyTotal: cards.reduce(
+        (total, card) => total + card.energyGeneration,
+        0,
+      ),
     });
 
     return {
       // The pending prompt can contain a private hand or looked-at deck cards.
       // Only the designated chooser receives it, including on reconnect.
       pendingEffect:
-        match.gameState.effects?.pending?.choiceController === player.enginePlayerId
+        match.gameState.effects?.pending?.choiceController ===
+        player.enginePlayerId
           ? structuredClone(match.gameState.effects.pending)
           : undefined,
       waitingForEffect: !!match.gameState.effects?.pending,
@@ -221,7 +300,8 @@ export class MatchService {
         match.status === "completed"
           ? { plays: [], moves: [], abilities: [], attacks: [] }
           : legalActions,
-      availableAbilities: match.status === "completed" ? [] : legalActions.abilities,
+      availableAbilities:
+        match.status === "completed" ? [] : legalActions.abilities,
       version: match.gameVersion,
       phase: match.gameState.gamePhase,
       turn: match.gameState.turn,
@@ -239,7 +319,15 @@ export class MatchService {
       you: {
         name: player.username,
         hand: ownState.hand.map(
-          ({ instanceId, card, bp, energyGeneration, active, apCost, energyRequired }) => ({
+          ({
+            instanceId,
+            card,
+            bp,
+            energyGeneration,
+            active,
+            apCost,
+            energyRequired,
+          }) => ({
             apCost,
             energyRequired,
             instanceId,
@@ -307,15 +395,14 @@ export class MatchService {
       });
     }
 
-
     //All actions for a match run in order, including calls that arrive in the same event-loop turn.
     const previous = match.actionQueue ?? Promise.resolve();
-    const current = previous.then(() => this.applyPlayerAction(match, player, request));
-    match.actionQueue = current.catch(() => { });
+    const current = previous.then(() =>
+      this.applyPlayerAction(match, player, request),
+    );
+    match.actionQueue = current.catch(() => {});
     return current;
   }
-
-
 
   async applyPlayerAction(match, player, request) {
     const requestId = request?.requestId;
@@ -328,7 +415,11 @@ export class MatchService {
       events: [],
     });
 
-    if (typeof requestId !== "string" || requestId.length === 0 || requestId.length > 128) {
+    if (
+      typeof requestId !== "string" ||
+      requestId.length === 0 ||
+      requestId.length > 128
+    ) {
       return reject("A valid request ID is required.");
     }
 
@@ -355,13 +446,22 @@ export class MatchService {
         reject("Game actions are not available yet."),
       );
     if (match.status !== "ready")
-      return this.rememberAction(match, player.id, requestId, reject("This match is not active."));
+      return this.rememberAction(
+        match,
+        player.id,
+        requestId,
+        reject("This match is not active."),
+      );
 
     try {
       //Engine mutators change their input
       //Work on a clone so rejected actions cannot partially commit.
       const candidate = structuredClone(match.gameState);
-      const result = await this.processGameAction(candidate, player.enginePlayerId, request.action);
+      const result = await this.processGameAction(
+        candidate,
+        player.enginePlayerId,
+        request.action,
+      );
       if (result?.ok === false) {
         return this.rememberAction(
           match,
@@ -374,22 +474,39 @@ export class MatchService {
       match.gameState = result?.gameState ?? candidate;
       //The state and version advance together only after the engine reports success
       match.gameVersion += 1;
+      // Stats for the match summary.
+      player.stats ??= emptyPlayerStats();
+      const actionType = request.action?.type;
+      if (actionType === "playCard" || actionType === "playCharacter")
+        player.stats.cardsPlayed += 1;
+      else if (actionType === "attack") player.stats.attacks += 1;
+      else if (actionType === "activateAbility")
+        player.stats.abilitiesUsed += 1;
       for (const event of result?.events ?? []) {
         this.appendLog(match, event);
       }
       const leaveSocketIds = [];
       if (match.gameState.gamePhase === "gameOver" && match.gameState.winner) {
-
         const winner = match.players.find(
           (entry) => entry.enginePlayerId === match.gameState.winner,
         );
         const loser = match.players.find((entry) => entry !== winner);
 
-        await calculateAndStoreMatchRewards(match, winner, loser, false, this.awardMatchPoints);
+        await calculateAndStoreMatchRewards(
+          match,
+          winner,
+          loser,
+          false,
+          this.awardMatchPoints,
+        );
         await this.updateRankedProgress(match, winner, loser);
 
         match.status = "completed";
-        match.result = { winnerId: winner.id, loserId: loser.id, reason: "life" };
+        match.result = {
+          winnerId: winner.id,
+          loserId: loser.id,
+          reason: "life",
+        };
         if (this.saveMatchResult) await this.persistMatchResult(match);
         this.appendLog(match, `${winner.username} won the match.`);
         for (const participant of match.players) {
@@ -465,14 +582,22 @@ export class MatchService {
   }
 
   async preparePlayersForMatch(players) {
-    return Promise.all(players.map(async (player) => ({
-      ...player,
-      ...(this.loadPlayerDeck ? { deck: await this.loadPlayerDeck(player.id) } : {}),
-    })));
+    return Promise.all(
+      players.map(async (player) => ({
+        ...player,
+        ...(this.loadPlayerDeck
+          ? { deck: await this.loadPlayerDeck(player.id) }
+          : {}),
+      })),
+    );
   }
 
   // Reload selected decks and reserve players while storage validation is pending.
-  async startMatchForPlayers(players, matchType = "private", tournamentCode = null) {
+  async startMatchForPlayers(
+    players,
+    matchType = "private",
+    tournamentCode = null,
+  ) {
     if (players.some((player) => this.startingUsers.has(player.id))) {
       throw new Error("A match is already starting for a player.");
     }
@@ -521,6 +646,7 @@ export class MatchService {
       //Used to recognize duplicate requests.
       actionResults: new Map(),
       logEntries: logger.entries(),
+      startedAt: new Date().toISOString(),
     }; //make matchID
     //Keep engine state private to the server. getMatchState exposes only match metadata
     match.gameState = this.createGameState?.(players) ?? null;
@@ -549,6 +675,8 @@ export class MatchService {
       // Keep the selected deck ID with the participant so completed-match
       // persistence can later power per-deck profile statistics.
       matchPlayer.deckId = player.deck?.id ?? null;
+      matchPlayer.deckSnapshot = deckSnapshot(player.deck);
+      matchPlayer.stats = emptyPlayerStats();
       matchPlayer.disconnectCount ??= 0;
       matchPlayer.disconnectTimerDisabled ??= false;
       matchPlayer.standardPlayTimerOnly ??= false;
@@ -584,8 +712,10 @@ export class MatchService {
   }
 
   async findPublicMatch(socketId, userId, username, mode = "casual") {
-    if (!Object.hasOwn(this.publicQueues, mode)) throw new Error("Choose casual or ranked matchmaking.");
-    if (this.startingUsers.has(userId)) throw new Error("Your match is already starting.");
+    if (!Object.hasOwn(this.publicQueues, mode))
+      throw new Error("Choose casual or ranked matchmaking.");
+    if (this.startingUsers.has(userId))
+      throw new Error("Your match is already starting.");
     const search = {};
     this.pendingSearch.set(socketId, search);
     let rating = DEFAULT_RANKED_RATING;
@@ -594,14 +724,20 @@ export class MatchService {
       // Snapshot the server-owned rating when this ranked search begins.
       if (mode === "ranked" && this.loadRankedRating) {
         rating = Number(await this.loadRankedRating(userId));
-        if (!Number.isFinite(rating)) throw new Error("Could not load your ranked rating.");
+        if (!Number.isFinite(rating))
+          throw new Error("Could not load your ranked rating.");
       }
     } finally {
-      if (this.pendingSearch.get(socketId) === search) this.pendingSearch.delete(socketId);
+      if (this.pendingSearch.get(socketId) === search)
+        this.pendingSearch.delete(socketId);
       else search.cancelled = true;
     }
     if (search.cancelled) return { queued: false, cancelled: true };
-    if (this.startingUsers.has(userId) || this.userMatch.has(userId) || this.socketMatch.has(socketId)) {
+    if (
+      this.startingUsers.has(userId) ||
+      this.userMatch.has(userId) ||
+      this.socketMatch.has(socketId)
+    ) {
       throw new Error("Your account is already in a match.");
     }
 
@@ -609,16 +745,25 @@ export class MatchService {
     if (existingEntry?.mode === mode) return { queued: true };
     if (existingEntry) {
       // A new mode selection replaces this player's previous queue entry.
-      this.publicQueues[existingEntry.mode] = this.publicQueues[existingEntry.mode]
-        .filter((entry) => entry !== existingEntry);
+      this.publicQueues[existingEntry.mode] = this.publicQueues[
+        existingEntry.mode
+      ].filter((entry) => entry !== existingEntry);
       this.queuedUser.delete(userId);
     }
 
     const queue = this.publicQueues[mode];
-    const entry = { socketId, userId, username, mode, enqueuedAt: Date.now(), rating };
-    const opponentIndex = mode === "ranked"
-      ? this.findRankedOpponentIndex(queue, entry)
-      : queue.findIndex((queued) => queued.userId !== userId);
+    const entry = {
+      socketId,
+      userId,
+      username,
+      mode,
+      enqueuedAt: Date.now(),
+      rating,
+    };
+    const opponentIndex =
+      mode === "ranked"
+        ? this.findRankedOpponentIndex(queue, entry)
+        : queue.findIndex((queued) => queued.userId !== userId);
     if (opponentIndex === -1) {
       queue.push(entry);
       this.queuedUser.set(userId, entry);
@@ -630,7 +775,11 @@ export class MatchService {
     try {
       const match = await this.startMatchForPlayers(
         [
-          { id: opponent.userId, username: opponent.username, socketIds: [opponent.socketId] },
+          {
+            id: opponent.userId,
+            username: opponent.username,
+            socketIds: [opponent.socketId],
+          },
           { id: userId, username, socketIds: [socketId] },
         ],
         mode,
@@ -657,7 +806,10 @@ export class MatchService {
       const opponent = queue[index];
       const gap = Math.abs(opponent.rating - candidate.rating);
       // Both players must have waited long enough to accept the rating gap.
-      const sharedRange = Math.min(this.rankedRange(opponent, now), this.rankedRange(candidate, now));
+      const sharedRange = Math.min(
+        this.rankedRange(opponent, now),
+        this.rankedRange(candidate, now),
+      );
       if (gap <= sharedRange && gap < bestGap) {
         bestIndex = index;
         bestGap = gap;
@@ -673,7 +825,10 @@ export class MatchService {
     for (let first = 0; first < queue.length; first += 1) {
       for (let second = first + 1; second < queue.length; second += 1) {
         const gap = Math.abs(queue[first].rating - queue[second].rating);
-        const sharedRange = Math.min(this.rankedRange(queue[first], now), this.rankedRange(queue[second], now));
+        const sharedRange = Math.min(
+          this.rankedRange(queue[first], now),
+          this.rankedRange(queue[second], now),
+        );
         if (gap <= sharedRange && gap < bestGap) {
           bestPair = [first, second];
           bestGap = gap;
@@ -695,7 +850,8 @@ export class MatchService {
         const [second] = queue.splice(secondIndex, 1);
         const [first] = queue.splice(firstIndex, 1);
         for (const entry of [first, second]) {
-          if (this.queuedUser.get(entry.userId) === entry) this.queuedUser.delete(entry.userId);
+          if (this.queuedUser.get(entry.userId) === entry)
+            this.queuedUser.delete(entry.userId);
         }
         try {
           await this.startMatchForPlayers(
@@ -707,7 +863,8 @@ export class MatchService {
             "ranked",
           );
         } catch (error) {
-          for (const entry of [first, second]) this.onSearchFailed?.(entry.socketId, error.message);
+          for (const entry of [first, second])
+            this.onSearchFailed?.(entry.socketId, error.message);
         }
       }
     } finally {
@@ -729,11 +886,16 @@ export class MatchService {
     }
 
     //A completed match can still be reopened to request a rematch.
-    const completedMatch = requestedMatchId ? this.matches.get(requestedMatchId) : null;
-    const completedPlayer = completedMatch?.players.find((entry) => entry.id === userId);
+    const completedMatch = requestedMatchId
+      ? this.matches.get(requestedMatchId)
+      : null;
+    const completedPlayer = completedMatch?.players.find(
+      (entry) => entry.id === userId,
+    );
     if (completedMatch?.status === "completed" && completedPlayer) {
       completedMatch.rematchSocketIds ??= new Map();
-      const socketIds = completedMatch.rematchSocketIds.get(userId) ?? new Set();
+      const socketIds =
+        completedMatch.rematchSocketIds.get(userId) ?? new Set();
       socketIds.add(socketId);
       completedMatch.rematchSocketIds.set(userId, socketIds);
       completedPlayer.username = username;
@@ -747,13 +909,23 @@ export class MatchService {
     const matchId = this.userMatch.get(userId);
     const match = matchId ? this.matches.get(matchId) : null;
     if (!match) throw new Error("You are not in an active match.");
-    if (match.status === "completed") throw new Error("This match has already ended.");
+    if (match.status === "completed")
+      throw new Error("This match has already ended.");
 
-    const forfeitingPlayer = match.players.find((player) => player.id === userId);
-    if (!forfeitingPlayer) throw new Error("You are not a participant in this match.");
+    const forfeitingPlayer = match.players.find(
+      (player) => player.id === userId,
+    );
+    if (!forfeitingPlayer)
+      throw new Error("You are not a participant in this match.");
 
     const winner = match.players.find((player) => player.id !== userId);
-    await calculateAndStoreMatchRewards(match, winner, forfeitingPlayer, true, this.awardMatchPoints);
+    await calculateAndStoreMatchRewards(
+      match,
+      winner,
+      forfeitingPlayer,
+      true,
+      this.awardMatchPoints,
+    );
     await this.updateRankedProgress(match, winner, forfeitingPlayer);
     match.status = "completed";
     match.rematchSocketIds = new Map(
@@ -806,7 +978,10 @@ export class MatchService {
 
     const player = match.players.find((entry) => entry.id === userId);
     if (!player) throw new Error("You are not a participant in this match.");
-    if (!socketId) throw new Error("A connected player session is required to request a rematch.");
+    if (!socketId)
+      throw new Error(
+        "A connected player session is required to request a rematch.",
+      );
 
     if (match.rematchMatchId) {
       const rematch = this.matches.get(match.rematchMatchId);
@@ -815,7 +990,9 @@ export class MatchService {
           started: true,
           previousMatchId: match.id,
           match: this.getMatchState(rematch),
-          socketIds: [...(match.rematchSocketIds?.values() ?? [])].flatMap((ids) => [...ids]),
+          socketIds: [...(match.rematchSocketIds?.values() ?? [])].flatMap(
+            (ids) => [...ids],
+          ),
         };
       }
     }
@@ -831,7 +1008,9 @@ export class MatchService {
     if (match.rematchRequests.size < match.players.length) {
       return {
         started: false,
-        opponentSocketIds: [...(match.rematchSocketIds.get(opponent?.id) ?? [])],
+        opponentSocketIds: [
+          ...(match.rematchSocketIds.get(opponent?.id) ?? []),
+        ],
       };
     }
 
@@ -840,7 +1019,10 @@ export class MatchService {
       username: entry.username,
       socketIds: [...(match.rematchSocketIds.get(entry.id) ?? [])],
     }));
-    const rematchState = await this.startMatchForPlayers(rematchPlayers, match.matchType);
+    const rematchState = await this.startMatchForPlayers(
+      rematchPlayers,
+      match.matchType,
+    );
     match.rematchMatchId = rematchState.id;
 
     return {
@@ -853,7 +1035,9 @@ export class MatchService {
 
   hasOpponentRequestedRematch(matchId, userId) {
     const match = this.matches.get(matchId);
-    return [...(match?.rematchRequests ?? [])].some((requesterId) => requesterId !== userId);
+    return [...(match?.rematchRequests ?? [])].some(
+      (requesterId) => requesterId !== userId,
+    );
   }
 
   hasRequestedRematch(matchId, userId) {
@@ -863,24 +1047,43 @@ export class MatchService {
   // The callback is injected so the match service stays testable without Supabase.
   async persistMatchResult(match) {
     if (!this.saveMatchResult || !match.result?.winnerId) return;
-    const winner = match.players.find((player) => player.id === match.result.winnerId);
-    const loser = match.players.find((player) => player.id === match.result.loserId);
-    if (!winner || !loser) throw new Error("Completed match is missing a participant.");
+    const winner = match.players.find(
+      (player) => player.id === match.result.winnerId,
+    );
+    const loser = match.players.find(
+      (player) => player.id === match.result.loserId,
+    );
+    if (!winner || !loser)
+      throw new Error("Completed match is missing a participant.");
 
     await this.saveMatchResult({
       id: match.id,
       matchType: match.matchType,
       winnerId: winner.id,
       loserId: loser.id,
-      winnerDeckId: winner.deckId ?? null,
-      loserDeckId: loser.deckId ?? null,
+      winnerDeckId: savedDeckId(winner.deckId),
+      loserDeckId: savedDeckId(loser.deckId),
       resultReason: match.result.reason,
       completedAt: new Date().toISOString(),
+      startedAt: match.startedAt ?? null,
+      turnCount: Number.isInteger(match.gameState?.turn)
+        ? match.gameState.turn
+        : null,
+      winnerDeck: winner.deckSnapshot ?? null,
+      loserDeck: loser.deckSnapshot ?? null,
+      winnerStats: finalPlayerStats(match, winner),
+      loserStats: finalPlayerStats(match, loser),
     });
   }
 
   async updateRankedProgress(match, winner, loser) {
-    if (match.matchType !== "ranked" || !this.applyRankedResult || !winner || !loser) return;
+    if (
+      match.matchType !== "ranked" ||
+      !this.applyRankedResult ||
+      !winner ||
+      !loser
+    )
+      return;
     match.rankedProgress = await this.applyRankedResult({
       matchId: match.id,
       winnerId: winner.id,
@@ -1000,8 +1203,9 @@ export class MatchService {
     if (!entry || entry.socketId !== socketId) return pending;
 
     this.queuedUser.delete(userId);
-    this.publicQueues[entry.mode] = this.publicQueues[entry.mode]
-      .filter((queued) => queued !== entry);
+    this.publicQueues[entry.mode] = this.publicQueues[entry.mode].filter(
+      (queued) => queued !== entry,
+    );
     return true;
   }
 
@@ -1019,7 +1223,9 @@ export class MatchService {
 
     this.socketMatch.delete(socketId);
     const match = this.matches.get(matchId);
-    const player = match?.players.find((entry) => entry.socketIds.has(socketId));
+    const player = match?.players.find((entry) =>
+      entry.socketIds.has(socketId),
+    );
     if (!match || !player) return;
 
     player.socketIds.delete(socketId);

@@ -1,14 +1,95 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../lib/api";
+import { recentOpponents, type MatchHistoryItem } from "../lib/matchSummary";
 import "./Account.css";
 import "./Community.css";
+
+type RecentOpponent = ReturnType<typeof recentOpponents>[number];
+// Everyone you've played, once each, newest first. Clicking someone opens their profile.
+function RecentOpponents() {
+  const navigate = useNavigate();
+  const [opponents, setOpponents] = useState<RecentOpponent[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let isCurrent = true;
+    apiFetch("/profile/match-history?limit=100")
+      .then((response) => response.json())
+      .then((result: { matches?: MatchHistoryItem[] }) => {
+        if (isCurrent) setOpponents(recentOpponents(result.matches ?? []));
+      })
+      .catch((loadError: unknown) => {
+        if (isCurrent)
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Could not load your recent opponents.",
+          );
+      });
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
+  return (
+    <section
+      className="player-results recent-opponents"
+      aria-labelledby="recent-opponents-title"
+    >
+      <h2 id="recent-opponents-title">RECENT OPPONENTS</h2>
+      {error ? (
+        <p role="alert">{error}</p>
+      ) : opponents === null ? (
+        <p>Loading recent opponents...</p>
+      ) : opponents.length === 0 ? (
+        <p>You haven't played anyone yet.</p>
+      ) : (
+        <ol className="player-result-list">
+          {opponents.map((opponent) => (
+            <li key={opponent.id}>
+              <button
+                type="button"
+                onClick={() => navigate(`/players/${opponent.id}`)}
+              >
+                {opponent.avatarUrl ? (
+                  <img src={opponent.avatarUrl} alt="" />
+                ) : (
+                  <span className="player-result-avatar" aria-hidden="true" />
+                )}
+                <span className="recent-opponent-name">
+                  <span>{opponent.username}</span>
+                  <time dateTime={opponent.lastPlayedAt}>
+                    Last played{" "}
+                    {new Date(opponent.lastPlayedAt).toLocaleDateString()}
+                  </time>
+                </span>
+                <span
+                  className={`recent-opponent-result ${opponent.lastResult}`}
+                >
+                  {opponent.lastResult === "win" ? "YOU WON" : "YOU LOST"}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
 
 function Community() {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
-  const [players, setPlayers] = useState<{ id: string; username: string; isPrivate: boolean; online: boolean | null; avatar: { imageUrl: string } | null }[]>([]);
+  const [players, setPlayers] = useState<
+    {
+      id: string;
+      username: string;
+      isPrivate: boolean;
+      online: boolean | null;
+      avatar: { imageUrl: string } | null;
+    }[]
+  >([]);
   const [searching, setSearching] = useState(false);
+  const [showOpponents, setShowOpponents] = useState(false);
 
   useEffect(() => {
     const term = query.trim();
@@ -18,7 +99,9 @@ function Community() {
     }
     const controller = new AbortController();
     setSearching(true);
-    apiFetch(`/users/search?q=${encodeURIComponent(term)}`, { signal: controller.signal })
+    apiFetch(`/users/search?q=${encodeURIComponent(term)}`, {
+      signal: controller.signal,
+    })
       .then((response) => response.json())
       .then((result: { players?: typeof players }) => {
         if (!controller.signal.aborted) setPlayers(result.players ?? []);
@@ -35,8 +118,27 @@ function Community() {
   return (
     <main className="account-screen community-screen">
       <div className="account-content">
-        <section className="community-search" aria-labelledby="player-search-title">
-          <h1 id="player-search-title">PLAYER SEARCH</h1>
+        <section
+          className="community-search"
+          aria-labelledby="player-search-title"
+        >
+          <div className="community-heading">
+            <h1 id="player-search-title">PLAYER SEARCH</h1>
+            <button
+              className="recent-opponents-button"
+              type="button"
+              aria-expanded={showOpponents}
+              aria-controls="recent-opponents-panel"
+              onClick={() => setShowOpponents((current) => !current)}
+            >
+              {showOpponents ? "HIDE RECENT OPPONENTS" : "RECENT OPPONENTS"}
+            </button>
+          </div>
+          {showOpponents && (
+            <div id="recent-opponents-panel">
+              <RecentOpponents />
+            </div>
+          )}
           <label htmlFor="player-search">SEARCH</label>
           <input
             id="player-search"
@@ -45,7 +147,10 @@ function Community() {
             placeholder="Search players..."
             onChange={(event) => setQuery(event.target.value)}
           />
-          <section className="player-results" aria-label="Player search results">
+          <section
+            className="player-results"
+            aria-label="Player search results"
+          >
             <h2>RESULTS</h2>
             {query.trim().length < 2 ? (
               <p>Type at least two characters to search.</p>
@@ -57,11 +162,17 @@ function Community() {
               <ol className="player-result-list">
                 {players.map((player) => (
                   <li key={player.id}>
-                    <button type="button" onClick={() => navigate(`/players/${player.id}`)}>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/players/${player.id}`)}
+                    >
                       {player.avatar ? (
                         <img src={player.avatar.imageUrl} alt="" />
                       ) : (
-                        <span className="player-result-avatar" aria-hidden="true" />
+                        <span
+                          className="player-result-avatar"
+                          aria-hidden="true"
+                        />
                       )}
                       <span>{player.username}</span>
                       {player.isPrivate ? (
@@ -79,7 +190,11 @@ function Community() {
           </section>
         </section>
       </div>
-      <button className="account-home community-home" type="button" onClick={() => navigate("/")}>
+      <button
+        className="account-home community-home"
+        type="button"
+        onClick={() => navigate("/")}
+      >
         HOME
       </button>
     </main>

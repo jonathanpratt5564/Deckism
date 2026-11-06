@@ -1,0 +1,131 @@
+/* Match history rows: click one to open its full summary. */
+.match-history-item {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  transition: border-color 0.15s ease;
+}
+.match-history-item:hover {
+  border-color: rgba(225, 29, 42, 0.55);
+}
+
+.match-history-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.6rem 0.8rem;
+  border: 0;
+  color: var(--text-2);
+  background: transparent;
+  font: inherit;
+  font-size: 0.78rem;
+  letter-spacing: 0.04rem;
+  text-align: left;
+  cursor: pointer;
+}
+.match-history-row:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: -2px;
+}
+.match-history-row .match-result {
+  width: 3rem;
+  flex-shrink: 0;
+}
+
+.match-opponent {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--text-1);
+}
+.match-opponent-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.match-avatar {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--bg-2);
+}
+.match-avatar.fallback {
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+  font: 0.75rem var(--font-display);
+}
+
+.match-mode {
+  flex-shrink: 0;
+  padding: 0.15rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-2);
+  font: 0.62rem var(--font-display);
+  letter-spacing: 0.08rem;
+  text-transform: uppercase;
+}
+
+.match-row-points {
+  flex-shrink: 0;
+  font: 0.72rem var(--font-display);
+  letter-spacing: 0.04rem;
+}
+.match-row-points.up {
+  color: #7adf9b;
+}
+.match-row-points.down {
+  color: var(--red-hover, #ff4a55);
+}
+
+.match-history-row time {
+  flex-shrink: 0;
+  color: var(--text-2);
+  font-size: 0.72rem;
+  opacity: 0.75;
+}
+
+/* Arrow pointing right: the row opens a new page. */
+.match-chevron {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  margin: 0 0.15rem 0 0.1rem;
+  border-right: 2px solid var(--text-2);
+  border-bottom: 2px solid var(--text-2);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+.match-history-row:hover .match-chevron {
+  transform: translateX(2px) rotate(-45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .match-chevron {
+    transition: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .match-history-row {
+    flex-wrap: wrap;
+    row-gap: 0.35rem;
+  }
+  .match-opponent {
+    flex-basis: calc(100% - 5rem);
+  }
+  .match-mode {
+    margin-left: 3.8rem;
+  }
+  .match-chevron {
+    display: none;
+  }
+}
