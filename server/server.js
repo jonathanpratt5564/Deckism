@@ -165,6 +165,23 @@ app.get("/cosmetics", requireAuth, async (req, res) => {
   }
 });
 
+app.get("/cosmetics/shop", requireAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    res.json({ items: await cosmeticService.listShop(req.user.id) });
+  } catch (error) {
+    sendError(res, error, "Could not load the cosmetic shop.");
+  }
+});
+
+app.post("/cosmetics/purchase", requireAuth, async (req, res) => {
+  try {
+    res.json(await cosmeticService.purchase(req.user.id, req.body?.cosmeticId));
+  } catch (error) {
+    sendError(res, error, "Could not purchase cosmetic.");
+  }
+});
+
 //Equip an owned cosmetic: { type: "avatar" | "banner" | "board" | "card_back", cosmeticId }
 app.post("/cosmetics/equip", requireAuth, async (req, res) => {
   try {

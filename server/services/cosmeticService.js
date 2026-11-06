@@ -10,6 +10,7 @@ export const EQUIP_COLUMNS = {
 };
 
 const COSMETIC_COLUMNS = "id, slug, name, type, rarity, image_path";
+const SHOP_COLUMNS = `${COSMETIC_COLUMNS}, price`;
 
 function badRequest(message, status = 400) {
   const error = new Error(message);
@@ -47,6 +48,69 @@ export function createCosmeticService(database) {
   }
 
   return {
+    // Active items offered directly for points in the cosmetic shop.
+    async listShop(userId) {
+      const { data: packs, error: packsError } = await database
+        .from("gacha_packs").select("id, starts_at, ends_at")
+        .eq("is_active", true);
+      if (packsError) throw new Error(`Could not load shop packs: ${packsError.message}`);
+      const now = new Date();
+      const openPacks = (packs ?? []).filter((pack) =>
+        (!pack.starts_at || new Date(pack.starts_at) <= now) &&
+        (!pack.ends_at || new Date(pack.ends_at) > now),
+      );
+      const packIds = openPacks.map((pack) => pack.id);
+      let cosmeticIds = [];
+      if (packIds.length > 0) {
+        const { data: links, error: linksError } = await database
+          .from("gacha_pack_items").select("cosmetic_id").in("pack_id", packIds);
+        if (linksError) throw new Error(`Could not load shop pack items: ${linksError.message}`);
+        cosmeticIds = [...new Set((links ?? []).map((row) => row.cosmetic_id))];
+      }
+      const [{ data: cosmetics, error: cosmeticsError }, { data: ownedRows, error: ownedError }] = await Promise.all([
+        cosmeticIds.length === 0
+          ? Promise.resolve({ data: [], error: null })
+          : database.from("cosmetics").select(SHOP_COLUMNS).in("id", cosmeticIds).eq("is_active", true).eq("is_free", false).order("name"),
+        database.from("user_cosmetics").select("cosmetic_id").eq("user_id", userId),
+      ]);
+      if (cosmeticsError) throw new Error(`Could not load shop cosmetics: ${cosmeticsError.message}`);
+      if (ownedError) throw new Error(`Could not load owned cosmetics: ${ownedError.message}`);
+      const ownedIds = new Set((ownedRows ?? []).map((row) => row.cosmetic_id));
+      return (cosmetics ?? []).map((row) => ({ ...toCosmetic(row), price: row.price, owned: ownedIds.has(row.id) }));
+    },
+
+    async purchase(userId, cosmeticId) {
+      if (typeof cosmeticId !== "string") throw badRequest("Invalid cosmetic ID.");
+      const { data: cosmetic, error: cosmeticError } = await database
+        .from("cosmetics").select("id, is_active, is_free, price")
+        .eq("id", cosmeticId).maybeSingle();
+      if (cosmeticError) throw new Error(`Could not load cosmetic: ${cosmeticError.message}`);
+      if (!cosmetic || !cosmetic.is_active || cosmetic.is_free) throw badRequest("That item is not for sale.");
+      const { data: packs, error: packsError } = await database.from("gacha_packs")
+        .select("id, starts_at, ends_at").eq("is_active", true);
+      if (packsError) throw new Error(`Could not verify shop packs: ${packsError.message}`);
+      const now = new Date();
+      const openPackIds = (packs ?? []).filter((pack) =>
+        (!pack.starts_at || new Date(pack.starts_at) <= now) &&
+        (!pack.ends_at || new Date(pack.ends_at) > now),
+      ).map((pack) => pack.id);
+      if (openPackIds.length === 0) throw badRequest("That item is not in an active gacha pack.");
+      const { data: links, error: linksError } = await database.from("gacha_pack_items")
+        .select("cosmetic_id").eq("cosmetic_id", cosmeticId).in("pack_id", openPackIds);
+      if (linksError) throw new Error(`Could not verify shop item: ${linksError.message}`);
+      if (!links?.length) throw badRequest("That item is not in an active gacha pack.");
+      const { data, error } = await database.rpc("purchase_shop_cosmetic", {
+        p_user_id: userId,
+        p_cosmetic_id: cosmeticId,
+      });
+      if (error) {
+        if (error.message.includes("not enough points")) throw badRequest("You do not have enough points.");
+        if (error.message.includes("already own")) throw badRequest("You already own that item.");
+        throw new Error(`Could not purchase cosmetic: ${error.message}`);
+      }
+      return { pointsBalance: data };
+    },
+
     // Every cosmetic the player owns, plus which one of each type is equipped.
     async listInventory(userId) {
       const { data: ownedRows, error: ownedError } = await database
