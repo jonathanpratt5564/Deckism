@@ -43,6 +43,26 @@ export interface LegalGameActions {
 }
 
 export interface MatchGameView {
+  rankedProgress?: {
+    displayedPointsChange: number | null;
+    displayedPoints: number | null;
+    gamesPlayed: number;
+    placementGamesRemaining: number;
+    isRanked: boolean;
+    tier: number | null;
+    tierName: string | null;
+    tierImageUrl: string;
+    rankChange: null | {
+      direction: "promotion" | "demotion";
+      previousTier: number;
+      previousTierName: string;
+      previousTierImageUrl: string;
+      tier: number;
+      tierName: string;
+      tierImageUrl: string;
+    };
+    top100: boolean;
+  };
   reward?: {
     points: number;
     balance: number | null;

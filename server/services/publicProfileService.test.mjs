@@ -64,6 +64,14 @@ test("public profiles expose only the allowed profile fields", async () => {
     id: "11111111-1111-1111-1111-111111111111",
     username: "VisiblePlayer",
     description: "Public bio",
+    rankedPoints: null,
+    rank: {
+      tier: null,
+      name: null,
+      imageUrl: "",
+      gamesPlayed: 0,
+      placementGamesRemaining: 5,
+    },
     online: false,
     isPrivate: false,
     statistics: { matchesPlayed: 2, wins: 1, losses: 1, winRate: 50 },
@@ -162,4 +170,59 @@ test("player search returns public matching players with online status", async (
     avatar: { id: "avatar-1", name: "Blue Avatar", rarity: "rare", imageUrl: "https://cdn.test/avatar.png" },
   }]);
   assert.deepEqual(calls, [{ pattern: "%card%" }]);
+});
+
+test("ranked leaderboard returns the top 100 public fields without exposing hidden MMR", async () => {
+  const filters = [];
+  const orders = [];
+  let selectedColumns = "";
+  let limitCount = 0;
+  const query = {
+    gte(column, value) { filters.push(["gte", column, value]); return this; },
+    gt(column, value) { filters.push(["gt", column, value]); return this; },
+    order(column, options) { orders.push([column, options]); return this; },
+    limit: async (count) => {
+      limitCount = count;
+      return {
+        data: [{
+          id: "11111111-1111-1111-1111-111111111111",
+          username: "TopPlayer",
+          ranked_points: 1400,
+          ranked_games_played: 8,
+          hidden_mmr: 1234.5,
+        }].slice(0, count),
+        error: null,
+      };
+    },
+  };
+  const database = {
+    from: (table) => {
+      assert.equal(table, "profiles");
+      return {
+        select(columns) { selectedColumns = columns; return query; },
+      };
+    },
+    storage: {
+      from: (bucket) => ({
+        getPublicUrl: (path) => ({ data: { publicUrl: `https://assets.test/${bucket}/${path}` } }),
+      }),
+    },
+  };
+
+  const players = await createPublicProfileService(database).getRankedLeaderboard();
+
+  assert.deepEqual(filters, [["gte", "ranked_games_played", 5], ["gt", "ranked_points", 0]]);
+  assert.deepEqual(orders.map(([column]) => column), ["ranked_points", "hidden_mmr", "id"]);
+  assert.equal(limitCount, 100);
+  assert.match(selectedColumns, /hidden_mmr/);
+  assert.deepEqual(players, [{
+    place: 1,
+    id: "11111111-1111-1111-1111-111111111111",
+    username: "TopPlayer",
+    rankedPoints: 1400,
+    tier: 15,
+    tierName: "Master",
+    tierImageUrl: "https://assets.test/rank/master.svg",
+  }]);
+  assert.doesNotMatch(JSON.stringify(players), /hidden_mmr|1234\.5/);
 });

@@ -945,9 +945,144 @@
   color: var(--m-op);
 }
 
+.match .rank-change-animation {
+  display: grid;
+  min-height: 15rem;
+  align-content: center;
+  justify-items: center;
+  gap: 1rem;
+  text-align: center;
+}
+
+.match .rank-change-animation.promotion {
+  color: #69e39a;
+  text-shadow: 0 0 24px rgba(65, 220, 130, 0.28);
+}
+
+.match .rank-change-animation.demotion {
+  color: #ff6670;
+  text-shadow: 0 0 24px rgba(255, 65, 80, 0.3);
+}
+
+.match .rank-change-kicker {
+  font: 700 1.6rem var(--font-display);
+  letter-spacing: 0.24rem;
+  animation: rankChangeFlash 0.65s ease-out both;
+}
+
+.match .rank-change-badges {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+}
+
+.match .rank-change-old,
+.match .rank-change-new {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  color: var(--m-text);
+  font: 600 0.9rem var(--font-display);
+}
+
+.match .rank-change-old img,
+.match .rank-change-new img {
+  width: 6rem;
+  height: 6rem;
+  object-fit: contain;
+}
+
+.match .rank-change-old {
+  animation: rankBadgeLeave 1.6s ease-in both;
+}
+
+.match .rank-change-new {
+  opacity: 0;
+  animation: rankBadgeArrive 1.35s cubic-bezier(0.18, 0.8, 0.25, 1) 0.55s both;
+}
+
+.match .rank-change-arrow {
+  font: 3rem/1 var(--font-display);
+  animation: rankChangeFlash 0.75s ease-out 0.3s both;
+}
+
+@keyframes rankBadgeLeave {
+  0%, 30% { opacity: 1; transform: scale(1); filter: grayscale(0); }
+  75%, 100% { opacity: 0.18; transform: scale(0.78); filter: grayscale(1); }
+}
+
+@keyframes rankBadgeArrive {
+  0% { opacity: 0; transform: scale(0.55) rotate(-8deg); filter: brightness(2.4); }
+  65% { opacity: 1; transform: scale(1.14) rotate(2deg); filter: brightness(1.35); }
+  100% { opacity: 1; transform: scale(1) rotate(0); filter: brightness(1); }
+}
+
+@keyframes rankChangeFlash {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .match .rank-change-kicker,
+  .match .rank-change-old,
+  .match .rank-change-new,
+  .match .rank-change-arrow {
+    animation-duration: 0.01ms;
+    animation-delay: 0ms;
+  }
+}
+
 .match .result-detail {
   margin-bottom: 0.6rem;
   color: var(--m-text-dim);
+}
+
+.match .result-ranked-progress {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  margin: 0.8rem 0 1rem;
+}
+
+.match .result-ranked-image {
+  width: 4.5rem;
+  height: 4.5rem;
+  object-fit: contain;
+}
+
+.match .result-ranked-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+}
+
+.match .result-ranked-name {
+  color: var(--m-text);
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+}
+
+.match .result-ranked-top100 {
+  padding: 0.2rem 0.35rem;
+  border: 1px solid var(--m-you);
+  border-radius: 4px;
+  color: var(--m-you);
+  font: 0.65rem var(--font-display);
+  letter-spacing: 0.06rem;
+}
+
+.match .result-ranked-change {
+  color: var(--m-you);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.match .result-ranked-total {
+  color: var(--m-text-dim);
+  font-size: 0.85rem;
 }
 
 .match .result-reward {
