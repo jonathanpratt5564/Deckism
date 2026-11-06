@@ -3,7 +3,6 @@ import { getRankTier } from "../../shared/src/rankTiers.ts";
 export const INITIAL_HIDDEN_MMR = 1000;
 export const HIDDEN_MMR_K_FACTOR = 25;
 export const DISPLAYED_POINTS_SCALE = 40;
-export const MAX_DISPLAYED_RANK_POINTS = 2000;
 
 export function expectedWinProbability(playerRating, opponentRating) {
   return 1 / (1 + 10 ** ((opponentRating - playerRating) / 400));

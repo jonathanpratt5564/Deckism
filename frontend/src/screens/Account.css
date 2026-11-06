@@ -421,6 +421,8 @@
 }
 .account-rank {
   display: inline-flex;
+  box-sizing: border-box;
+  width: min(100%, 390px);
   align-items: center;
   gap: 0.75rem;
   margin-top: 1rem;
@@ -434,11 +436,34 @@
   height: 52px;
   object-fit: contain;
 }
-.account-rank div {
+.account-rank-info {
+  flex: 1;
+  min-width: 0;
   display: grid;
-  gap: 0.12rem;
+  gap: 0.35rem;
 }
-.account-rank span,
+.account-rank-title,
+.account-rank-progress-labels {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.account-rank-progress-labels small:last-child {
+  white-space: nowrap;
+}
+.account-rank-progress-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.account-rank-progress-track > div {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--red-deep), #f2c66d);
+  transition: width 350ms ease;
+}
 .account-rank small {
   color: var(--text-2);
   font-size: 0.7rem;

@@ -1124,7 +1124,7 @@ export function MatchBoard({
                 ) : <span className="result-ranked-change">Rank revealed after placements</span>}
                 {rankedProgress.displayedPoints !== null && (
                   <span className="result-ranked-total">
-                    {rankedProgress.displayedPoints.toLocaleString()} / 2,000 RP · Tier {rankedProgress.tier}
+                    {rankedProgress.displayedPoints.toLocaleString()} RP · Tier {rankedProgress.tier}
                   </span>
                 )}
                 </>}
