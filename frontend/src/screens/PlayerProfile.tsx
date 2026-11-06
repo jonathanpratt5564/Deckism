@@ -114,9 +114,11 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
                     </div>
                   )}
                 </div>
-                <p className="account-subtitle">
-                  {profile.description || "No profile description yet."}
-                </p>
+                {!profile.isPrivate && (
+                  <p className="account-subtitle">
+                    {profile.description || "No profile description yet."}
+                  </p>
+                )}
                 {profile.isPrivate && <p className="player-private-note">This profile is private.</p>}
               </div>
             </section>

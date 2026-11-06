@@ -226,6 +226,27 @@ it("completes the match and releases its players after lethal combat", async () 
   expect(service.userMatch.has("two")).toBe(false);
 });
 
+it("persists the decks used by each player with a completed match", async () => {
+  const savedResults = [];
+  const service = new MatchService(null, undefined, {
+    saveMatchResult: async (result) => savedResults.push(result),
+  });
+  const created = service.createMatchForPlayers([
+    { id: "one", username: "One", socketIds: [], deck: { id: "deck-one" } },
+    { id: "two", username: "Two", socketIds: [], deck: { id: "deck-two" } },
+  ]);
+  const match = service.matches.get(created.id);
+  match.result = { winnerId: "one", loserId: "two", reason: "life" };
+
+  await service.persistMatchResult(match);
+
+  expect(savedResults).toHaveLength(1);
+  expect(savedResults[0]).toMatchObject({
+    winnerDeckId: "deck-one",
+    loserDeckId: "deck-two",
+  });
+});
+
 it("adds round-based schmeckles to both balances once when a match completes", async () => {
   const balances = new Map([["one", 0], ["two", 0]]);
   const awarded = new Set();

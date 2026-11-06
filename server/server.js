@@ -62,11 +62,25 @@ function matchStatistics(rows, userId, deckId) {
     (row.loser_id === userId && row.loser_deck_id === deckId),
   );
   const wins = matches.filter((row) => row.winner_id === userId).length;
+  const deckUsage = new Map();
+  for (const row of rows ?? []) {
+    const playedDeckId = row.winner_id === userId
+      ? row.winner_deck_id
+      : row.loser_id === userId
+        ? row.loser_deck_id
+        : null;
+    if (playedDeckId) {
+      deckUsage.set(playedDeckId, (deckUsage.get(playedDeckId) ?? 0) + 1);
+    }
+  }
+  const mostUsedDeckId = [...deckUsage.entries()]
+    .sort(([, firstUses], [, secondUses]) => secondUses - firstUses)[0]?.[0] ?? null;
   return {
     matchesPlayed: matches.length,
     wins,
     losses: matches.length - wins,
     winRate: matches.length === 0 ? 0 : Math.round((wins / matches.length) * 100),
+    mostUsedDeckId,
   };
 }
 

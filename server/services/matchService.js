@@ -546,6 +546,9 @@ export class MatchService {
         match.players.push(matchPlayer);
       }
       matchPlayer.enginePlayerId = index === 0 ? "player1" : "player2";
+      // Keep the selected deck ID with the participant so completed-match
+      // persistence can later power per-deck profile statistics.
+      matchPlayer.deckId = player.deck?.id ?? null;
       matchPlayer.disconnectCount ??= 0;
       matchPlayer.disconnectTimerDisabled ??= false;
       matchPlayer.standardPlayTimerOnly ??= false;

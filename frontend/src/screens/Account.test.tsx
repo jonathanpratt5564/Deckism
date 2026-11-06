@@ -105,7 +105,7 @@ describe("Account profile customization", () => {
         ] }) });
       }
       if (path === "/profile/statistics") {
-        return Promise.resolve({ json: async () => ({ matchesPlayed: 6, wins: 4, losses: 2, winRate: 67 }) });
+        return Promise.resolve({ json: async () => ({ matchesPlayed: 6, wins: 4, losses: 2, winRate: 67, mostUsedDeckId: "deck-1" }) });
       }
       if (path === "/profile/statistics?deckId=deck-2") {
         return Promise.resolve({ json: async () => ({ matchesPlayed: 3, wins: 3, losses: 0, winRate: 100 }) });
@@ -124,6 +124,9 @@ describe("Account profile customization", () => {
     expect(deckSelect).toHaveValue("overall");
     expect(screen.getByRole("heading", { name: "STATISTICS" })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText("67%")).toBeInTheDocument());
+    expect(screen.getByText("4")).toBeInTheDocument();
+    expect(screen.getByText("2")).toBeInTheDocument();
+    expect(screen.getAllByText("Sukuna Control")).toHaveLength(2);
     await userEvent.setup().selectOptions(deckSelect, "deck-2");
     expect(deckSelect).toHaveValue("deck-2");
     expect(screen.getByRole("heading", { name: "DECK STATISTICS" })).toBeInTheDocument();

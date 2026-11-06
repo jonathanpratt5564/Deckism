@@ -95,7 +95,7 @@ test("private profiles hide presence but remain viewable from an existing link",
               data: {
                 id: "11111111-1111-1111-1111-111111111111",
                 username: "HiddenPlayer",
-                description: "",
+                description: "This must not be visible.",
                 is_public: false,
               },
               error: null,
@@ -116,6 +116,7 @@ test("private profiles hide presence but remain viewable from an existing link",
     "22222222-2222-2222-2222-222222222222",
   );
   assert.equal(profile.isPrivate, true);
+  assert.equal(profile.description, "");
   assert.equal(profile.online, null);
   assert.equal(profile.statistics, null);
 });

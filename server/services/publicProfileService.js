@@ -163,13 +163,13 @@ export function createPublicProfileService(database, { isOnline = () => false } 
       const { data: rankImage } = database.storage
         .from("rank")
         .getPublicUrl(rank?.image ?? "unranked.svg");
-      // A private profile can be opened from an existing link, but only its
-      // basic identity and avatar are visible to another player.
+      // A private profile can be opened from an existing link, but its
+      // description and other profile details stay visible only to its owner.
       if (isPrivate) {
         return {
           id: profile.id,
           username: profile.username,
-          description: profile.description ?? "",
+          description: "",
           online: null,
           isPrivate: true,
           statistics: null,

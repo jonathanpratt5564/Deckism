@@ -25,6 +25,7 @@ type Statistics = {
   wins: number;
   losses: number;
   winRate: number;
+  mostUsedDeckId?: string | null;
 };
 
 function isStatistics(value: unknown): value is Statistics {
@@ -89,6 +90,9 @@ function Account() {
   const [draftFavoriteDeckId, setDraftFavoriteDeckId] = useState("");
   const favoriteCard = favoriteCardId ? cardsById[favoriteCardId] : undefined;
   const favoriteDeck = decks.find((deck) => deck.id === favoriteDeckId);
+  const mostUsedDeck = statistics?.mostUsedDeckId
+    ? decks.find((deck) => deck.id === statistics.mostUsedDeckId)?.name ?? "Unknown deck"
+    : "No completed matches";
   const hasShowcase = favoriteCardId !== null || favoriteDeckId !== null;
   const featuredDeckCards = useMemo(() => {
     if (!favoriteDeck) return [];
@@ -551,6 +555,18 @@ function Account() {
                   </div>
                 ) : "—"}
               </dd>
+            </div>
+            <div>
+              <dt>WINS</dt>
+              <dd>{statistics?.wins ?? "â€”"}</dd>
+            </div>
+            <div>
+              <dt>LOSSES</dt>
+              <dd>{statistics?.losses ?? "â€”"}</dd>
+            </div>
+            <div>
+              <dt>MOST USED DECK</dt>
+              <dd>{statistics ? mostUsedDeck : "â€”"}</dd>
             </div>
           </dl>
         </section>
