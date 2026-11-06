@@ -1,8 +1,7 @@
 BEGIN;
 
--- Scale losses around the 1,000 RP midpoint for an equally rated match.
--- A base loss of 10 becomes 5 at 0 RP, 10 at 1,000 RP, and 15 at 2,000 RP.
--- Wins retain the existing gain amount.
+-- Double visible point movement: an even-MMR match averages +20 for a win.
+-- Rank-scaled losses remain proportional, and placements move 2.5 times faster.
 CREATE OR REPLACE FUNCTION public.apply_ranked_match_result(
   p_match_id uuid,
   p_winner_id uuid,
@@ -24,9 +23,14 @@ DECLARE
   loser_mmr numeric(10, 2);
   winner_points_before integer;
   loser_points_before integer;
+  winner_games_before integer;
+  loser_games_before integer;
   expected_score numeric;
   mmr_delta numeric(10, 2);
+  winner_mmr_delta numeric(10, 2);
+  loser_mmr_delta numeric(10, 2);
   points_delta integer;
+  winner_points_delta integer;
   loser_points_delta integer;
   winner_points integer;
   loser_points integer;
@@ -36,7 +40,7 @@ BEGIN
     RAISE EXCEPTION 'A ranked result requires a match and two different players';
   END IF;
 
-  -- Lock both profiles in a stable order to prevent concurrent match deadlocks.
+  -- Lock both profiles in stable order to avoid deadlocks across simultaneous matches.
   PERFORM profile.id
   FROM public.profiles AS profile
   WHERE profile.id IN (p_winner_id, p_loser_id)
@@ -48,7 +52,7 @@ BEGIN
     RAISE EXCEPTION 'Ranked match player profile not found';
   END IF;
 
-  -- A retry returns the previously recorded result without applying it twice.
+  -- Repeated result delivery returns the recorded rating change without applying it twice.
   IF EXISTS (SELECT 1 FROM public.ranked_match_results AS result WHERE result.match_id = p_match_id) THEN
     IF (SELECT count(*) FROM public.ranked_match_results AS result
         WHERE result.match_id = p_match_id) <> 2 THEN
@@ -62,29 +66,50 @@ BEGIN
     RETURN;
   END IF;
 
-  SELECT profile.hidden_mmr, profile.ranked_points
-  INTO winner_mmr, winner_points_before
+  SELECT profile.hidden_mmr, profile.ranked_points, profile.ranked_games_played
+  INTO winner_mmr, winner_points_before, winner_games_before
   FROM public.profiles AS profile WHERE profile.id = p_winner_id;
-  SELECT profile.hidden_mmr, profile.ranked_points
-  INTO loser_mmr, loser_points_before
+  SELECT profile.hidden_mmr, profile.ranked_points, profile.ranked_games_played
+  INTO loser_mmr, loser_points_before, loser_games_before
   FROM public.profiles AS profile WHERE profile.id = p_loser_id;
 
   expected_score := 1 / (1 + power(10::numeric, (loser_mmr - winner_mmr)::numeric / 400));
   mmr_delta := round(25 * (1 - expected_score), 2);
-  points_delta := greatest(1, round(20 * (1 - expected_score))::integer);
-  loser_points_delta := ceil(
-    points_delta * (1 + (loser_points_before - 1000)::numeric / 2000)
-  )::integer;
+  points_delta := greatest(1, round(40 * (1 - expected_score))::integer);
+
+  -- Placement players get 2.5 times their normal personal MMR movement.
+  winner_mmr_delta := mmr_delta * CASE WHEN winner_games_before < 5 THEN 2.5 ELSE 1 END;
+  loser_mmr_delta := mmr_delta * CASE WHEN loser_games_before < 5 THEN 2.5 ELSE 1 END;
+
+  -- A placed player facing an unranked player gets +20 for a win.
+  winner_points_delta := CASE
+    WHEN winner_games_before < 5 THEN round(points_delta * 2.5)::integer
+    WHEN loser_games_before < 5 THEN 20
+    ELSE points_delta
+  END;
+  loser_points_delta := CASE
+    WHEN loser_games_before < 5 THEN ceil(
+      points_delta
+      * (1 + (loser_points_before - 1000)::numeric / 2000)
+      * 2.5
+    )::integer
+    WHEN winner_games_before < 5 THEN ceil(
+      20 * (1 + (loser_points_before - 1000)::numeric / 2000)
+    )::integer
+    ELSE ceil(
+      points_delta * (1 + (loser_points_before - 1000)::numeric / 2000)
+    )::integer
+  END;
 
   UPDATE public.profiles AS profile
-  SET hidden_mmr = profile.hidden_mmr + mmr_delta,
-      ranked_points = greatest(0, least(2000, profile.ranked_points + points_delta)),
+  SET hidden_mmr = profile.hidden_mmr + winner_mmr_delta,
+      ranked_points = greatest(0, least(2000, profile.ranked_points + winner_points_delta)),
       ranked_games_played = profile.ranked_games_played + 1
   WHERE profile.id = p_winner_id
   RETURNING profile.ranked_points INTO winner_points;
 
   UPDATE public.profiles AS profile
-  SET hidden_mmr = profile.hidden_mmr - mmr_delta,
+  SET hidden_mmr = profile.hidden_mmr - loser_mmr_delta,
       ranked_points = greatest(0, least(2000, profile.ranked_points - loser_points_delta)),
       ranked_games_played = profile.ranked_games_played + 1
   WHERE profile.id = p_loser_id
@@ -93,7 +118,7 @@ BEGIN
   INSERT INTO public.ranked_match_results
     (match_id, player_id, hidden_mmr, ranked_points, mmr_change, points_change, games_played)
   SELECT p_match_id, profile.id, profile.hidden_mmr, profile.ranked_points,
-         CASE WHEN profile.id = p_winner_id THEN mmr_delta ELSE -mmr_delta END,
+         CASE WHEN profile.id = p_winner_id THEN winner_mmr_delta ELSE -loser_mmr_delta END,
          CASE WHEN profile.id = p_winner_id
            THEN winner_points - winner_points_before
            ELSE loser_points - loser_points_before
