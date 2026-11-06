@@ -18,6 +18,8 @@ export type PublicProfile = {
   banner: EquippedCosmetic | null;
   board: EquippedCosmetic | null; // map art
   cardBack: EquippedCosmetic | null; // card art
+  rankedPoints: number | null;
+  rank: { tier: number | null; name: string | null; imageUrl: string; gamesPlayed: number; placementGamesRemaining: number };
 };
 
 export async function fetchPublicProfile(

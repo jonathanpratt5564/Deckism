@@ -78,6 +78,41 @@ describe("MatchService public logging", () => {
   });
 });
 
+describe("ranked matchmaking windows", () => {
+  const service = new MatchService();
+
+  it("starts at 100 MMR and widens by 100 every five seconds", () => {
+    const entry = { enqueuedAt: 0 };
+    expect(service.rankedRange(entry, 0)).toBe(100);
+    expect(service.rankedRange(entry, 4999)).toBe(100);
+    expect(service.rankedRange(entry, 5000)).toBe(200);
+    expect(service.rankedRange(entry, 10000)).toBe(300);
+  });
+
+  it("pairs only when both players' ranges cover the rating gap", () => {
+    const queue = [
+      { rating: 1000, enqueuedAt: 0 },
+      { rating: 1150, enqueuedAt: 0 },
+    ];
+    service.publicQueues.ranked = queue;
+    expect(service.findRankedPair(4999)).toBeNull();
+    expect(service.findRankedPair(5000)).toEqual([0, 1]);
+    expect(service.findRankedPair(20000)).toEqual([0, 1]);
+
+    const newlyQueued = { rating: 1150, enqueuedAt: 20000 };
+    expect(service.findRankedOpponentIndex(queue.slice(0, 1), newlyQueued, 20000)).toBe(-1);
+  });
+
+  it("chooses the closest eligible rating instead of the first queued player", () => {
+    const queue = [
+      { rating: 950, enqueuedAt: 0 },
+      { rating: 1050, enqueuedAt: 0 },
+      { rating: 1030, enqueuedAt: 0 },
+    ];
+    expect(service.findRankedOpponentIndex(queue, { rating: 1000, enqueuedAt: 0 }, 0)).toBe(2);
+  });
+});
+
 import { createGame } from "../../engine/src/game.ts";
 import { processGameAction } from "../../engine/src/actionProcessor.ts";
 import { resolveCardEffects } from "../../engine/src/effectResolver.ts";
@@ -250,4 +285,32 @@ it("adds round-based schmeckles to both balances once when a match completes", a
   await service.processPlayerAction("two", damageRequest);
   expect(awardCalls).toHaveLength(2);
   expect(balances).toEqual(new Map([["one", 80], ["two", 60]]));
+});
+
+it("broadcasts ranked points and rewards to both players when a ranked match is forfeited", async () => {
+  const changes = [];
+  const rankedProgress = new Map([
+    ["one", { displayedPointsChange: 20, displayedPoints: 1020, tier: 11 }],
+    ["two", { displayedPointsChange: -20, displayedPoints: 980, tier: 10 }],
+  ]);
+  const service = new MatchService((change) => changes.push(change), undefined, {
+    createGameState: () => createGame([], []),
+    applyRankedResult: async () => rankedProgress,
+  });
+  const match = service.createMatchForPlayers([
+    { id: "one", username: "One", socketIds: ["one-socket"] },
+    { id: "two", username: "Two", socketIds: ["two-socket"] },
+  ], "ranked");
+
+  await service.forfeitUser("two");
+
+  const finalChange = changes.at(-1);
+  const oneUpdate = finalChange.gameUpdates.find((update) => update.socketIds.includes("one-socket"));
+  const twoUpdate = finalChange.gameUpdates.find((update) => update.socketIds.includes("two-socket"));
+  expect(finalChange.match.id).toBe(match.id);
+  expect(oneUpdate.view.rankedProgress).toEqual(rankedProgress.get("one"));
+  expect(twoUpdate.view.rankedProgress).toEqual(rankedProgress.get("two"));
+  expect(oneUpdate.view.reward).toMatchObject({ outcome: "victory" });
+  expect(twoUpdate.view.reward).toMatchObject({ outcome: "defeat" });
+  expect(service.matches.get(match.id).players.every((player) => player.socketIds.size === 0)).toBe(true);
 });

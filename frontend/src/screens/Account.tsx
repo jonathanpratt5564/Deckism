@@ -46,6 +46,8 @@ type ProfileResponse = {
   availableBanners: AvatarCosmetic[];
   favorite_card_id: string | null;
   favorite_deck_id: string | null;
+  ranked_points: number | null;
+  rank: { tier: number | null; name: string | null; imageUrl: string; gamesPlayed: number; placementGamesRemaining: number };
 };
 
 function Account() {
@@ -76,6 +78,7 @@ function Account() {
   const [isProfilePublic, setIsProfilePublic] = useState(true);
   const [matchHistory, setMatchHistory] = useState<MatchHistoryItem[]>([]);
   const [statistics, setStatistics] = useState<Statistics | null>(null);
+  const [rank, setRank] = useState<ProfileResponse["rank"] | null>(null);
   const viewingDeckStatistics = selectedDeckId !== "overall";
   const [favoriteCardId, setFavoriteCardId] = useState<string | null>(null);
   const [favoriteDeckId, setFavoriteDeckId] = useState<string | null>(null);
@@ -125,6 +128,7 @@ function Account() {
           setSelectedAvatar(profile.avatar.image_url);
         setSelectedBanner(profile.banner);
         setSavedBanner(profile.banner);
+        setRank(profile.rank ?? null);
         setFavoriteCardId(profile.favorite_card_id ?? null);
         setFavoriteDeckId(profile.favorite_deck_id ?? null);
         setDraftFavoriteCardId(profile.favorite_card_id ?? "");
@@ -471,7 +475,16 @@ function Account() {
             </div>
             <div>
               <dt>RANK</dt>
-              <dd>UNRANKED</dd>
+              <dd>
+                {rank ? (
+                  <div className="account-rank" aria-label={rank.name ? `Rank: ${rank.name}` : `Unranked, ${rank.gamesPlayed} of 5 placement games played`}>
+                    {rank.imageUrl && <img src={rank.imageUrl} alt={rank.name ? "" : "Unranked"} />}
+                    <div>
+                      {rank.name ? <><strong>{rank.name}</strong><small>Tier {rank.tier}</small></> : <small>{rank.gamesPlayed}/5 placement games</small>}
+                    </div>
+                  </div>
+                ) : "—"}
+              </dd>
             </div>
           </dl>
         </section>

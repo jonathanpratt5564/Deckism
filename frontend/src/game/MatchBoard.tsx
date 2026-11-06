@@ -1,5 +1,5 @@
 // One interaction surface for practice, casual, ranked and private matches.
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { cardsById } from "../../../shared/src/cards/index";
 import type { LegalGameActions, MatchAction } from "../../../shared/src/match";
 import type {
@@ -429,6 +429,7 @@ interface MatchBoardProps {
   result?: MatchOutcome;
   looks?: { you?: PlayerLook; opponent?: PlayerLook };
   reward?: import("../../../shared/src/match").MatchGameView["reward"];
+  rankedProgress?: import("../../../shared/src/match").MatchGameView["rankedProgress"];
   currentBalance?: number | null;
 }
 
@@ -456,10 +457,12 @@ export function MatchBoard({
   result,
   looks,
   reward,
+  rankedProgress,
   currentBalance,
 }: MatchBoardProps) {
   const [confirmConcede, setConfirmConcede] = useState(false);
   const [resultDismissed, setResultDismissed] = useState(false);
+  const [showRankChangeAnimation, setShowRankChangeAnimation] = useState(false);
   const displayedBalance = currentBalance ?? reward?.balance ?? null;
   const [sidelineOf, setSidelineOf] = useState<"you" | "opponent" | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -533,7 +536,22 @@ export function MatchBoard({
     !onReset &&
     !view.yourTurn &&
     regularPhase;
-  const showResult = completed && result && !resultDismissed;
+  const showResult = Boolean(completed && result && !resultDismissed);
+  const rankChange = rankedProgress?.rankChange ?? null;
+  const rankChangeKey = rankChange
+    ? `${rankChange.direction}:${rankChange.previousTier}:${rankChange.tier}`
+    : "";
+
+  useEffect(() => {
+    if (!showResult || !rankChangeKey) {
+      setShowRankChangeAnimation(false);
+      return;
+    }
+
+    setShowRankChangeAnimation(true);
+    const timer = window.setTimeout(() => setShowRankChangeAnimation(false), 2600);
+    return () => window.clearTimeout(timer);
+  }, [showResult, result?.outcome, rankChangeKey]);
   const nameOf = (id: string, cards: SlotView[]) =>
     cardsById[cards.find((card) => card.instanceId === id)?.cardId ?? ""]
       ?.name ?? "a character";
@@ -1043,6 +1061,29 @@ export function MatchBoard({
           aria-label="Match result"
         >
           <div className="match-dialog match-result">
+            {showRankChangeAnimation && rankChange ? (
+              <div
+                className={`rank-change-animation ${rankChange.direction}`}
+                role="status"
+                aria-live="polite"
+                aria-label={`${rankChange.direction === "promotion" ? "Rank up" : "Rank down"}: ${rankChange.previousTierName} to ${rankChange.tierName}`}
+              >
+                <span className="rank-change-kicker">
+                  {rankChange.direction === "promotion" ? "RANK UP" : "RANK DOWN"}
+                </span>
+                <div className="rank-change-badges" aria-hidden="true">
+                  <div className="rank-change-old">
+                    <img src={rankChange.previousTierImageUrl} alt="" />
+                    <span>{rankChange.previousTierName}</span>
+                  </div>
+                  <span className="rank-change-arrow">›</span>
+                  <div className="rank-change-new">
+                    <img src={rankChange.tierImageUrl} alt="" />
+                    <span>{rankChange.tierName}</span>
+                  </div>
+                </div>
+              </div>
+            ) : <>
             <div className="result-label">Match over</div>
             <div className={"result-title " + result.outcome}>
               {result.outcome === "victory"
@@ -1052,6 +1093,43 @@ export function MatchBoard({
                   : "Game over"}
             </div>
             <p className="result-detail">{result.detail}</p>
+            {rankedProgress && (
+              <div className="result-ranked-progress" aria-label="Ranked points update">
+                {!rankedProgress.isRanked ? (
+                  <>
+                    {rankedProgress.tierImageUrl && (
+                      <img className="result-ranked-image" src={rankedProgress.tierImageUrl} alt="Unranked" />
+                    )}
+                    <span className="result-ranked-change">
+                      {rankedProgress.placementGamesRemaining} placement {rankedProgress.placementGamesRemaining === 1 ? "game" : "games"} remaining
+                    </span>
+                  </>
+                ) : <>
+                {rankedProgress.tierImageUrl && (
+                  <img
+                    className="result-ranked-image"
+                    src={rankedProgress.tierImageUrl}
+                    alt={`${rankedProgress.tierName} rank`}
+                  />
+                )}
+                <div className="result-ranked-name-row">
+                  <strong className="result-ranked-name">{rankedProgress.tierName}</strong>
+                  {rankedProgress.top100 && <span className="result-ranked-top100">TOP 100</span>}
+                </div>
+                {rankedProgress.displayedPointsChange !== null ? (
+                  <span className="result-ranked-change">
+                    {rankedProgress.displayedPointsChange > 0 ? "+" : ""}
+                    {rankedProgress.displayedPointsChange} rank points
+                  </span>
+                ) : <span className="result-ranked-change">Rank revealed after placements</span>}
+                {rankedProgress.displayedPoints !== null && (
+                  <span className="result-ranked-total">
+                    {rankedProgress.displayedPoints.toLocaleString()} / 2,000 RP · Tier {rankedProgress.tier}
+                  </span>
+                )}
+                </>}
+              </div>
+            )}
             {reward && (
               <div className="result-reward">
                 <span className="result-reward-balance">
@@ -1090,6 +1168,7 @@ export function MatchBoard({
             >
               View final board
             </button>
+            </>}
           </div>
         </div>
       )}

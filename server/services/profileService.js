@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "../auth.js";
 import { cardsById } from "../../shared/src/cards/index.ts";
+import { getRankTier } from "../../shared/src/rankTiers.ts";
 
 function addImageUrls(cosmetics) {
   return (cosmetics ?? []).map((cosmetic) => {
@@ -52,7 +53,7 @@ export async function getProfile(userId) {
   //Get the user's profile, including the IDs of their selected cosmetics
   const { data: profile, error: profileError } = await supabaseAdmin
     .from("profiles")
-    .select("id, username, description, avatar_id, banner_id, favorite_card_id, favorite_deck_id, points_balance")
+    .select("id, username, description, avatar_id, banner_id, favorite_card_id, favorite_deck_id, points_balance, ranked_points, ranked_games_played")
     .eq("id", userId)
     .single();
 
@@ -109,10 +110,24 @@ export async function getProfile(userId) {
   //Match selected cosmetic IDs to their full cosmetic records.
   const avatar = avatarsWithImageUrls.find((cosmetic) => cosmetic.id === profile.avatar_id) ?? null;
   const banner = bannersWithImageUrls.find((cosmetic) => cosmetic.id === profile.banner_id) ?? null;
+  const rank = profile.ranked_games_played >= 5
+    ? getRankTier(profile.ranked_points ?? 0)
+    : null;
+  const { data: rankImage } = supabaseAdmin.storage
+    .from("rank")
+    .getPublicUrl(rank?.image ?? "unranked.svg");
 
   //Return profile details and every owned cosmetic that can be equipped.
   return {
     ...profile,
+    ranked_points: profile.ranked_games_played >= 5 ? profile.ranked_points : null,
+    rank: {
+      tier: rank?.tier ?? null,
+      name: rank?.name ?? null,
+      imageUrl: rankImage?.publicUrl ?? "",
+      gamesPlayed: profile.ranked_games_played ?? 0,
+      placementGamesRemaining: Math.max(0, 5 - (profile.ranked_games_played ?? 0)),
+    },
     avatar,
     availableAvatars: avatarsWithImageUrls,
     banner,

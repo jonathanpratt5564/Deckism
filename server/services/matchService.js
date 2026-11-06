@@ -6,6 +6,12 @@ const MAX_PLAYERS = 2;
 const DISCONNECT_GRACE_MS = 20 * 1000;
 const PLAY_TIMER_MS = 60 * 1000;
 const MAX_DISCONNECT_COUNT = 5;
+// Ranked searches begin near a player's hidden MMR and widen their window over time.
+const RANKED_INITIAL_RANGE = 100;
+const RANKED_RANGE_STEP = 100;
+const RANKED_RANGE_INTERVAL_MS = 5 * 1000;
+const RANKED_MATCHMAKING_POLL_MS = 1000;
+const DEFAULT_RANKED_RATING = 1000;
 
 async function calculateAndStoreMatchRewards(match, winner, loser, wasConceded, awardMatchPoints) {
   const endingRound = match.gameState?.round ?? match.round ?? 0;
@@ -99,7 +105,7 @@ export class MatchService {
   constructor(
     onMatchChanged,
     disconnectGraceMs = DISCONNECT_GRACE_MS,
-    { createGameState = null, processGameAction = null, playTimerMs, maxDisconnectCount, awardMatchPoints = null, saveMatchResult = null, loadPlayerDeck = null, onSearchFailed = null } = {},
+    { createGameState = null, processGameAction = null, playTimerMs, maxDisconnectCount, awardMatchPoints = null, applyRankedResult = null, saveMatchResult = null, loadPlayerDeck = null, loadRankedRating = null, onSearchFailed = null } = {},
   ) {
     this.matches = new Map();
     this.socketMatch = new Map();
@@ -110,7 +116,14 @@ export class MatchService {
     this.startingUsers = new Set();
     this.pendingSearch = new Map();
     this.loadPlayerDeck = loadPlayerDeck;
+    this.loadRankedRating = loadRankedRating;
     this.onSearchFailed = onSearchFailed;
+    this.rankedQueueProcessing = false;
+    // Recheck every second so a window expands as soon as each five-second step passes.
+    this.rankedQueueTimer = this.loadRankedRating
+      ? setInterval(() => void this.processRankedQueue(), RANKED_MATCHMAKING_POLL_MS)
+      : null;
+    this.rankedQueueTimer?.unref?.();
     this.onMatchChanged = onMatchChanged;
     this.disconnectGraceMs = disconnectGraceMs;
     this.createGameState = createGameState;
@@ -118,6 +131,7 @@ export class MatchService {
     this.playTimerMs = playTimerMs ?? PLAY_TIMER_MS;
     this.maxDisconnectCount = maxDisconnectCount ?? MAX_DISCONNECT_COUNT;
     this.awardMatchPoints = awardMatchPoints;
+    this.applyRankedResult = applyRankedResult;
     this.saveMatchResult = saveMatchResult;
   }
 
@@ -220,6 +234,7 @@ export class MatchService {
           match.gameState.gamePhase === "mulliganSecondPlayer") &&
         match.gameState.activePlayer === player.enginePlayerId,
       reward: match.rewards?.get(player.id),
+      rankedProgress: match.rankedProgress?.get(player.id),
       // Send the user's entire hand, but only public board cards for either player.
       you: {
         name: player.username,
@@ -371,6 +386,7 @@ export class MatchService {
         const loser = match.players.find((entry) => entry !== winner);
 
         await calculateAndStoreMatchRewards(match, winner, loser, false, this.awardMatchPoints);
+        await this.updateRankedProgress(match, winner, loser);
 
         match.status = "completed";
         match.result = { winnerId: winner.id, loserId: loser.id, reason: "life" };
@@ -569,8 +585,14 @@ export class MatchService {
     if (this.startingUsers.has(userId)) throw new Error("Your match is already starting.");
     const search = {};
     this.pendingSearch.set(socketId, search);
+    let rating = DEFAULT_RANKED_RATING;
     try {
       if (this.loadPlayerDeck) await this.loadPlayerDeck(userId);
+      // Snapshot the server-owned rating when this ranked search begins.
+      if (mode === "ranked" && this.loadRankedRating) {
+        rating = Number(await this.loadRankedRating(userId));
+        if (!Number.isFinite(rating)) throw new Error("Could not load your ranked rating.");
+      }
     } finally {
       if (this.pendingSearch.get(socketId) === search) this.pendingSearch.delete(socketId);
       else search.cancelled = true;
@@ -590,9 +612,11 @@ export class MatchService {
     }
 
     const queue = this.publicQueues[mode];
-    const opponentIndex = queue.findIndex((entry) => entry.userId !== userId);
+    const entry = { socketId, userId, username, mode, enqueuedAt: Date.now(), rating };
+    const opponentIndex = mode === "ranked"
+      ? this.findRankedOpponentIndex(queue, entry)
+      : queue.findIndex((queued) => queued.userId !== userId);
     if (opponentIndex === -1) {
-      const entry = { socketId, userId, username, mode };
       queue.push(entry);
       this.queuedUser.set(userId, entry);
       return { queued: true };
@@ -613,6 +637,78 @@ export class MatchService {
       // The waiting player must also leave the search state if a stale deck fails.
       this.onSearchFailed?.(opponent.socketId, error.message);
       throw error;
+    }
+  }
+
+  rankedRange(entry, now = Date.now()) {
+    // Each full five seconds of waiting adds another 100 MMR to either side.
+    const waitedMs = Math.max(0, now - entry.enqueuedAt);
+    const expansions = Math.floor(waitedMs / RANKED_RANGE_INTERVAL_MS);
+    return RANKED_INITIAL_RANGE + expansions * RANKED_RANGE_STEP;
+  }
+
+  findRankedOpponentIndex(queue, candidate, now = Date.now()) {
+    let bestIndex = -1;
+    let bestGap = Infinity;
+    for (let index = 0; index < queue.length; index += 1) {
+      const opponent = queue[index];
+      const gap = Math.abs(opponent.rating - candidate.rating);
+      // Both players must have waited long enough to accept the rating gap.
+      const sharedRange = Math.min(this.rankedRange(opponent, now), this.rankedRange(candidate, now));
+      if (gap <= sharedRange && gap < bestGap) {
+        bestIndex = index;
+        bestGap = gap;
+      }
+    }
+    return bestIndex;
+  }
+
+  findRankedPair(now = Date.now()) {
+    const queue = this.publicQueues.ranked;
+    let bestPair = null;
+    let bestGap = Infinity;
+    for (let first = 0; first < queue.length; first += 1) {
+      for (let second = first + 1; second < queue.length; second += 1) {
+        const gap = Math.abs(queue[first].rating - queue[second].rating);
+        const sharedRange = Math.min(this.rankedRange(queue[first], now), this.rankedRange(queue[second], now));
+        if (gap <= sharedRange && gap < bestGap) {
+          bestPair = [first, second];
+          bestGap = gap;
+        }
+      }
+    }
+    return bestPair;
+  }
+
+  async processRankedQueue() {
+    if (this.rankedQueueProcessing) return;
+    this.rankedQueueProcessing = true;
+    try {
+      let pair;
+      // Pair the closest eligible players already waiting, even if no new search arrives.
+      while ((pair = this.findRankedPair())) {
+        const queue = this.publicQueues.ranked;
+        const [firstIndex, secondIndex] = pair;
+        const [second] = queue.splice(secondIndex, 1);
+        const [first] = queue.splice(firstIndex, 1);
+        for (const entry of [first, second]) {
+          if (this.queuedUser.get(entry.userId) === entry) this.queuedUser.delete(entry.userId);
+        }
+        try {
+          await this.startMatchForPlayers(
+            [first, second].map((entry) => ({
+              id: entry.userId,
+              username: entry.username,
+              socketIds: [entry.socketId],
+            })),
+            "ranked",
+          );
+        } catch (error) {
+          for (const entry of [first, second]) this.onSearchFailed?.(entry.socketId, error.message);
+        }
+      }
+    } finally {
+      this.rankedQueueProcessing = false;
     }
   }
 
@@ -655,6 +751,7 @@ export class MatchService {
 
     const winner = match.players.find((player) => player.id !== userId);
     await calculateAndStoreMatchRewards(match, winner, forfeitingPlayer, true, this.awardMatchPoints);
+    await this.updateRankedProgress(match, winner, forfeitingPlayer);
     match.status = "completed";
     match.rematchSocketIds = new Map(
       match.players.map((player) => [player.id, new Set(player.socketIds)]),
@@ -686,11 +783,12 @@ export class MatchService {
         }
       }
       this.userMatch.delete(player.id);
-      player.socketIds.clear();
     }
     this.clearPlayTimer(match);
 
+    // Publish final rewards and rating changes before clearing the recipients.
     this.publishChange(match, [], leaveSocketIds);
+    for (const player of match.players) player.socketIds.clear();
     return this.getMatchState(match);
   }
 
@@ -775,6 +873,15 @@ export class MatchService {
       loserDeckId: loser.deckId ?? null,
       resultReason: match.result.reason,
       completedAt: new Date().toISOString(),
+    });
+  }
+
+  async updateRankedProgress(match, winner, loser) {
+    if (match.matchType !== "ranked" || !this.applyRankedResult || !winner || !loser) return;
+    match.rankedProgress = await this.applyRankedResult({
+      matchId: match.id,
+      winnerId: winner.id,
+      loserId: loser.id,
     });
   }
 

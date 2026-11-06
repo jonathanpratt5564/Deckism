@@ -278,7 +278,11 @@ function Lobbies() {
                     <div className="queue-status">
                         <div className="spinner" />
                         <div className="queue-text">Searching for {queuing === "casual" ? "casual" : "ranked"} match...</div>
-                    <div className="queue-eta">Estimated queue: ~30s</div>
+                    <div className="queue-eta">
+                        {queuing === "ranked"
+                            ? "Rating range expands by 100 every 5 seconds."
+                            : "Estimated queue: ~30s"}
+                    </div>
                     <button className="cancel-button" onClick={cancelSearch}>CANCEL</button>
                     </div>
                 )}

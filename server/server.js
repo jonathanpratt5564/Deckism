@@ -5,6 +5,7 @@ import { Server } from "socket.io";
 import { authenticate, requireAuth, supabaseAdmin } from "./auth.js";
 import { LobbyService } from "./services/lobbyService.js";
 import { MatchService } from "./services/matchService.js";
+import { applyRankedMatchResult } from "./services/rankedService.js";
 import { handleTournamentMatchChange } from "./services/tournamentMatchHandler.js";
 import { createInitialGame } from "./services/gameSetupService.js";
 import { processGameAction } from "../engine/src/actionProcessor.ts";
@@ -188,6 +189,13 @@ app.get("/users/:userId/profile", requireAuth, async (req, res) => {
     sendError(res, error, "Could not load player profile.");
   }
 });
+app.get("/leaderboard/ranked", requireAuth, async (_req, res) => {
+  try {
+    res.json({ players: await publicProfileService.getRankedLeaderboard() });
+  } catch (error) {
+    sendError(res, error, "Could not load ranked leaderboard.");
+  }
+});
 //For getting profile info ie. username, avatar, avalible cosmetics (owned) etc
 app.get("/profile", requireAuth, async (req, res) => {
   try {
@@ -323,8 +331,21 @@ const matchService = new MatchService(
   {
     createGameState: createInitialGame,
     loadPlayerDeck: (userId) => gameDeckService.loadPlayerDeck(userId),
+    // Hidden MMR is used for matchmaking; displayed rank points are not the match rating.
+    loadRankedRating: async (userId) => {
+      const { data, error } = await supabaseAdmin
+        .from("profiles")
+        .select("hidden_mmr")
+        .eq("id", userId)
+        .single();
+      if (error || !data) {
+        throw new Error(`Could not load ranked rating${error ? `: ${error.message}` : "."}`);
+      }
+      return Number(data.hidden_mmr);
+    },
     onSearchFailed: (socketId, error) => io.to(socketId).emit("match:searchFailed", { error }),
     processGameAction,
+    applyRankedResult: (result) => applyRankedMatchResult(supabaseAdmin, result),
     saveMatchResult,
   },
 ); //Create and process authoritative game state for each match.
@@ -587,10 +608,14 @@ io.on("connection", (socket) => {
   registerMatchActionHandler(socket, matchService);
 
   //End the match early when a player concedes
-  socket.on("match:forfeit", (callback) => {
+  socket.on("match:forfeit", async (callback) => {
     try {
-      const match = matchService.forfeitUser(socket.user.id);
-      reply(callback, { ok: true, match });
+      const match = await matchService.forfeitUser(socket.user.id);
+      const gameView = matchService.getPlayerGameView(
+        matchService.matches.get(match.id),
+        socket.user.id,
+      );
+      reply(callback, { ok: true, match, gameView });
     } catch (error) {
       reply(callback, {
         ok: false,

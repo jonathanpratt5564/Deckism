@@ -72,11 +72,12 @@ function outcomeFor(
 ): MatchOutcome | undefined {
   const result = match.result;
   if (!result) return undefined;
-  const me = match.players.filter(
+  const players = match.players ?? [];
+  const me = players.filter(
     (player) => player.username === view.you.name,
   );
   if (me.length !== 1 || !result.winnerId) {
-    const winner = match.players.find(
+    const winner = players.find(
       (player) => player.id === result.winnerId,
     );
     return {
@@ -112,7 +113,7 @@ function fallbackRewardFor(
   view: MatchGameView,
 ): NonNullable<MatchGameView["reward"]> | undefined {
   const result = match.result;
-  const player = match.players.find(
+  const player = match.players?.find(
     (entry) => entry.username === view.you.name,
   );
   if (!result || !player || !result.winnerId) return undefined;
@@ -182,7 +183,7 @@ function Match({ viewerId }: { viewerId?: string }) {
   const inFlight = useRef(false);
   const activeMatchId = useRef(matchId);
   const opponentId = matchId
-    ? serverMatch?.players.find((player) => player.id !== viewerId)?.id
+    ? serverMatch?.players?.find((player) => player.id !== viewerId)?.id
     : undefined;
   const profiles = usePublicProfiles([viewerId, opponentId]);
   const looks = {
@@ -601,6 +602,7 @@ function Match({ viewerId }: { viewerId?: string }) {
       completed={serverMatch.status === "completed"}
       result={outcomeFor(serverMatch, serverView)}
       reward={displayReward}
+      rankedProgress={serverView.rankedProgress}
       currentBalance={currentBalance}
       finishedActions={rematch}
       looks={looks}

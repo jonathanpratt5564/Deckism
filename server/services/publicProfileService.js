@@ -1,6 +1,7 @@
 // Public view of any player's profile: what other players are allowed to see.
 // Used by the public profile page and by the match board (to show both players' cosmetics).
 // The database client is passed in so tests can use a fake one.
+import { getRankTier } from "../../shared/src/rankTiers.ts";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,6 +32,36 @@ export function createPublicProfileService(database) {
   }
 
   return {
+    async getRankedLeaderboard() {
+      // Keep the leaderboard ordering and eligibility aligned with the Top 100 badge.
+      const { data: players, error } = await database
+        .from("profiles")
+        .select("id, username, ranked_points, ranked_games_played, hidden_mmr")
+        .gte("ranked_games_played", 5)
+        .gt("ranked_points", 0)
+        .order("ranked_points", { ascending: false })
+        .order("hidden_mmr", { ascending: false })
+        .order("id", { ascending: true })
+        .limit(100);
+      if (error) throw new Error(`Could not load ranked leaderboard: ${error.message}`);
+
+      return (players ?? []).map((player, index) => {
+        const rank = getRankTier(player.ranked_points ?? 0);
+        const { data: image } = database.storage
+          .from("rank")
+          .getPublicUrl(rank.image);
+        return {
+          place: index + 1,
+          id: player.id,
+          username: player.username,
+          rankedPoints: player.ranked_points ?? 0,
+          tier: rank.tier,
+          tierName: rank.name,
+          tierImageUrl: image?.publicUrl ?? "",
+        };
+      });
+    },
+
     // Only public fields are returned: never email or anything account-related.
     async getPublicProfile(userId) {
       if (typeof userId !== "string" || !UUID_PATTERN.test(userId)) {
@@ -44,6 +75,8 @@ export function createPublicProfileService(database) {
             "id",
             "username",
             "description",
+            "ranked_points",
+            "ranked_games_played",
             ...EQUIPPED_SLOTS.map(([, column]) => column),
           ].join(", "),
         )
@@ -87,10 +120,25 @@ export function createPublicProfileService(database) {
         }),
       );
 
+      const rank = profile.ranked_games_played >= 5
+        ? getRankTier(profile.ranked_points ?? 0)
+        : null;
+      const { data: rankImage } = database.storage
+        .from("rank")
+        .getPublicUrl(rank?.image ?? "unranked.svg");
+
       return {
         id: profile.id,
         username: profile.username,
         description: profile.description ?? "",
+        rankedPoints: profile.ranked_games_played >= 5 ? (profile.ranked_points ?? 0) : null,
+        rank: {
+          tier: rank?.tier ?? null,
+          name: rank?.name ?? null,
+          imageUrl: rankImage?.publicUrl ?? "",
+          gamesPlayed: profile.ranked_games_played ?? 0,
+          placementGamesRemaining: Math.max(0, 5 - (profile.ranked_games_played ?? 0)),
+        },
         ...equipped,
       };
     },
