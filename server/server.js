@@ -446,7 +446,6 @@ const matchService = new MatchService(
     onSearchFailed: (socketId, error) =>
       io.to(socketId).emit("match:searchFailed", { error }),
     processGameAction,
-<<<<<<< HEAD
     awardMatchPoints: async (matchId, playerId, points) =>
       supabaseAdmin.rpc("award_match_points", {
         p_match_id: matchId,
@@ -454,10 +453,6 @@ const matchService = new MatchService(
         p_points: points,
       }),
     applyRankedResult: (result) => applyRankedMatchResult(supabaseAdmin, result),
-=======
-    applyRankedResult: (result) =>
-      applyRankedMatchResult(supabaseAdmin, result),
->>>>>>> origin/main
     saveMatchResult,
   },
 ); //Create and process authoritative game state for each match.
