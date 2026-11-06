@@ -170,6 +170,10 @@ app.get("/cosmetics/shop", requireAuth, async (req, res) => {
   try {
     res.json({ items: await cosmeticService.listShop(req.user.id) });
   } catch (error) {
+    console.error("Could not load the cosmetic shop.", error);
+    if (error.message?.includes("cosmetics.price") || error.message?.includes("column cosmetics.price")) {
+      return res.status(503).json({ error: "The cosmetic shop database migration has not been applied. Apply Supabase migration 20261105_cosmetic_shop.sql." });
+    }
     sendError(res, error, "Could not load the cosmetic shop.");
   }
 });
