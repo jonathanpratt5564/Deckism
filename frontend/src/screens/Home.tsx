@@ -7,6 +7,7 @@ const menuItems = [
     { label: "PLAY", path: "/lobbies" },
     { label: "DECKS", path: "/decks" },
     { label: "CARDS", path: "/cards" },
+    { label: "COMMUNITY", path: "/community" },
     { label: "TOP 100", path: "/leaderboard" },
     { label: "PROFILE", path: "/account" },
     { label: "STORE", path: "/store" },

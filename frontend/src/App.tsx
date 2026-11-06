@@ -11,6 +11,7 @@ import Lobbies from "./screens/Lobbies";
 import Decks from "./screens/Decks";
 import DeckEditor from "./screens/DeckEditor";
 import Cards from "./screens/Cards";
+import Community from "./screens/Community";
 import Leaderboard from "./screens/Leaderboard";
 import Account from "./screens/Account";
 import Store from "./screens/Store";
@@ -75,6 +76,7 @@ function App() {
         path="/match/:matchId?"
         element={<Match viewerId={session.user.id} />}
       />
+      <Route path="/community" element={<Community />} />
       <Route path="/leaderboard" element={<Leaderboard />} />
       <Route path="/account" element={<Account />} />
       <Route path="/store" element={<Store />} />
