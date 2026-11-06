@@ -58,6 +58,10 @@ export function createPublicProfileService(database, { isOnline = () => false } 
           tier: rank.tier,
           tierName: rank.name,
           tierImageUrl: image?.publicUrl ?? "",
+        };
+      });
+    },
+
     async searchPlayers(query) {
       const term = typeof query === "string" ? query.trim() : "";
       if (term.length < 2) return [];
