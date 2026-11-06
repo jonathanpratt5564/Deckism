@@ -18,6 +18,11 @@
   display: grid;
   gap: 1rem;
 }
+.account-profile-loading {
+  color: var(--text-2);
+  font: 1rem/1 var(--font-display);
+  letter-spacing: 0.08rem;
+}
 .account-card {
   position: relative;
   overflow: hidden;

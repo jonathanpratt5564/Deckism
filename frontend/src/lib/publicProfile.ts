@@ -14,6 +14,11 @@ export type PublicProfile = {
   id: string;
   username: string;
   description: string;
+  online: boolean | null;
+  isPrivate: boolean;
+  statistics: { matchesPlayed: number; wins: number; losses: number; winRate: number } | null;
+  favoriteCardId: string | null;
+  favoriteDeck: { id: string; name: string; cards: { cardId: string; quantity: number }[] } | null;
   avatar: EquippedCosmetic | null;
   banner: EquippedCosmetic | null;
   board: EquippedCosmetic | null; // map art

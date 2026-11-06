@@ -25,7 +25,10 @@ const deckService = createDeckService(supabaseAdmin);
 const gameDeckService = createGameDeckService(deckService);
 const cosmeticService = createCosmeticService(supabaseAdmin);
 const gachaService = createGachaService(supabaseAdmin);
-const publicProfileService = createPublicProfileService(supabaseAdmin);
+const onlineUserSocketCounts = new Map();
+const publicProfileService = createPublicProfileService(supabaseAdmin, {
+  isOnline: (userId) => (onlineUserSocketCounts.get(userId) ?? 0) > 0,
+});
 const guestSocketCounts = new Map();
 const guestAccountCleanup = createGuestAccountCleanup(supabaseAdmin, {
   isOnline: (userId) => (guestSocketCounts.get(userId) ?? 0) > 0,
@@ -181,10 +184,18 @@ app.post("/gacha/packs/:packId/open", requireAuth, async (req, res) => {
     sendError(res, error, "Could not open the pack.");
   }
 });
+app.get("/users/search", requireAuth, async (req, res) => {
+  try {
+    res.json({ players: await publicProfileService.searchPlayers(req.query.q) });
+  } catch (error) {
+    sendError(res, error, "Could not search players.");
+  }
+});
+
 //Any player's public profile: name, description, and equipped cosmetics (no email)
 app.get("/users/:userId/profile", requireAuth, async (req, res) => {
   try {
-    res.json(await publicProfileService.getPublicProfile(req.params.userId));
+    res.json(await publicProfileService.getPublicProfile(req.params.userId, req.user.id));
   } catch (error) {
     sendError(res, error, "Could not load player profile.");
   }
@@ -376,6 +387,10 @@ function reply(callback, result) {
 
 //Io listens and connects users
 io.on("connection", (socket) => {
+  onlineUserSocketCounts.set(
+    socket.user.id,
+    (onlineUserSocketCounts.get(socket.user.id) ?? 0) + 1,
+  );
   if (socket.user.isGuest) {
     guestSocketCounts.set(
       socket.user.id,
@@ -676,6 +691,12 @@ io.on("connection", (socket) => {
     lobbyService.leaveLobby(socket.id);
     matchService.leaveSocket(socket.id);
     matchService.leaveRematchSocket(socket.id);
+    const remainingConnections = Math.max(
+      0,
+      (onlineUserSocketCounts.get(socket.user.id) ?? 1) - 1,
+    );
+    if (remainingConnections === 0) onlineUserSocketCounts.delete(socket.user.id);
+    else onlineUserSocketCounts.set(socket.user.id, remainingConnections);
     if (socket.user.isGuest) {
       const remaining = Math.max(
         0,

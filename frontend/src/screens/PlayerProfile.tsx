@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { fetchPublicProfile, type PublicProfile } from "../lib/publicProfile";
+import { cardsById } from "../../../shared/src/cards/index";
 import "./Account.css"; // same look as your own profile page
 import "./PlayerProfile.css";
 
@@ -42,6 +43,20 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
   const bannerStyle = profile?.banner
     ? { backgroundImage: `url("${profile.banner.imageUrl}")` }
     : undefined;
+  const favoriteCard = profile?.favoriteCardId ? cardsById[profile.favoriteCardId] : undefined;
+  const hasShowcase = !!profile && !profile.isPrivate &&
+    (profile.favoriteCardId !== null || profile.favoriteDeck !== null);
+  const featuredDeckCards = useMemo(() => {
+    if (!profile?.favoriteDeck) return [];
+    const copies = profile.favoriteDeck.cards.flatMap((entry) =>
+      Array.from({ length: entry.quantity }, () => entry.cardId),
+    ).filter((cardId) => cardsById[cardId]);
+    for (let index = copies.length - 1; index > 0; index -= 1) {
+      const randomIndex = Math.floor(Math.random() * (index + 1));
+      [copies[index], copies[randomIndex]] = [copies[randomIndex], copies[index]];
+    }
+    return copies.slice(0, 3).map((cardId) => cardsById[cardId]);
+  }, [profile?.favoriteDeck]);
 
   return (
     <main className="account-screen">
@@ -52,7 +67,7 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
             <p>{current.error}</p>
           </section>
         ) : !profile ? (
-          <p className="player-profile-loading">Loading player...</p>
+          <p className="player-profile-loading">Loading profile...</p>
         ) : (
           <>
             <section
@@ -73,6 +88,12 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
                     />
                   ) : (
                     <div className="avatar-placeholder" />
+                  )}
+                  {profile.online !== null && (
+                    <span
+                      className={`player-status-dot ${profile.online ? "online" : "offline"}`}
+                      aria-label={profile.online ? "Online" : "Offline"}
+                    />
                   )}
                 </div>
               </aside>
@@ -96,27 +117,48 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
                 <p className="account-subtitle">
                   {profile.description || "No profile description yet."}
                 </p>
+                {profile.isPrivate && <p className="player-private-note">This profile is private.</p>}
               </div>
             </section>
-            <section
+            {!profile.isPrivate && profile.statistics && <section className="account-statistics" aria-label="Public statistics">
+              <div className="statistics-heading"><h2>STATISTICS</h2></div>
+              <dl className="statistics-grid">
+                <div><dt>MATCHES PLAYED</dt><dd>{profile.statistics.matchesPlayed}</dd></div>
+                <div><dt>WIN RATE</dt><dd>{profile.statistics.winRate}%</dd></div>
+                <div><dt>WINS</dt><dd>{profile.statistics.wins}</dd></div>
+              </dl>
+            </section>}
+            {hasShowcase && <section
               className="account-display-case"
               aria-label="Profile display case"
               style={bannerStyle}
             >
               <div className="favorite-card-area">
-                <div
-                  className="favorite-card-slot"
-                  aria-label="Favorite card slot"
-                />
+                <div className="favorite-card-slot" aria-label="Favorite card slot">
+                  {favoriteCard?.imageUrl ? (
+                    <div className="favorite-card-content">
+                      <img src={favoriteCard.imageUrl} alt={favoriteCard.name} />
+                      <p className="favorite-card-name">{favoriteCard.name}</p>
+                    </div>
+                  ) : <span>{favoriteCard?.name ?? "No favorite card"}</span>}
+                </div>
               </div>
               <h2 className="showcase-title">SHOWCASE</h2>
               <div className="favorite-deck-area">
-                <div
-                  className="favorite-deck-slot"
-                  aria-label="Favorite deck slot"
-                />
+                <div className="favorite-deck-slot" aria-label="Favorite deck slot">
+                  {featuredDeckCards.length > 0 ? (
+                    <div className="favorite-deck-content">
+                      <div className="favorite-deck-cards">
+                        {featuredDeckCards.map((card, index) => card.imageUrl ? (
+                          <img key={`${card.id}-${index}`} src={card.imageUrl} alt={card.name} />
+                        ) : <span key={`${card.id}-${index}`}>{card.name}</span>)}
+                      </div>
+                      <p className="favorite-deck-name">{profile.favoriteDeck?.name}</p>
+                    </div>
+                  ) : <span>{profile.favoriteDeck?.name ?? "No favorite deck"}</span>}
+                </div>
               </div>
-            </section>
+            </section>}
           </>
         )}
       </div>

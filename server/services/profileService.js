@@ -53,7 +53,7 @@ export async function getProfile(userId) {
   //Get the user's profile, including the IDs of their selected cosmetics
   const { data: profile, error: profileError } = await supabaseAdmin
     .from("profiles")
-    .select("id, username, description, avatar_id, banner_id, favorite_card_id, favorite_deck_id, points_balance, ranked_points, ranked_games_played")
+    .select("id, username, description, avatar_id, banner_id, favorite_card_id, favorite_deck_id, is_public, points_balance, ranked_points, ranked_games_played")
     .eq("id", userId)
     .single();
 
@@ -135,7 +135,7 @@ export async function getProfile(userId) {
   };
 }
 
-export async function updateProfile(userId, { username, description, avatarId, bannerId, favoriteCardId, favoriteDeckId }) {
+export async function updateProfile(userId, { username, description, avatarId, bannerId, favoriteCardId, favoriteDeckId, isPublic }) {
   //Trim text and enforce username rules 
   const cleanUsername = typeof username === "string" ? username.trim() : "";
   const cleanDescription = typeof description === "string" ? description.trim() : "";
@@ -178,19 +178,28 @@ export async function updateProfile(userId, { username, description, avatarId, b
     }
   }
 
+  if (isPublic !== undefined && typeof isPublic !== "boolean") {
+    const error = new Error("Profile visibility must be public or private.");
+    error.status = 400;
+    throw error;
+  }
+
   //Save the validated fields to this user's profile row.
+  const fields = {
+    username: cleanUsername,
+    description: cleanDescription,
+    avatar_id: avatarId ?? null,
+    banner_id: bannerId ?? null,
+    favorite_card_id: favoriteCardId ?? null,
+    favorite_deck_id: favoriteDeckId ?? null,
+  };
+  if (typeof isPublic === "boolean") fields.is_public = isPublic;
+
   const { data: profile, error: updateError } = await supabaseAdmin
     .from("profiles")
-    .update({
-      username: cleanUsername,
-      description: cleanDescription,
-      avatar_id: avatarId ?? null,
-      banner_id: bannerId ?? null,
-      favorite_card_id: favoriteCardId ?? null,
-      favorite_deck_id: favoriteDeckId ?? null,
-    })
+    .update(fields)
     .eq("id", userId)
-    .select("id, username, description, avatar_id, banner_id, favorite_card_id, favorite_deck_id")
+    .select("id, username, description, avatar_id, banner_id, favorite_card_id, favorite_deck_id, is_public")
     .single();
 
   if (updateError) {

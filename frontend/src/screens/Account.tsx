@@ -48,6 +48,7 @@ type ProfileResponse = {
   favorite_deck_id: string | null;
   ranked_points: number | null;
   rank: { tier: number | null; name: string | null; imageUrl: string; gamesPlayed: number; placementGamesRemaining: number };
+  is_public: boolean;
 };
 
 function Account() {
@@ -71,6 +72,8 @@ function Account() {
   );
   const [savedBanner, setSavedBanner] = useState<AvatarCosmetic | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isProfileLoading, setIsProfileLoading] = useState(true);
+  const [isChangingVisibility, setIsChangingVisibility] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [decks, setDecks] = useState<Deck[]>([]);
   const [selectedDeckId, setSelectedDeckId] = useState("overall");
@@ -86,6 +89,7 @@ function Account() {
   const [draftFavoriteDeckId, setDraftFavoriteDeckId] = useState("");
   const favoriteCard = favoriteCardId ? cardsById[favoriteCardId] : undefined;
   const favoriteDeck = decks.find((deck) => deck.id === favoriteDeckId);
+  const hasShowcase = favoriteCardId !== null || favoriteDeckId !== null;
   const featuredDeckCards = useMemo(() => {
     if (!favoriteDeck) return [];
     const copies = favoriteDeck.cards.flatMap((entry) =>
@@ -129,12 +133,15 @@ function Account() {
         setSelectedBanner(profile.banner);
         setSavedBanner(profile.banner);
         setRank(profile.rank ?? null);
+        setIsProfilePublic(profile.is_public !== false);
         setFavoriteCardId(profile.favorite_card_id ?? null);
         setFavoriteDeckId(profile.favorite_deck_id ?? null);
         setDraftFavoriteCardId(profile.favorite_card_id ?? "");
         setDraftFavoriteDeckId(profile.favorite_deck_id ?? "");
       } catch (error) {
         console.error("Could not load account profile:", error);
+      } finally {
+        if (isCurrent) setIsProfileLoading(false);
       }
     }
 
@@ -224,6 +231,7 @@ function Account() {
           bannerId: selectedBanner?.id ?? null,
           favoriteCardId: draftFavoriteCardId || null,
           favoriteDeckId: draftFavoriteDeckId || null,
+          isPublic: isProfilePublic,
         }),
       });
 
@@ -258,6 +266,40 @@ function Account() {
     setIsEditing(false);
   }
 
+  if (isProfileLoading) {
+    return (
+      <main className="account-screen">
+        <p className="account-profile-loading">Loading profile...</p>
+      </main>
+    );
+  }
+
+  async function changeProfileVisibility() {
+    const nextVisibility = !isProfilePublic;
+    setIsChangingVisibility(true);
+    setSaveError("");
+    try {
+      await apiFetch("/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: displayName,
+          description,
+          avatarId: savedAvatar?.id ?? null,
+          bannerId: savedBanner?.id ?? null,
+          favoriteCardId,
+          favoriteDeckId,
+          isPublic: nextVisibility,
+        }),
+      });
+      setIsProfilePublic(nextVisibility);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Could not change profile visibility.");
+    } finally {
+      setIsChangingVisibility(false);
+    }
+  }
+
   return (
     <main className="account-screen">
       <div className="account-content">
@@ -279,6 +321,29 @@ function Account() {
                 <div className="avatar-placeholder" />
               )}
             </div>
+            {isEditing && (
+              <fieldset className="avatar-picker" aria-label="Choose an avatar">
+                <legend>AVATAR</legend>
+                <div className="avatar-options">
+                  {availableAvatars.map((avatar) => (
+                    <button
+                      key={avatar.id}
+                      className={`avatar-option${selectedAvatarId === avatar.id ? " selected" : ""}`}
+                      type="button"
+                      aria-pressed={selectedAvatarId === avatar.id}
+                      title={avatar.name}
+                      onClick={() => {
+                        setSelectedAvatar(avatar.image_url);
+                        setSelectedAvatarId(avatar.id);
+                      }}
+                    >
+                      <img src={avatar.image_url} alt={`${avatar.name} avatar`} />
+                    </button>
+                  ))}
+                  {availableAvatars.length === 0 && <p>No avatars available.</p>}
+                </div>
+              </fieldset>
+            )}
             <p
               className="account-email"
               title="Email addresses cannot be changed"
@@ -319,14 +384,15 @@ function Account() {
                   className="account-tool-button"
                   type="button"
                   aria-pressed={isProfilePublic}
-                  onClick={() => setIsProfilePublic((current) => !current)}
+                  disabled={isChangingVisibility}
+                  onClick={() => void changeProfileVisibility()}
                 >
-                  PROFILE: {isProfilePublic ? "PUBLIC" : "PRIVATE"}
+                  PROFILE: {isChangingVisibility ? "LOADING..." : isProfilePublic ? "PUBLIC" : "PRIVATE"}
                 </button>
                 <p className="profile-visibility-note">
-                  Private profiles aren't set up yet as player search is a next
-                  week task.
+                  {isProfilePublic ? "Your profile can appear in player search." : "Your profile is hidden from other players."}
                 </p>
+                {saveError && <p className="account-error">{saveError}</p>}
               </div>
             )}
             {isEditing && (
@@ -397,7 +463,7 @@ function Account() {
             )}
           </div>
         </section>
-        <section
+        {hasShowcase && <section
           className="account-display-case"
           aria-label="Profile display case"
         >
@@ -442,7 +508,7 @@ function Account() {
               )}
             </div>
           </div>
-        </section>
+        </section>}
         <section
           className="account-statistics"
           aria-labelledby="statistics-title"
