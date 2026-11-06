@@ -1,3 +1,4 @@
+import { jjkBlueSukunaStarterDeck } from "../../shared/src/starterDecks/jjkBlueSukunaStarterDeck.ts";
 import { getLegalGameActions } from "../../engine/src/legalActions.ts";
 import { calculateMatchReward } from "./matchRewards.ts";
 import { randomUUID } from "node:crypto";
@@ -12,6 +13,11 @@ const RANKED_RANGE_STEP = 100;
 const RANKED_RANGE_INTERVAL_MS = 5 * 1000;
 const RANKED_MATCHMAKING_POLL_MS = 1000;
 const DEFAULT_RANKED_RATING = 1000;
+
+// Match-history deck columns reference saved deck UUIDs. Built-in decks have no row.
+function savedDeckId(id) {
+  return id === jjkBlueSukunaStarterDeck.id ? null : id ?? null;
+}
 
 async function calculateAndStoreMatchRewards(match, winner, loser, wasConceded, awardMatchPoints) {
   const endingRound = match.gameState?.round ?? match.round ?? 0;
@@ -872,8 +878,8 @@ export class MatchService {
       matchType: match.matchType,
       winnerId: winner.id,
       loserId: loser.id,
-      winnerDeckId: winner.deckId ?? null,
-      loserDeckId: loser.deckId ?? null,
+      winnerDeckId: savedDeckId(winner.deckId),
+      loserDeckId: savedDeckId(loser.deckId),
       resultReason: match.result.reason,
       completedAt: new Date().toISOString(),
     });
