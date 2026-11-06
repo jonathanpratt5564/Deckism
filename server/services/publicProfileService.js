@@ -20,7 +20,10 @@ function httpError(message, status) {
   return error;
 }
 
-export function createPublicProfileService(database, { isOnline = () => false } = {}) {
+export function createPublicProfileService(
+  database,
+  { isOnline = () => false } = {},
+) {
   // Turn a storage path like "cosmetics/avatars/rin.png" into a URL the browser can load.
   function imageUrl(path) {
     const storagePath = (path ?? "").replace(/^cosmetics\//, "");
@@ -43,7 +46,8 @@ export function createPublicProfileService(database, { isOnline = () => false } 
         .order("hidden_mmr", { ascending: false })
         .order("id", { ascending: true })
         .limit(100);
-      if (error) throw new Error(`Could not load ranked leaderboard: ${error.message}`);
+      if (error)
+        throw new Error(`Could not load ranked leaderboard: ${error.message}`);
 
       return (players ?? []).map((player, index) => {
         const rank = getRankTier(player.ranked_points ?? 0);
@@ -75,26 +79,35 @@ export function createPublicProfileService(database, { isOnline = () => false } 
 
       const rows = data ?? [];
       const avatarIds = rows.map((row) => row.avatar_id).filter(Boolean);
-      const { data: cosmetics, error: cosmeticsError } = avatarIds.length === 0
-        ? { data: [], error: null }
-        : await database.from("cosmetics")
-          .select("id, name, rarity, image_path")
-          .in("id", avatarIds);
-      if (cosmeticsError) throw new Error(`Could not load player avatars: ${cosmeticsError.message}`);
+      const { data: cosmetics, error: cosmeticsError } =
+        avatarIds.length === 0
+          ? { data: [], error: null }
+          : await database
+              .from("cosmetics")
+              .select("id, name, rarity, image_path")
+              .in("id", avatarIds);
+      if (cosmeticsError)
+        throw new Error(
+          `Could not load player avatars: ${cosmeticsError.message}`,
+        );
       return rows.map((row) => {
         const isPrivate = !row.is_public;
-        const avatar = (cosmetics ?? []).find((cosmetic) => cosmetic.id === row.avatar_id);
+        const avatar = (cosmetics ?? []).find(
+          (cosmetic) => cosmetic.id === row.avatar_id,
+        );
         return {
           id: row.id,
           username: row.username,
           isPrivate,
           online: isPrivate ? null : isOnline(row.id),
-          avatar: avatar ? {
-            id: avatar.id,
-            name: avatar.name,
-            rarity: avatar.rarity ?? "common",
-            imageUrl: imageUrl(avatar.image_path),
-          } : null,
+          avatar: avatar
+            ? {
+                id: avatar.id,
+                name: avatar.name,
+                rarity: avatar.rarity ?? "common",
+                imageUrl: imageUrl(avatar.image_path),
+              }
+            : null,
         };
       });
     },
@@ -161,9 +174,10 @@ export function createPublicProfileService(database, { isOnline = () => false } 
         }),
       );
 
-      const rank = profile.ranked_games_played >= 5
-        ? getRankTier(profile.ranked_points ?? 0)
-        : null;
+      const rank =
+        profile.ranked_games_played >= 5
+          ? getRankTier(profile.ranked_points ?? 0)
+          : null;
       const { data: rankImage } = database.storage
         .from("rank")
         .getPublicUrl(rank?.image ?? "unranked.svg");
@@ -190,9 +204,14 @@ export function createPublicProfileService(database, { isOnline = () => false } 
         .from("match_results")
         .select("winner_id, loser_id")
         .or(`winner_id.eq.${profile.id},loser_id.eq.${profile.id}`);
-      if (matchesError) throw new Error(`Could not load player statistics: ${matchesError.message}`);
+      if (matchesError)
+        throw new Error(
+          `Could not load player statistics: ${matchesError.message}`,
+        );
       const matchesPlayed = (matches ?? []).length;
-      const wins = (matches ?? []).filter((match) => match.winner_id === profile.id).length;
+      const wins = (matches ?? []).filter(
+        (match) => match.winner_id === profile.id,
+      ).length;
 
       let favoriteDeck = null;
       if (profile.favorite_deck_id) {
@@ -202,7 +221,8 @@ export function createPublicProfileService(database, { isOnline = () => false } 
           .eq("id", profile.favorite_deck_id)
           .eq("user_id", profile.id)
           .maybeSingle();
-        if (error) throw new Error(`Could not load featured deck: ${error.message}`);
+        if (error)
+          throw new Error(`Could not load featured deck: ${error.message}`);
         favoriteDeck = data ?? null;
       }
 
@@ -210,13 +230,19 @@ export function createPublicProfileService(database, { isOnline = () => false } 
         id: profile.id,
         username: profile.username,
         description: profile.description ?? "",
-        rankedPoints: profile.ranked_games_played >= 5 ? (profile.ranked_points ?? 0) : null,
+        rankedPoints:
+          profile.ranked_games_played >= 5
+            ? (profile.ranked_points ?? 0)
+            : null,
         rank: {
           tier: rank?.tier ?? null,
           name: rank?.name ?? null,
           imageUrl: rankImage?.publicUrl ?? "",
           gamesPlayed: profile.ranked_games_played ?? 0,
-          placementGamesRemaining: Math.max(0, 5 - (profile.ranked_games_played ?? 0)),
+          placementGamesRemaining: Math.max(
+            0,
+            5 - (profile.ranked_games_played ?? 0),
+          ),
         },
         online: isOnline(profile.id),
         isPrivate: false,
@@ -224,12 +250,134 @@ export function createPublicProfileService(database, { isOnline = () => false } 
           matchesPlayed,
           wins,
           losses: matchesPlayed - wins,
-          winRate: matchesPlayed === 0 ? 0 : Math.round((wins / matchesPlayed) * 100),
+          winRate:
+            matchesPlayed === 0 ? 0 : Math.round((wins / matchesPlayed) * 100),
         },
         favoriteCardId: profile.favorite_card_id ?? null,
         favoriteDeck,
         ...equipped,
       };
+    },
+    // The player's finished matches, newest first, with what the match history
+    // list needs: the opponent (name, avatar, link to their profile), how the
+    // match ended, which of your decks you used, and ranked points won or lost.
+    async getMatchHistory(userId, limit = 20) {
+      const count = Math.min(
+        Math.max(Number.parseInt(limit, 10) || 20, 1),
+        100,
+      );
+      const { data: matches, error } = await database
+        .from("match_results")
+        .select(
+          "id, match_type, winner_id, loser_id, winner_deck_id, loser_deck_id, result_reason, completed_at",
+        )
+        .or(`winner_id.eq.${userId},loser_id.eq.${userId}`)
+        .order("completed_at", { ascending: false })
+        .limit(count);
+      if (error)
+        throw new Error(`Could not load match history: ${error.message}`);
+      const rows = matches ?? [];
+      if (rows.length === 0) return [];
+      const won = (row) => row.winner_id === userId;
+      const opponentIdOf = (row) => (won(row) ? row.loser_id : row.winner_id);
+      const yourDeckIdOf = (row) =>
+        won(row) ? row.winner_deck_id : row.loser_deck_id;
+      const unique = (values) => [...new Set(values.filter(Boolean))];
+      // Opponents (a deleted guest account simply won't be found).
+      const opponentIds = unique(rows.map(opponentIdOf));
+      const { data: opponents, error: opponentsError } = await database
+        .from("profiles")
+        .select("id, username, avatar_id")
+        .in("id", opponentIds);
+      if (opponentsError)
+        throw new Error(`Could not load opponents: ${opponentsError.message}`);
+      const opponentsById = new Map(
+        (opponents ?? []).map((opponent) => [opponent.id, opponent]),
+      );
+      // Opponent avatars.
+      const avatarIds = unique(
+        (opponents ?? []).map((opponent) => opponent.avatar_id),
+      );
+      const { data: avatars, error: avatarsError } =
+        avatarIds.length === 0
+          ? { data: [], error: null }
+          : await database
+              .from("cosmetics")
+              .select("id, image_path")
+              .in("id", avatarIds);
+      if (avatarsError)
+        throw new Error(
+          `Could not load opponent avatars: ${avatarsError.message}`,
+        );
+      const avatarPaths = new Map(
+        (avatars ?? []).map((avatar) => [avatar.id, avatar.image_path]),
+      );
+      // Names of the decks *you* used. Only your own decks are looked up, so
+      // other players' deck names stay private.
+      const deckIds = unique(rows.map(yourDeckIdOf));
+      const { data: decks, error: decksError } =
+        deckIds.length === 0
+          ? { data: [], error: null }
+          : await database
+              .from("decks")
+              .select("id, name")
+              .eq("user_id", userId)
+              .in("id", deckIds);
+      if (decksError)
+        throw new Error(`Could not load your decks: ${decksError.message}`);
+      const deckNames = new Map(
+        (decks ?? []).map((deck) => [deck.id, deck.name]),
+      );
+      // Ranked points won or lost in each ranked match.
+      const rankedIds = rows
+        .filter((row) => row.match_type === "ranked")
+        .map((row) => row.id);
+      const { data: ranked, error: rankedError } =
+        rankedIds.length === 0
+          ? { data: [], error: null }
+          : await database
+              .from("ranked_match_results")
+              .select("match_id, points_change, games_played")
+              .eq("player_id", userId)
+              .in("match_id", rankedIds);
+      if (rankedError)
+        throw new Error(
+          `Could not load ranked results: ${rankedError.message}`,
+        );
+      const rankedByMatch = new Map(
+        (ranked ?? []).map((result) => [result.match_id, result]),
+      );
+      return rows.map((row) => {
+        const opponent = opponentsById.get(opponentIdOf(row));
+        const rankedResult = rankedByMatch.get(row.id);
+        return {
+          id: row.id,
+          result: won(row) ? "win" : "loss",
+          matchType: row.match_type ?? "casual",
+          reason: row.result_reason ?? null,
+          playedAt: row.completed_at,
+          opponent: {
+            // null when the account no longer exists, so there's no profile to open.
+            id: opponent?.id ?? null,
+            username: opponent?.username ?? "Unknown player",
+            avatarUrl: opponent
+              ? imageUrl(avatarPaths.get(opponent.avatar_id))
+              : "",
+          },
+          yourDeck: deckNames.get(yourDeckIdOf(row)) ?? null,
+          // Placement matches (your first 5 ranked games) keep their points hidden,
+          // the same way the end-of-match screen does.
+          ranked: rankedResult
+            ? {
+                placement: rankedResult.games_played <= 5,
+                pointsChange:
+                  rankedResult.games_played <= 5
+                    ? null
+                    : rankedResult.points_change,
+              }
+            : null,
+        };
+      });
     },
   };
 }

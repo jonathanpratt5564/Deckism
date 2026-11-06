@@ -51,35 +51,43 @@ function matchResultRow(result) {
 async function saveMatchResult(result) {
   const { error } = await supabaseAdmin
     .from("match_results")
-    .upsert(matchResultRow(result), { onConflict: "id", ignoreDuplicates: true });
+    .upsert(matchResultRow(result), {
+      onConflict: "id",
+      ignoreDuplicates: true,
+    });
   if (error) throw new Error(`Could not save match result: ${error.message}`);
 }
 
 function matchStatistics(rows, userId, deckId) {
-  const matches = (rows ?? []).filter((row) =>
-    !deckId ||
-    (row.winner_id === userId && row.winner_deck_id === deckId) ||
-    (row.loser_id === userId && row.loser_deck_id === deckId),
+  const matches = (rows ?? []).filter(
+    (row) =>
+      !deckId ||
+      (row.winner_id === userId && row.winner_deck_id === deckId) ||
+      (row.loser_id === userId && row.loser_deck_id === deckId),
   );
   const wins = matches.filter((row) => row.winner_id === userId).length;
   const deckUsage = new Map();
   for (const row of rows ?? []) {
-    const playedDeckId = row.winner_id === userId
-      ? row.winner_deck_id
-      : row.loser_id === userId
-        ? row.loser_deck_id
-        : null;
+    const playedDeckId =
+      row.winner_id === userId
+        ? row.winner_deck_id
+        : row.loser_id === userId
+          ? row.loser_deck_id
+          : null;
     if (playedDeckId) {
       deckUsage.set(playedDeckId, (deckUsage.get(playedDeckId) ?? 0) + 1);
     }
   }
-  const mostUsedDeckId = [...deckUsage.entries()]
-    .sort(([, firstUses], [, secondUses]) => secondUses - firstUses)[0]?.[0] ?? null;
+  const mostUsedDeckId =
+    [...deckUsage.entries()].sort(
+      ([, firstUses], [, secondUses]) => secondUses - firstUses,
+    )[0]?.[0] ?? null;
   return {
     matchesPlayed: matches.length,
     wins,
     losses: matches.length - wins,
-    winRate: matches.length === 0 ? 0 : Math.round((wins / matches.length) * 100),
+    winRate:
+      matches.length === 0 ? 0 : Math.round((wins / matches.length) * 100),
     mostUsedDeckId,
   };
 }
@@ -87,7 +95,9 @@ function matchStatistics(rows, userId, deckId) {
 async function loadUserMatchResults(userId) {
   const { data, error } = await supabaseAdmin
     .from("match_results")
-    .select("id, match_type, winner_id, loser_id, winner_deck_id, loser_deck_id, result_reason, completed_at")
+    .select(
+      "id, match_type, winner_id, loser_id, winner_deck_id, loser_deck_id, result_reason, completed_at",
+    )
     .or(`winner_id.eq.${userId},loser_id.eq.${userId}`)
     .order("completed_at", { ascending: false });
   if (error) throw new Error(`Could not load match results: ${error.message}`);
@@ -171,8 +181,16 @@ app.get("/cosmetics/shop", requireAuth, async (req, res) => {
     res.json({ items: await cosmeticService.listShop(req.user.id) });
   } catch (error) {
     console.error("Could not load the cosmetic shop.", error);
-    if (error.message?.includes("cosmetics.price") || error.message?.includes("column cosmetics.price")) {
-      return res.status(503).json({ error: "The cosmetic shop database migration has not been applied. Apply Supabase migration 20261105_cosmetic_shop.sql." });
+    if (
+      error.message?.includes("cosmetics.price") ||
+      error.message?.includes("column cosmetics.price")
+    ) {
+      return res
+        .status(503)
+        .json({
+          error:
+            "The cosmetic shop database migration has not been applied. Apply Supabase migration 20261105_cosmetic_shop.sql.",
+        });
     }
     sendError(res, error, "Could not load the cosmetic shop.");
   }
@@ -221,7 +239,9 @@ app.post("/gacha/packs/:packId/open", requireAuth, async (req, res) => {
 });
 app.get("/users/search", requireAuth, async (req, res) => {
   try {
-    res.json({ players: await publicProfileService.searchPlayers(req.query.q) });
+    res.json({
+      players: await publicProfileService.searchPlayers(req.query.q),
+    });
   } catch (error) {
     sendError(res, error, "Could not search players.");
   }
@@ -230,7 +250,12 @@ app.get("/users/search", requireAuth, async (req, res) => {
 //Any player's public profile: name, description, and equipped cosmetics (no email)
 app.get("/users/:userId/profile", requireAuth, async (req, res) => {
   try {
-    res.json(await publicProfileService.getPublicProfile(req.params.userId, req.user.id));
+    res.json(
+      await publicProfileService.getPublicProfile(
+        req.params.userId,
+        req.user.id,
+      ),
+    );
   } catch (error) {
     sendError(res, error, "Could not load player profile.");
   }
@@ -270,28 +295,12 @@ app.patch("/profile", requireAuth, async (req, res) => {
 
 app.get("/profile/match-history", requireAuth, async (req, res) => {
   try {
-    const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 20, 1), 100);
-    const rows = (await loadUserMatchResults(req.user.id)).slice(0, limit);
-    const opponentIds = [...new Set(rows.map((row) =>
-      row.winner_id === req.user.id ? row.loser_id : row.winner_id,
-    ))];
-    const { data: opponents, error } = opponentIds.length === 0
-      ? { data: [], error: null }
-      : await supabaseAdmin.from("profiles").select("id, username").in("id", opponentIds);
-    if (error) throw new Error(`Could not load opponents: ${error.message}`);
-    const names = new Map((opponents ?? []).map((opponent) => [opponent.id, opponent.username]));
-    res.json({ matches: rows.map((row) => {
-      const opponentId = row.winner_id === req.user.id ? row.loser_id : row.winner_id;
-      return {
-        id: row.id,
-        opponent: names.get(opponentId) ?? "Unknown player",
-        opponentId,
-        result: row.winner_id === req.user.id ? "win" : "loss",
-        matchType: row.match_type,
-        reason: row.result_reason,
-        playedAt: row.completed_at,
-      };
-    }) });
+    res.json({
+      matches: await publicProfileService.getMatchHistory(
+        req.user.id,
+        req.query.limit,
+      ),
+    });
   } catch (error) {
     sendError(res, error, "Could not load match history.");
   }
@@ -299,9 +308,16 @@ app.get("/profile/match-history", requireAuth, async (req, res) => {
 
 app.get("/profile/statistics", requireAuth, async (req, res) => {
   try {
-    const deckId = typeof req.query.deckId === "string" ? req.query.deckId : null;
+    const deckId =
+      typeof req.query.deckId === "string" ? req.query.deckId : null;
     if (deckId) await deckService.getDeck(req.user.id, deckId);
-    res.json(matchStatistics(await loadUserMatchResults(req.user.id), req.user.id, deckId));
+    res.json(
+      matchStatistics(
+        await loadUserMatchResults(req.user.id),
+        req.user.id,
+        deckId,
+      ),
+    );
   } catch (error) {
     sendError(res, error, "Could not load statistics.");
   }
@@ -369,9 +385,14 @@ const matchService = new MatchService(
     }
 
     // Completed bracket matches eliminate one player and may create the next round.
-    void handleTournamentMatchChange(change, lobbyService, matchService).catch((error) => {
-      io.to(`lobby:${change.match.tournamentCode}`).emit("match:startFailed", { error: error.message });
-    });
+    void handleTournamentMatchChange(change, lobbyService, matchService).catch(
+      (error) => {
+        io.to(`lobby:${change.match.tournamentCode}`).emit(
+          "match:startFailed",
+          { error: error.message },
+        );
+      },
+    );
   },
   undefined,
   {
@@ -385,13 +406,17 @@ const matchService = new MatchService(
         .eq("id", userId)
         .single();
       if (error || !data) {
-        throw new Error(`Could not load ranked rating${error ? `: ${error.message}` : "."}`);
+        throw new Error(
+          `Could not load ranked rating${error ? `: ${error.message}` : "."}`,
+        );
       }
       return Number(data.hidden_mmr);
     },
-    onSearchFailed: (socketId, error) => io.to(socketId).emit("match:searchFailed", { error }),
+    onSearchFailed: (socketId, error) =>
+      io.to(socketId).emit("match:searchFailed", { error }),
     processGameAction,
-    applyRankedResult: (result) => applyRankedMatchResult(supabaseAdmin, result),
+    applyRankedResult: (result) =>
+      applyRankedMatchResult(supabaseAdmin, result),
     saveMatchResult,
   },
 ); //Create and process authoritative game state for each match.
@@ -402,11 +427,22 @@ app.get("/game-deck", requireAuth, (req, res) => {
 });
 app.put("/game-deck", requireAuth, async (req, res) => {
   try {
-    if (matchService.userMatch.has(req.user.id) || matchService.queuedUser.has(req.user.id) ||
-        matchService.startingUsers.has(req.user.id)) {
-      return res.status(409).json({ error: "Leave matchmaking or finish your match before changing decks." });
+    if (
+      matchService.userMatch.has(req.user.id) ||
+      matchService.queuedUser.has(req.user.id) ||
+      matchService.startingUsers.has(req.user.id)
+    ) {
+      return res
+        .status(409)
+        .json({
+          error:
+            "Leave matchmaking or finish your match before changing decks.",
+        });
     }
-    const selectedDeckId = await gameDeckService.select(req.user.id, req.body?.deckId);
+    const selectedDeckId = await gameDeckService.select(
+      req.user.id,
+      req.body?.deckId,
+    );
     res.json({ selectedDeckId });
   } catch (error) {
     sendError(res, error, "Could not select deck.");
@@ -496,15 +532,29 @@ io.on("connection", (socket) => {
           "Every player must be available before the tournament starts.",
         );
       }
-      if (lobby.hostId !== socket.user.id) throw new Error("Only the tournament host can start it.");
+      if (lobby.hostId !== socket.user.id)
+        throw new Error("Only the tournament host can start it.");
       const prepared = await matchService.preparePlayersForMatch(lobby.members);
       const current = lobbyService.getLobbyForUser(socket.user.id);
-      if (!current || current.code !== lobby.code || current.members.map((p) => p.id).join() !== lobby.members.map((p) => p.id).join()) {
+      if (
+        !current ||
+        current.code !== lobby.code ||
+        current.members.map((p) => p.id).join() !==
+          lobby.members.map((p) => p.id).join()
+      ) {
         throw new Error("The tournament roster changed. Try starting again.");
       }
-      if (current.members.some((player) => matchService.userMatch.has(player.id) ||
-          matchService.queuedUser.has(player.id) || matchService.startingUsers.has(player.id))) {
-        throw new Error("Every player must be available before the tournament starts.");
+      if (
+        current.members.some(
+          (player) =>
+            matchService.userMatch.has(player.id) ||
+            matchService.queuedUser.has(player.id) ||
+            matchService.startingUsers.has(player.id),
+        )
+      ) {
+        throw new Error(
+          "Every player must be available before the tournament starts.",
+        );
       }
       const decks = new Map(prepared.map((player) => [player.id, player.deck]));
       // Commit all first-round games synchronously after the whole roster passes validation.
@@ -730,7 +780,8 @@ io.on("connection", (socket) => {
       0,
       (onlineUserSocketCounts.get(socket.user.id) ?? 1) - 1,
     );
-    if (remainingConnections === 0) onlineUserSocketCounts.delete(socket.user.id);
+    if (remainingConnections === 0)
+      onlineUserSocketCounts.delete(socket.user.id);
     else onlineUserSocketCounts.set(socket.user.id, remainingConnections);
     if (socket.user.isGuest) {
       const remaining = Math.max(

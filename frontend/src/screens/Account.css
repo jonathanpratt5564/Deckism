@@ -238,18 +238,6 @@
   padding: 0;
   list-style: none;
 }
-.match-history-list li {
-  display: grid;
-  grid-template-columns: 3.8rem 1fr auto;
-  align-items: center;
-  gap: 0.8rem;
-  padding: 0.7rem 0.8rem;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  color: var(--text-2);
-  font-size: 0.78rem;
-  letter-spacing: 0.04rem;
-}
 .match-result {
   font: 0.78rem var(--font-display);
   letter-spacing: 0.06rem;

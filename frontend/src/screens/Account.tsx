@@ -5,6 +5,9 @@ import { apiFetch } from "../lib/api";
 import type { Deck } from "../../../shared/src/deck";
 import { cards, cardsById } from "../../../shared/src/cards/index";
 import { RANK_TIERS } from "../../../shared/src/rankTiers";
+import MatchHistory, {
+  type MatchHistoryItem,
+} from "../components/MatchHistory";
 import "./Account.css";
 
 //avatar cosmetic returned by the server
@@ -12,13 +15,6 @@ type AvatarCosmetic = {
   id: number | string;
   name: string;
   image_url: string;
-};
-
-type MatchHistoryItem = {
-  id: string;
-  opponent: string;
-  result: "win" | "loss";
-  playedAt: string;
 };
 
 type Statistics = {
@@ -30,11 +26,18 @@ type Statistics = {
 };
 
 function isStatistics(value: unknown): value is Statistics {
-  return typeof value === "object" && value !== null &&
-    "matchesPlayed" in value && typeof value.matchesPlayed === "number" &&
-    "wins" in value && typeof value.wins === "number" &&
-    "losses" in value && typeof value.losses === "number" &&
-    "winRate" in value && typeof value.winRate === "number";
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "matchesPlayed" in value &&
+    typeof value.matchesPlayed === "number" &&
+    "wins" in value &&
+    typeof value.wins === "number" &&
+    "losses" in value &&
+    typeof value.losses === "number" &&
+    "winRate" in value &&
+    typeof value.winRate === "number"
+  );
 }
 
 type ProfileResponse = {
@@ -49,7 +52,13 @@ type ProfileResponse = {
   favorite_card_id: string | null;
   favorite_deck_id: string | null;
   ranked_points: number | null;
-  rank: { tier: number | null; name: string | null; imageUrl: string; gamesPlayed: number; placementGamesRemaining: number };
+  rank: {
+    tier: number | null;
+    name: string | null;
+    imageUrl: string;
+    gamesPlayed: number;
+    placementGamesRemaining: number;
+  };
   is_public: boolean;
 };
 
@@ -79,7 +88,6 @@ function Account() {
   const [saveError, setSaveError] = useState("");
   const [decks, setDecks] = useState<Deck[]>([]);
   const [selectedDeckId, setSelectedDeckId] = useState("overall");
-  const [showAllMatches, setShowAllMatches] = useState(false);
   const [isProfilePublic, setIsProfilePublic] = useState(true);
   const [matchHistory, setMatchHistory] = useState<MatchHistoryItem[]>([]);
   const [statistics, setStatistics] = useState<Statistics | null>(null);
@@ -93,27 +101,34 @@ function Account() {
   const favoriteCard = favoriteCardId ? cardsById[favoriteCardId] : undefined;
   const favoriteDeck = decks.find((deck) => deck.id === favoriteDeckId);
   const mostUsedDeck = statistics?.mostUsedDeckId
-    ? decks.find((deck) => deck.id === statistics.mostUsedDeckId)?.name ?? "Unknown deck"
+    ? (decks.find((deck) => deck.id === statistics.mostUsedDeckId)?.name ??
+      "Unknown deck")
     : "No completed matches";
   const hasShowcase = favoriteCardId !== null || favoriteDeckId !== null;
   const rankTierFloor = rank?.tier ? (rank.tier - 1) * 100 : null;
-  const nextRankThreshold = rank?.tier && rank.tier < RANK_TIERS.length
-    ? rank.tier * 100
-    : null;
-  const pointsIntoTier = rankedPoints !== null && rankTierFloor !== null
-    ? Math.max(0, rankedPoints - rankTierFloor)
-    : null;
-  const nextRankName = rank?.tier && rank.tier < RANK_TIERS.length
-    ? RANK_TIERS[rank.tier].name
-    : null;
+  const nextRankThreshold =
+    rank?.tier && rank.tier < RANK_TIERS.length ? rank.tier * 100 : null;
+  const pointsIntoTier =
+    rankedPoints !== null && rankTierFloor !== null
+      ? Math.max(0, rankedPoints - rankTierFloor)
+      : null;
+  const nextRankName =
+    rank?.tier && rank.tier < RANK_TIERS.length
+      ? RANK_TIERS[rank.tier].name
+      : null;
   const featuredDeckCards = useMemo(() => {
     if (!favoriteDeck) return [];
-    const copies = favoriteDeck.cards.flatMap((entry) =>
-      Array.from({ length: entry.quantity }, () => entry.cardId),
-    ).filter((cardId) => cardsById[cardId]);
+    const copies = favoriteDeck.cards
+      .flatMap((entry) =>
+        Array.from({ length: entry.quantity }, () => entry.cardId),
+      )
+      .filter((cardId) => cardsById[cardId]);
     for (let index = copies.length - 1; index > 0; index -= 1) {
       const randomIndex = Math.floor(Math.random() * (index + 1));
-      [copies[index], copies[randomIndex]] = [copies[randomIndex], copies[index]];
+      [copies[index], copies[randomIndex]] = [
+        copies[randomIndex],
+        copies[index],
+      ];
     }
     return copies.slice(0, 3).map((cardId) => cardsById[cardId]);
   }, [favoriteDeck]);
@@ -189,12 +204,16 @@ function Account() {
     const controller = new AbortController();
     async function loadStatistics() {
       try {
-        const query = selectedDeckId === "overall" ? "" : `?deckId=${encodeURIComponent(selectedDeckId)}`;
+        const query =
+          selectedDeckId === "overall"
+            ? ""
+            : `?deckId=${encodeURIComponent(selectedDeckId)}`;
         const response = await apiFetch(`/profile/statistics${query}`, {
           signal: controller.signal,
         });
         const result: unknown = await response.json();
-        if (!controller.signal.aborted) setStatistics(isStatistics(result) ? result : null);
+        if (!controller.signal.aborted)
+          setStatistics(isStatistics(result) ? result : null);
       } catch {
         if (!controller.signal.aborted) setStatistics(null);
       }
@@ -311,7 +330,11 @@ function Account() {
       });
       setIsProfilePublic(nextVisibility);
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "Could not change profile visibility.");
+      setSaveError(
+        error instanceof Error
+          ? error.message
+          : "Could not change profile visibility.",
+      );
     } finally {
       setIsChangingVisibility(false);
     }
@@ -354,10 +377,15 @@ function Account() {
                         setSelectedAvatarId(avatar.id);
                       }}
                     >
-                      <img src={avatar.image_url} alt={`${avatar.name} avatar`} />
+                      <img
+                        src={avatar.image_url}
+                        alt={`${avatar.name} avatar`}
+                      />
                     </button>
                   ))}
-                  {availableAvatars.length === 0 && <p>No avatars available.</p>}
+                  {availableAvatars.length === 0 && (
+                    <p>No avatars available.</p>
+                  )}
                 </div>
               </fieldset>
             )}
@@ -391,9 +419,15 @@ function Account() {
             {rank && (
               <div
                 className="account-rank"
-                aria-label={rank.name ? `Rank: ${rank.name}` : `Unranked, ${rank.gamesPlayed} of 5 placement games played`}
+                aria-label={
+                  rank.name
+                    ? `Rank: ${rank.name}`
+                    : `Unranked, ${rank.gamesPlayed} of 5 placement games played`
+                }
               >
-                {rank.imageUrl && <img src={rank.imageUrl} alt={rank.name ? "" : "Unranked"} />}
+                {rank.imageUrl && (
+                  <img src={rank.imageUrl} alt={rank.name ? "" : "Unranked"} />
+                )}
                 <div className="account-rank-info">
                   {rank.name ? (
                     <>
@@ -401,11 +435,20 @@ function Account() {
                         <strong>{rank.name}</strong>
                         <small>Tier {rank.tier}</small>
                       </div>
-                      {rankedPoints !== null && nextRankThreshold !== null && pointsIntoTier !== null && nextRankName ? (
+                      {rankedPoints !== null &&
+                      nextRankThreshold !== null &&
+                      pointsIntoTier !== null &&
+                      nextRankName ? (
                         <div className="account-rank-progress">
                           <div className="account-rank-progress-labels">
-                            <small>{Math.max(0, nextRankThreshold - rankedPoints)} RP to {nextRankName}</small>
-                            <small>{rankedPoints.toLocaleString()} / {nextRankThreshold.toLocaleString()} RP</small>
+                            <small>
+                              {Math.max(0, nextRankThreshold - rankedPoints)} RP
+                              to {nextRankName}
+                            </small>
+                            <small>
+                              {rankedPoints.toLocaleString()} /{" "}
+                              {nextRankThreshold.toLocaleString()} RP
+                            </small>
                           </div>
                           <div
                             className="account-rank-progress-track"
@@ -415,11 +458,17 @@ function Account() {
                             aria-valuemax={100}
                             aria-valuenow={Math.min(100, pointsIntoTier)}
                           >
-                            <div style={{ width: `${Math.min(100, pointsIntoTier)}%` }} />
+                            <div
+                              style={{
+                                width: `${Math.min(100, pointsIntoTier)}%`,
+                              }}
+                            />
                           </div>
                         </div>
                       ) : rankedPoints !== null ? (
-                        <small>{rankedPoints.toLocaleString()} RP · Highest tier</small>
+                        <small>
+                          {rankedPoints.toLocaleString()} RP · Highest tier
+                        </small>
                       ) : null}
                     </>
                   ) : (
@@ -444,10 +493,17 @@ function Account() {
                   disabled={isChangingVisibility}
                   onClick={() => void changeProfileVisibility()}
                 >
-                  PROFILE: {isChangingVisibility ? "LOADING..." : isProfilePublic ? "PUBLIC" : "PRIVATE"}
+                  PROFILE:{" "}
+                  {isChangingVisibility
+                    ? "LOADING..."
+                    : isProfilePublic
+                      ? "PUBLIC"
+                      : "PRIVATE"}
                 </button>
                 <p className="profile-visibility-note">
-                  {isProfilePublic ? "Your profile can appear in player search." : "Your profile is hidden from other players."}
+                  {isProfilePublic
+                    ? "Your profile can appear in player search."
+                    : "Your profile is hidden from other players."}
                 </p>
                 {saveError && <p className="account-error">{saveError}</p>}
               </div>
@@ -481,22 +537,30 @@ function Account() {
                 <select
                   id="favorite-card"
                   value={draftFavoriteCardId}
-                  onChange={(event) => setDraftFavoriteCardId(event.target.value)}
+                  onChange={(event) =>
+                    setDraftFavoriteCardId(event.target.value)
+                  }
                 >
                   <option value="">No favorite card</option>
                   {cards.map((card) => (
-                    <option key={card.id} value={card.id}>{card.name}</option>
+                    <option key={card.id} value={card.id}>
+                      {card.name}
+                    </option>
                   ))}
                 </select>
                 <label htmlFor="favorite-deck">FAVORITE DECK</label>
                 <select
                   id="favorite-deck"
                   value={draftFavoriteDeckId}
-                  onChange={(event) => setDraftFavoriteDeckId(event.target.value)}
+                  onChange={(event) =>
+                    setDraftFavoriteDeckId(event.target.value)
+                  }
                 >
                   <option value="">No favorite deck</option>
                   {decks.map((deck) => (
-                    <option key={deck.id} value={deck.id}>{deck.name}</option>
+                    <option key={deck.id} value={deck.id}>
+                      {deck.name}
+                    </option>
                   ))}
                 </select>
                 {saveError && <p className="account-error">{saveError}</p>}
@@ -520,52 +584,67 @@ function Account() {
             )}
           </div>
         </section>
-        {hasShowcase && <section
-          className="account-display-case"
-          aria-label="Profile display case"
-        >
-          {selectedBanner && (
-            <img
-              className="banner-img"
-              src={selectedBanner.image_url}
-              alt=""
-              aria-hidden="true"
-            />
-          )}
-          <div className="favorite-card-area">
-            <div className="favorite-card-slot" aria-label="Favorite card slot">
-              {favoriteCard?.imageUrl ? (
-                <div className="favorite-card-content">
-                  <img src={favoriteCard.imageUrl} alt={favoriteCard.name} />
-                  <p className="favorite-card-name">{favoriteCard.name}</p>
-                </div>
-              ) : (
-                <span>{favoriteCard?.name ?? "No favorite card"}</span>
-              )}
-            </div>
-          </div>
-          <h2 className="showcase-title">SHOWCASE</h2>
-          <div className="favorite-deck-area">
-            <div className="favorite-deck-slot" aria-label="Favorite deck slot">
-              {featuredDeckCards.length > 0 ? (
-                <div className="favorite-deck-content">
-                  <div className="favorite-deck-cards" aria-label={`${favoriteDeck?.name} featured cards`}>
-                    {featuredDeckCards.map((card, index) => (
-                      card.imageUrl ? (
-                        <img key={`${card.id}-${index}`} src={card.imageUrl} alt={card.name} />
-                      ) : (
-                        <span key={`${card.id}-${index}`}>{card.name}</span>
-                      )
-                    ))}
+        {hasShowcase && (
+          <section
+            className="account-display-case"
+            aria-label="Profile display case"
+          >
+            {selectedBanner && (
+              <img
+                className="banner-img"
+                src={selectedBanner.image_url}
+                alt=""
+                aria-hidden="true"
+              />
+            )}
+            <div className="favorite-card-area">
+              <div
+                className="favorite-card-slot"
+                aria-label="Favorite card slot"
+              >
+                {favoriteCard?.imageUrl ? (
+                  <div className="favorite-card-content">
+                    <img src={favoriteCard.imageUrl} alt={favoriteCard.name} />
+                    <p className="favorite-card-name">{favoriteCard.name}</p>
                   </div>
-                  <p className="favorite-deck-name">{favoriteDeck?.name}</p>
-                </div>
-              ) : (
-                favoriteDeck?.name ?? "No favorite deck"
-              )}
+                ) : (
+                  <span>{favoriteCard?.name ?? "No favorite card"}</span>
+                )}
+              </div>
             </div>
-          </div>
-        </section>}
+            <h2 className="showcase-title">SHOWCASE</h2>
+            <div className="favorite-deck-area">
+              <div
+                className="favorite-deck-slot"
+                aria-label="Favorite deck slot"
+              >
+                {featuredDeckCards.length > 0 ? (
+                  <div className="favorite-deck-content">
+                    <div
+                      className="favorite-deck-cards"
+                      aria-label={`${favoriteDeck?.name} featured cards`}
+                    >
+                      {featuredDeckCards.map((card, index) =>
+                        card.imageUrl ? (
+                          <img
+                            key={`${card.id}-${index}`}
+                            src={card.imageUrl}
+                            alt={card.name}
+                          />
+                        ) : (
+                          <span key={`${card.id}-${index}`}>{card.name}</span>
+                        ),
+                      )}
+                    </div>
+                    <p className="favorite-deck-name">{favoriteDeck?.name}</p>
+                  </div>
+                ) : (
+                  (favoriteDeck?.name ?? "No favorite deck")
+                )}
+              </div>
+            </div>
+          </section>
+        )}
         <section
           className="account-statistics"
           aria-labelledby="statistics-title"
@@ -614,34 +693,8 @@ function Account() {
           className="account-match-history"
           aria-labelledby="match-history-title"
         >
-          <h2 id="match-history-title">
-            MATCH HISTORY
-          </h2>
-          <ol className="match-history-list">
-            {matchHistory
-              .slice(0, showAllMatches ? undefined : 3)
-              .map((match) => (
-                <li key={match.id}>
-                  <span className={`match-result ${match.result}`}>
-                    {match.result}
-                  </span>
-                  <span>VS {match.opponent}</span>
-                  <time dateTime={match.playedAt}>
-                    {new Date(match.playedAt).toLocaleDateString()}
-                  </time>
-                </li>
-              ))}
-            {matchHistory.length === 0 && <li>No completed matches yet.</li>}
-          </ol>
-          {matchHistory.length > 3 && (
-            <button
-              className="match-history-toggle"
-              type="button"
-              onClick={() => setShowAllMatches((current) => !current)}
-            >
-              {showAllMatches ? "SHOW LESS" : "SHOW MORE"}
-            </button>
-          )}
+          <h2 id="match-history-title">MATCH HISTORY</h2>
+          <MatchHistory matches={matchHistory} />
         </section>
       </div>
       <button className="account-home" onClick={() => navigate("/")}>
