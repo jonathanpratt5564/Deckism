@@ -747,7 +747,7 @@ io.on("connection", (socket) => {
   });
 });
 
-async function startServer() {
+async function initializeGuestAccounts() {
   try {
     // Mark guests left online by a prior process as offline after a restart.
     await guestAccountCleanup.markUntrackedGuestsOffline();
@@ -755,11 +755,15 @@ async function startServer() {
   } catch (error) {
     console.error("Could not initialize guest account cleanup:", error);
   }
+}
 
+function startServer() {
   const port = Number(process.env.PORT) || 3000;
   server.listen(port, "0.0.0.0", () => {
     console.log(`listening on port ${port}`);
   });
+  // Keep remote guest cleanup from delaying Render's server readiness.
+  void initializeGuestAccounts();
 }
 
 void startServer();

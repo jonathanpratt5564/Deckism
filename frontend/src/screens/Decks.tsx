@@ -1,3 +1,4 @@
+import { jjkBlueSukunaStarterDeck } from "../../../shared/src/starterDecks/jjkBlueSukunaStarterDeck";
 import { getDeckStatus } from "../../../shared/src/savedDeck";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
@@ -138,6 +139,14 @@ function Decks() {
       <p>Create a named draft. Your decks are saved to your account.</p>
       {!loading && !loadError && <p>{decks.length} / {MAX_DECKS} decks</p>}
       {atCapacity && <p>Deck capacity reached. You can still rename existing decks.</p>}
+      <ul className="deck-list" aria-label="Built-in decks">
+        <li>
+          <h2>{jjkBlueSukunaStarterDeck.name}</h2>
+          <p>Built-in starter deck - always available for gameplay.</p>
+          <p>{jjkBlueSukunaStarterDeck.cards.reduce((total, card) => total + card.quantity, 0)} cards, {jjkBlueSukunaStarterDeck.apCardIds.length} AP cards - {getDeckStatus(jjkBlueSukunaStarterDeck)}</p>
+          <Link className="deck-edit-link" to="/lobbies">Choose a gameplay deck</Link>
+        </li>
+      </ul>
       <form className="deck-create-form" onSubmit={createDeck}>
         <label htmlFor="deck-name">Deck name</label>
         <input id="deck-name" value={name} maxLength={50} required

@@ -1,3 +1,4 @@
+import { jjkBlueSukunaStarterDeck } from "../../../shared/src/starterDecks/jjkBlueSukunaStarterDeck";
 import { useEffect, useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { getDeckStatus, getPlayableDeckErrors, type SavedDeck } from "../../../shared/src/savedDeck";
@@ -9,7 +10,7 @@ export default function DeckSelector({ disabled = false, onReady }: {
   onReady: (ready: boolean) => void;
 }) {
   const id = useId();
-  const [decks, setDecks] = useState<SavedDeck[]>([]);
+  const [decks, setDecks] = useState<(SavedDeck | typeof jjkBlueSukunaStarterDeck)[]>([jjkBlueSukunaStarterDeck]);
   const [selected, setSelected] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -24,8 +25,9 @@ export default function DeckSelector({ disabled = false, onReady }: {
       apiFetch("/game-deck", { signal: controller.signal }).then((res) => res.json()),
     ]).then(([list, selection]: [{ decks: SavedDeck[] }, { selectedDeckId: string | null }]) => {
       if (controller.signal.aborted) return;
-      setDecks(list.decks);
-      const selectedDeck = list.decks.find((deck) => deck.id === selection.selectedDeckId);
+      const availableDecks = [jjkBlueSukunaStarterDeck, ...list.decks];
+      setDecks(availableDecks);
+      const selectedDeck = availableDecks.find((deck) => deck.id === selection.selectedDeckId);
       const ready = !!selectedDeck && getPlayableDeckErrors(selectedDeck).length === 0;
       setSelected(ready ? selectedDeck.id : "");
       onReady(ready);
@@ -62,7 +64,7 @@ export default function DeckSelector({ disabled = false, onReady }: {
         <option value="" disabled>{loading ? "Loading decks..." : "Select a complete deck"}</option>
         {decks.map((deck) => (
           <option key={deck.id} value={deck.id} disabled={getPlayableDeckErrors(deck).length > 0}>
-            {deck.name} - {getDeckStatus(deck)}
+            {deck.name}{deck.id === jjkBlueSukunaStarterDeck.id ? "" : ` - ${getDeckStatus(deck)}`}
           </option>
         ))}
       </select>
