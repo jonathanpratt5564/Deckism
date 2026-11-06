@@ -4,6 +4,7 @@ import { supabase } from "../lib/supabase";
 import { apiFetch } from "../lib/api";
 import type { Deck } from "../../../shared/src/deck";
 import { cards, cardsById } from "../../../shared/src/cards/index";
+import { RANK_TIERS } from "../../../shared/src/rankTiers";
 import "./Account.css";
 
 //avatar cosmetic returned by the server
@@ -83,6 +84,7 @@ function Account() {
   const [matchHistory, setMatchHistory] = useState<MatchHistoryItem[]>([]);
   const [statistics, setStatistics] = useState<Statistics | null>(null);
   const [rank, setRank] = useState<ProfileResponse["rank"] | null>(null);
+  const [rankedPoints, setRankedPoints] = useState<number | null>(null);
   const viewingDeckStatistics = selectedDeckId !== "overall";
   const [favoriteCardId, setFavoriteCardId] = useState<string | null>(null);
   const [favoriteDeckId, setFavoriteDeckId] = useState<string | null>(null);
@@ -94,6 +96,16 @@ function Account() {
     ? decks.find((deck) => deck.id === statistics.mostUsedDeckId)?.name ?? "Unknown deck"
     : "No completed matches";
   const hasShowcase = favoriteCardId !== null || favoriteDeckId !== null;
+  const rankTierFloor = rank?.tier ? (rank.tier - 1) * 100 : null;
+  const nextRankThreshold = rank?.tier && rank.tier < RANK_TIERS.length
+    ? rank.tier * 100
+    : null;
+  const pointsIntoTier = rankedPoints !== null && rankTierFloor !== null
+    ? Math.max(0, rankedPoints - rankTierFloor)
+    : null;
+  const nextRankName = rank?.tier && rank.tier < RANK_TIERS.length
+    ? RANK_TIERS[rank.tier].name
+    : null;
   const featuredDeckCards = useMemo(() => {
     if (!favoriteDeck) return [];
     const copies = favoriteDeck.cards.flatMap((entry) =>
@@ -137,6 +149,7 @@ function Account() {
         setSelectedBanner(profile.banner);
         setSavedBanner(profile.banner);
         setRank(profile.rank ?? null);
+        setRankedPoints(profile.ranked_points ?? null);
         setIsProfilePublic(profile.is_public !== false);
         setFavoriteCardId(profile.favorite_card_id ?? null);
         setFavoriteDeckId(profile.favorite_deck_id ?? null);
@@ -375,6 +388,46 @@ function Account() {
             <p className="account-subtitle">
               {description || "No profile description yet."}
             </p>
+            {rank && (
+              <div
+                className="account-rank"
+                aria-label={rank.name ? `Rank: ${rank.name}` : `Unranked, ${rank.gamesPlayed} of 5 placement games played`}
+              >
+                {rank.imageUrl && <img src={rank.imageUrl} alt={rank.name ? "" : "Unranked"} />}
+                <div className="account-rank-info">
+                  {rank.name ? (
+                    <>
+                      <div className="account-rank-title">
+                        <strong>{rank.name}</strong>
+                        <small>Tier {rank.tier}</small>
+                      </div>
+                      {rankedPoints !== null && nextRankThreshold !== null && pointsIntoTier !== null && nextRankName ? (
+                        <div className="account-rank-progress">
+                          <div className="account-rank-progress-labels">
+                            <small>{Math.max(0, nextRankThreshold - rankedPoints)} RP to {nextRankName}</small>
+                            <small>{rankedPoints.toLocaleString()} / {nextRankThreshold.toLocaleString()} RP</small>
+                          </div>
+                          <div
+                            className="account-rank-progress-track"
+                            role="progressbar"
+                            aria-label={`Progress to ${nextRankName}`}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={Math.min(100, pointsIntoTier)}
+                          >
+                            <div style={{ width: `${Math.min(100, pointsIntoTier)}%` }} />
+                          </div>
+                        </div>
+                      ) : rankedPoints !== null ? (
+                        <small>{rankedPoints.toLocaleString()} RP · Highest tier</small>
+                      ) : null}
+                    </>
+                  ) : (
+                    <small>{rank.gamesPlayed}/5 placement games</small>
+                  )}
+                </div>
+              </div>
+            )}
             {!isEditing && (
               <div className="account-profile-tools">
                 <button
@@ -542,19 +595,6 @@ function Account() {
             <div>
               <dt>WIN RATE</dt>
               <dd>{statistics ? `${statistics.winRate}%` : "—"}</dd>
-            </div>
-            <div>
-              <dt>RANK</dt>
-              <dd>
-                {rank ? (
-                  <div className="account-rank" aria-label={rank.name ? `Rank: ${rank.name}` : `Unranked, ${rank.gamesPlayed} of 5 placement games played`}>
-                    {rank.imageUrl && <img src={rank.imageUrl} alt={rank.name ? "" : "Unranked"} />}
-                    <div>
-                      {rank.name ? <><strong>{rank.name}</strong><small>Tier {rank.tier}</small></> : <small>{rank.gamesPlayed}/5 placement games</small>}
-                    </div>
-                  </div>
-                ) : "—"}
-              </dd>
             </div>
             <div>
               <dt>WINS</dt>
