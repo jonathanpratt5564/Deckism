@@ -15,6 +15,24 @@ export type Cosmetic = {
   acquiredAt?: string | null;
 };
 
+export type ShopCosmetic = Cosmetic & { price: number; owned: boolean };
+
+export async function fetchShopCosmetics(): Promise<ShopCosmetic[]> {
+  const response = await apiFetch("/cosmetics/shop", { cache: "no-store" });
+  const body: { items?: ShopCosmetic[] } = await response.json();
+  return body.items ?? [];
+}
+
+export async function purchaseCosmetic(cosmeticId: string): Promise<number> {
+  const response = await apiFetch("/cosmetics/purchase", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cosmeticId }),
+  });
+  const body: { pointsBalance: number } = await response.json();
+  return body.pointsBalance;
+}
+
 export type Inventory = {
   items: Cosmetic[];
   equipped: Record<CosmeticType, string | null>;

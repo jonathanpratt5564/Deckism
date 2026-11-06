@@ -62,4 +62,25 @@ describe("gameplay deck selection", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Deck was changed to a draft.");
     expect(onReady).toHaveBeenLastCalledWith(false);
   });
+  it.each([0, 10])("always offers the starter when the account has %i saved decks", async (count) => {
+    request.mockResolvedValueOnce(response({ decks: Array.from({ length: count }, (_, index) => ({ ...draft, id: `draft-${index}` })) }))
+      .mockResolvedValueOnce(response({ selectedDeckId: null }))
+      .mockResolvedValueOnce(response({ selectedDeckId: jjkBlueSukunaStarterDeck.id }));
+    const onReady = mount();
+    expect(await screen.findByRole("option", { name: "Blue JJK Starter Deck", exact: true })).toBeEnabled();
+    await userEvent.setup().selectOptions(screen.getByRole("combobox"), jjkBlueSukunaStarterDeck.id);
+    expect(request).toHaveBeenLastCalledWith("/game-deck", expect.objectContaining({
+      body: JSON.stringify({ deckId: jjkBlueSukunaStarterDeck.id }),
+    }));
+    expect(onReady).toHaveBeenLastCalledWith(true);
+  });
+
+  it("restores a selected starter deck", async () => {
+    load(jjkBlueSukunaStarterDeck.id);
+    const onReady = mount();
+    await screen.findByRole("option", { name: "Ready - Complete" });
+    expect(screen.getByRole("combobox")).toHaveValue(jjkBlueSukunaStarterDeck.id);
+    expect(onReady).toHaveBeenLastCalledWith(true);
+  });
+
 });

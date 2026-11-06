@@ -71,6 +71,7 @@ Draft, Invalid, and Complete decks, and keeps every deck available for editing.
 The server reloads selected decks using authenticated owner IDs before public,
 private, tournament, and rematch games. Queue entry also checks eligibility;
 match creation checks again in case a waiting deck was edited or deleted.
-Gameplay uses those saved contents, with no automatic starter-deck fallback.
+Gameplay uses those saved contents, with no automatic starter-deck fallback. The built-in Blue JJK Starter Deck is
+always an explicit selection option and does not consume a saved-deck slot.
 First-round tournament decks are loaded for the entire roster before locking
 the bracket. Later rounds revalidate through the same match-start path.

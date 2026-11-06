@@ -165,6 +165,27 @@ app.get("/cosmetics", requireAuth, async (req, res) => {
   }
 });
 
+app.get("/cosmetics/shop", requireAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    res.json({ items: await cosmeticService.listShop(req.user.id) });
+  } catch (error) {
+    console.error("Could not load the cosmetic shop.", error);
+    if (error.message?.includes("cosmetics.price") || error.message?.includes("column cosmetics.price")) {
+      return res.status(503).json({ error: "The cosmetic shop database migration has not been applied. Apply Supabase migration 20261105_cosmetic_shop.sql." });
+    }
+    sendError(res, error, "Could not load the cosmetic shop.");
+  }
+});
+
+app.post("/cosmetics/purchase", requireAuth, async (req, res) => {
+  try {
+    res.json(await cosmeticService.purchase(req.user.id, req.body?.cosmeticId));
+  } catch (error) {
+    sendError(res, error, "Could not purchase cosmetic.");
+  }
+});
+
 //Equip an owned cosmetic: { type: "avatar" | "banner" | "board" | "card_back", cosmeticId }
 app.post("/cosmetics/equip", requireAuth, async (req, res) => {
   try {

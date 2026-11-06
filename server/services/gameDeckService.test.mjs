@@ -109,4 +109,18 @@ describe("saved decks for authoritative gameplay", () => {
     expect(await search).toMatchObject({ cancelled: true, queued: false });
     expect(matches.queuedUser.size).toBe(0);
   });
+  it("lets every player select the built-in starter without a saved deck and validates it at match start", async () => {
+    const { decks, deckService, selection, matches, players } = setup();
+    decks.clear();
+    for (const player of players) {
+      expect(await selection.select(player.id, jjkBlueSukunaStarterDeck.id)).toBe(jjkBlueSukunaStarterDeck.id);
+    }
+    const loaded = await selection.loadPlayerDeck("one");
+    expect(loaded.name).toBe("Blue JJK Starter Deck");
+    loaded.cards[0].quantity = 99;
+    expect((await selection.loadPlayerDeck("two")).cards[0].quantity).toBe(4);
+    expect((await matches.startMatchForPlayers(players)).status).toBe("ready");
+    expect(deckService.getDeck).not.toHaveBeenCalled();
+  });
+
 });
