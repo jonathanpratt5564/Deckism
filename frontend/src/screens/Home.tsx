@@ -16,15 +16,19 @@ const menuItems = [
 
 function Home({ onLogout } : {onLogout: () => void}) {
     const navigate = useNavigate();
-    const [showSplash, setShowSplash] = useState(true);
+    const [showSplash, setShowSplash] = useState(
+        () => sessionStorage.getItem("deckism-splash-seen") !== "true",
+    );
     const [activeItem, setActiveItem] = useState(0);
     const [pointsBalance, setPointsBalance] = useState<number | null>(null);
     const activeMenuItem = menuItems[activeItem];
 
     useEffect(() => {
+        if (!showSplash) return;
         const timer = setTimeout(() => setShowSplash(false), 2400);
+        sessionStorage.setItem("deckism-splash-seen", "true");
         return () => clearTimeout(timer);
-    }, []);
+    }, [showSplash]);
     useEffect(() => {
         let current = true;
         fetchPointsBalance()
@@ -55,6 +59,7 @@ function Home({ onLogout } : {onLogout: () => void}) {
                             onMouseEnter={() => setActiveItem(index)}
                             onClick={() => {
                                 if (item.label ==="LOG OUT") {
+                                    sessionStorage.removeItem("deckism-splash-seen");
                                     onLogout();
                                     return;
                                 }

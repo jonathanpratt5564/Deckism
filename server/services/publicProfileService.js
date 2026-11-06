@@ -19,7 +19,7 @@ function httpError(message, status) {
   return error;
 }
 
-export function createPublicProfileService(database) {
+export function createPublicProfileService(database, { isOnline = () => false } = {}) {
   // Turn a storage path like "cosmetics/avatars/rin.png" into a URL the browser can load.
   function imageUrl(path) {
     const storagePath = (path ?? "").replace(/^cosmetics\//, "");
@@ -31,6 +31,43 @@ export function createPublicProfileService(database) {
   }
 
   return {
+    async searchPlayers(query) {
+      const term = typeof query === "string" ? query.trim() : "";
+      if (term.length < 2) return [];
+      const { data, error } = await database
+        .from("profiles")
+        .select("id, username, avatar_id, is_public")
+        .ilike("username", `%${term}%`)
+        .order("username", { ascending: true })
+        .limit(20);
+      if (error) throw new Error(`Could not search players: ${error.message}`);
+
+      const rows = data ?? [];
+      const avatarIds = rows.map((row) => row.avatar_id).filter(Boolean);
+      const { data: cosmetics, error: cosmeticsError } = avatarIds.length === 0
+        ? { data: [], error: null }
+        : await database.from("cosmetics")
+          .select("id, name, rarity, image_path")
+          .in("id", avatarIds);
+      if (cosmeticsError) throw new Error(`Could not load player avatars: ${cosmeticsError.message}`);
+      return rows.map((row) => {
+        const isPrivate = !row.is_public;
+        const avatar = (cosmetics ?? []).find((cosmetic) => cosmetic.id === row.avatar_id);
+        return {
+          id: row.id,
+          username: row.username,
+          isPrivate,
+          online: isPrivate ? null : isOnline(row.id),
+          avatar: avatar ? {
+            id: avatar.id,
+            name: avatar.name,
+            rarity: avatar.rarity ?? "common",
+            imageUrl: imageUrl(avatar.image_path),
+          } : null,
+        };
+      });
+    },
+
     // Only public fields are returned: never email or anything account-related.
     async getPublicProfile(userId, viewerId) {
       if (typeof userId !== "string" || !UUID_PATTERN.test(userId)) {
@@ -45,6 +82,8 @@ export function createPublicProfileService(database) {
             "username",
             "description",
             "is_public",
+            "favorite_card_id",
+            "favorite_deck_id",
             ...EQUIPPED_SLOTS.map(([, column]) => column),
           ].join(", "),
         )
@@ -53,9 +92,7 @@ export function createPublicProfileService(database) {
       if (profileError)
         throw new Error(`Could not load profile: ${profileError.message}`);
       if (!profile) throw httpError("Player not found.", 404);
-      if (!profile.is_public && profile.id !== viewerId) {
-        throw httpError("This profile is private.", 403);
-      }
+      const isPrivate = !profile.is_public && profile.id !== viewerId;
 
       // Look up all equipped cosmetics in one query.
       const equippedIds = EQUIPPED_SLOTS.map(
@@ -91,10 +128,59 @@ export function createPublicProfileService(database) {
         }),
       );
 
+      // A private profile can be opened from an existing link, but only its
+      // basic identity and avatar are visible to another player.
+      if (isPrivate) {
+        return {
+          id: profile.id,
+          username: profile.username,
+          description: profile.description ?? "",
+          online: null,
+          isPrivate: true,
+          statistics: null,
+          favoriteCardId: null,
+          favoriteDeck: null,
+          avatar: equipped.avatar,
+          banner: null,
+          board: null,
+          cardBack: null,
+        };
+      }
+
+      const { data: matches, error: matchesError } = await database
+        .from("match_results")
+        .select("winner_id, loser_id")
+        .or(`winner_id.eq.${profile.id},loser_id.eq.${profile.id}`);
+      if (matchesError) throw new Error(`Could not load player statistics: ${matchesError.message}`);
+      const matchesPlayed = (matches ?? []).length;
+      const wins = (matches ?? []).filter((match) => match.winner_id === profile.id).length;
+
+      let favoriteDeck = null;
+      if (profile.favorite_deck_id) {
+        const { data, error } = await database
+          .from("decks")
+          .select("id, name, cards")
+          .eq("id", profile.favorite_deck_id)
+          .eq("user_id", profile.id)
+          .maybeSingle();
+        if (error) throw new Error(`Could not load featured deck: ${error.message}`);
+        favoriteDeck = data ?? null;
+      }
+
       return {
         id: profile.id,
         username: profile.username,
         description: profile.description ?? "",
+        online: isOnline(profile.id),
+        isPrivate: false,
+        statistics: {
+          matchesPlayed,
+          wins,
+          losses: matchesPlayed - wins,
+          winRate: matchesPlayed === 0 ? 0 : Math.round((wins / matchesPlayed) * 100),
+        },
+        favoriteCardId: profile.favorite_card_id ?? null,
+        favoriteDeck,
         ...equipped,
       };
     },

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -73,8 +73,27 @@ describe("Account profile customization", () => {
     expect(await screen.findByRole("heading", { name: "CardMaster" })).toBeInTheDocument();
     expect(screen.getByText("Building a new deck.")).toBeInTheDocument();
     expect(screen.getByAltText("Profile avatar")).toHaveAttribute("src", avatars[1].image_url);
-    expect(screen.getByLabelText("Profile display case").querySelector("img"))
-      .toHaveAttribute("src", banners[1].image_url);
+    expect(screen.queryByLabelText("Profile display case")).not.toBeInTheDocument();
+  });
+
+  it("lets a user select an owned avatar while editing their profile", async () => {
+    apiFetchMock.mockResolvedValue(profileResponse({
+      username: "CardMaster",
+      description: "Building a new deck.",
+      avatarId: "avatar-default",
+      bannerId: "banner-default",
+    }));
+    const user = userEvent.setup();
+
+    renderAccount();
+
+    await user.click(await screen.findByRole("button", { name: "EDIT PROFILE" }));
+    const avatarPicker = screen.getByRole("group", { name: "Choose an avatar" });
+    await user.click(within(avatarPicker).getByRole("button", { name: "Red avatar" }));
+
+    expect(screen.getByAltText("Profile avatar")).toHaveAttribute("src", avatars[1].image_url);
+    expect(within(avatarPicker).getByRole("button", { name: "Red avatar" }))
+      .toHaveAttribute("aria-pressed", "true");
   });
 
   it("lists saved decks as selectable statistic views", async () => {
@@ -208,7 +227,6 @@ describe("Account profile customization", () => {
     expect(await screen.findByRole("heading", { name: "BannerAce" })).toBeInTheDocument();
     expect(screen.getByText("A saved profile.")).toBeInTheDocument();
     expect(screen.getByAltText("Profile avatar")).toHaveAttribute("src", avatars[0].image_url);
-    expect(screen.getByLabelText("Profile display case").querySelector("img"))
-      .toHaveAttribute("src", banners[0].image_url);
+    expect(screen.queryByLabelText("Profile display case")).not.toBeInTheDocument();
   });
 });

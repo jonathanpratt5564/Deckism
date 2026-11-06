@@ -70,6 +70,7 @@ function Account() {
   );
   const [savedBanner, setSavedBanner] = useState<AvatarCosmetic | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isProfileLoading, setIsProfileLoading] = useState(true);
   const [isChangingVisibility, setIsChangingVisibility] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [decks, setDecks] = useState<Deck[]>([]);
@@ -85,6 +86,7 @@ function Account() {
   const [draftFavoriteDeckId, setDraftFavoriteDeckId] = useState("");
   const favoriteCard = favoriteCardId ? cardsById[favoriteCardId] : undefined;
   const favoriteDeck = decks.find((deck) => deck.id === favoriteDeckId);
+  const hasShowcase = favoriteCardId !== null || favoriteDeckId !== null;
   const featuredDeckCards = useMemo(() => {
     if (!favoriteDeck) return [];
     const copies = favoriteDeck.cards.flatMap((entry) =>
@@ -134,6 +136,8 @@ function Account() {
         setDraftFavoriteDeckId(profile.favorite_deck_id ?? "");
       } catch (error) {
         console.error("Could not load account profile:", error);
+      } finally {
+        if (isCurrent) setIsProfileLoading(false);
       }
     }
 
@@ -258,6 +262,14 @@ function Account() {
     setIsEditing(false);
   }
 
+  if (isProfileLoading) {
+    return (
+      <main className="account-screen">
+        <p className="account-profile-loading">Loading profile...</p>
+      </main>
+    );
+  }
+
   async function changeProfileVisibility() {
     const nextVisibility = !isProfilePublic;
     setIsChangingVisibility(true);
@@ -305,6 +317,29 @@ function Account() {
                 <div className="avatar-placeholder" />
               )}
             </div>
+            {isEditing && (
+              <fieldset className="avatar-picker" aria-label="Choose an avatar">
+                <legend>AVATAR</legend>
+                <div className="avatar-options">
+                  {availableAvatars.map((avatar) => (
+                    <button
+                      key={avatar.id}
+                      className={`avatar-option${selectedAvatarId === avatar.id ? " selected" : ""}`}
+                      type="button"
+                      aria-pressed={selectedAvatarId === avatar.id}
+                      title={avatar.name}
+                      onClick={() => {
+                        setSelectedAvatar(avatar.image_url);
+                        setSelectedAvatarId(avatar.id);
+                      }}
+                    >
+                      <img src={avatar.image_url} alt={`${avatar.name} avatar`} />
+                    </button>
+                  ))}
+                  {availableAvatars.length === 0 && <p>No avatars available.</p>}
+                </div>
+              </fieldset>
+            )}
             <p
               className="account-email"
               title="Email addresses cannot be changed"
@@ -424,7 +459,7 @@ function Account() {
             )}
           </div>
         </section>
-        <section
+        {hasShowcase && <section
           className="account-display-case"
           aria-label="Profile display case"
         >
@@ -469,7 +504,7 @@ function Account() {
               )}
             </div>
           </div>
-        </section>
+        </section>}
         <section
           className="account-statistics"
           aria-labelledby="statistics-title"
