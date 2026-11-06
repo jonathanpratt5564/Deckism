@@ -1,0 +1,241 @@
+/* Match summary page. Uses the profile page frame from Account.css. */
+.match-summary {
+  width: min(960px, 100%);
+}
+.summary-back {
+  justify-self: start;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-2);
+  background: transparent;
+  font: 0.72rem var(--font-display);
+  letter-spacing: 0.08rem;
+  cursor: pointer;
+}
+.summary-back:hover {
+  border-color: var(--red);
+  color: #fff;
+}
+.summary-loading {
+  color: var(--text-2);
+  font: 1rem/1 var(--font-display);
+  letter-spacing: 0.08rem;
+  text-align: center;
+}
+.summary-error {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 2rem 1.25rem;
+  border: 1px solid var(--red);
+  border-radius: 14px;
+  background: var(--bg-1);
+  text-align: center;
+}
+.summary-error h1 {
+  margin: 0;
+  font: 1.4rem var(--font-display);
+  letter-spacing: 0.15rem;
+}
+.summary-error p {
+  margin: 0;
+  color: var(--text-2);
+}
+.summary-error .summary-back {
+  justify-self: center;
+}
+/* ---------- Outcome ---------- */
+.summary-outcome,
+.summary-player,
+.summary-decks {
+  box-sizing: border-box;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-1);
+}
+.summary-kicker {
+  color: var(--red);
+  font: 0.7rem var(--font-display);
+  letter-spacing: 0.2rem;
+}
+.summary-outcome h1 {
+  margin: 0.25rem 0 0.2rem;
+  font: 700 clamp(1.8rem, 6vw, 2.4rem) var(--font-display);
+  letter-spacing: 0.3rem;
+}
+.summary-outcome h1.win {
+  color: #7adf9b;
+}
+.summary-outcome h1.loss {
+  color: var(--red-hover);
+}
+.summary-ending {
+  margin: 0 0 1rem;
+  color: var(--text-1);
+}
+.summary-facts,
+.summary-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+.summary-facts dt,
+.summary-stats dt {
+  color: var(--text-2);
+  font-size: 0.62rem;
+  letter-spacing: 0.08rem;
+}
+.summary-facts dd,
+.summary-stats dd {
+  margin: 0.3rem 0 0;
+  color: var(--text-1);
+  font: 1.05rem/1.1 var(--font-display);
+  letter-spacing: 0.04rem;
+}
+/* ---------- Players ---------- */
+.summary-players {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+}
+.summary-player.win {
+  border-color: rgba(122, 223, 155, 0.4);
+}
+.summary-player.loss {
+  border-color: rgba(225, 29, 42, 0.4);
+}
+.summary-player-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.summary-avatar {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--bg-2);
+}
+.summary-avatar.fallback {
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+  font: 1.1rem var(--font-display);
+}
+.summary-player-name {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 0.15rem;
+  font: 1.05rem var(--font-display);
+}
+.summary-player-name > span:first-child,
+.summary-profile-link {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.summary-profile-link {
+  justify-self: start;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  color: var(--text-1);
+  background: none;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.25);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.summary-profile-link:hover {
+  color: #fff;
+  text-decoration-color: var(--red);
+}
+.summary-player-name .match-result {
+  font-size: 0.68rem;
+}
+.summary-points {
+  flex-shrink: 0;
+  font: 0.85rem var(--font-display);
+  color: var(--text-2);
+}
+.summary-points.up {
+  color: #7adf9b;
+}
+.summary-points.down {
+  color: var(--red-hover);
+}
+.summary-missing {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 0.85rem;
+}
+/* ---------- Decks ---------- */
+.summary-decks {
+  display: grid;
+  gap: 1.25rem;
+}
+.summary-decks h2 {
+  margin: 0;
+  color: var(--text-2);
+  font: 1rem/1 var(--font-display);
+  letter-spacing: 0.12rem;
+}
+.summary-deck h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0 0 0.7rem;
+  font: 0.85rem var(--font-display);
+  letter-spacing: 0.08rem;
+}
+.summary-deck-name {
+  color: var(--text-2);
+  font: 0.78rem var(--font-body, inherit);
+  letter-spacing: 0.02rem;
+}
+.summary-deck h4 {
+  margin: 0.9rem 0 0.5rem;
+  color: var(--text-2);
+  font: 0.68rem var(--font-display);
+  letter-spacing: 0.1rem;
+}
+.summary-deck-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.summary-deck-cards li {
+  position: relative;
+}
+.summary-deck-cards .card-image-fallback {
+  padding: 0.35rem;
+  font-size: 0.62rem;
+}
+.summary-copies {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 0.05rem 0.35rem;
+  border-radius: 4px;
+  color: #fff;
+  background: rgba(10, 10, 12, 0.85);
+  font: 700 0.72rem var(--font-display);
+}
+@media (max-width: 600px) {
+  .summary-deck-cards {
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  }
+}
