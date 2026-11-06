@@ -1,18 +1,17 @@
-/* Match history rows: click one to open its summary. */
+/* Match history rows: click one to open its full summary. */
 .match-history-item {
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 7px;
   transition: border-color 0.15s ease;
 }
-.match-history-item:hover,
-.match-history-item.open {
+.match-history-item:hover {
   border-color: rgba(225, 29, 42, 0.55);
 }
+
 .match-history-row {
-  display: grid;
+  display: flex;
   width: 100%;
-  grid-template-columns: 3.8rem minmax(0, 1fr) auto auto 1rem;
   align-items: center;
   gap: 0.8rem;
   padding: 0.6rem 0.8rem;
@@ -29,9 +28,15 @@
   outline: 2px solid var(--red);
   outline-offset: -2px;
 }
+.match-history-row .match-result {
+  width: 3rem;
+  flex-shrink: 0;
+}
+
 .match-opponent {
   display: flex;
   min-width: 0;
+  flex: 1;
   align-items: center;
   gap: 0.55rem;
   color: var(--text-1);
@@ -41,6 +46,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .match-avatar {
   width: 28px;
   height: 28px;
@@ -56,7 +62,9 @@
   color: var(--text-2);
   font: 0.75rem var(--font-display);
 }
+
 .match-mode {
+  flex-shrink: 0;
   padding: 0.15rem 0.45rem;
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -65,117 +73,59 @@
   letter-spacing: 0.08rem;
   text-transform: uppercase;
 }
+
+.match-row-points {
+  flex-shrink: 0;
+  font: 0.72rem var(--font-display);
+  letter-spacing: 0.04rem;
+}
+.match-row-points.up {
+  color: #7adf9b;
+}
+.match-row-points.down {
+  color: var(--red-hover, #ff4a55);
+}
+
 .match-history-row time {
+  flex-shrink: 0;
   color: var(--text-2);
   font-size: 0.72rem;
   opacity: 0.75;
 }
-/* Small arrow that flips when the summary is open. */
+
+/* Arrow pointing right: the row opens a new page. */
 .match-chevron {
   width: 7px;
   height: 7px;
-  justify-self: center;
+  flex-shrink: 0;
+  margin: 0 0.15rem 0 0.1rem;
   border-right: 2px solid var(--text-2);
   border-bottom: 2px solid var(--text-2);
-  transform: translateY(-2px) rotate(45deg);
+  transform: rotate(-45deg);
   transition: transform 0.15s ease;
 }
-.match-history-item.open .match-chevron {
-  transform: translateY(2px) rotate(-135deg);
+.match-history-row:hover .match-chevron {
+  transform: translateX(2px) rotate(-45deg);
 }
-/* ---------- Summary ---------- */
-.match-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 0.8rem;
-  padding: 0.85rem 0.9rem 0.95rem;
-  border-top: 1px solid var(--border);
-  background: var(--bg-2);
-  animation: match-summary-in 0.18s ease;
-}
-.match-summary-ending {
-  margin: 0;
-  color: var(--text-1);
-  font: 0.95rem var(--font-display);
-  letter-spacing: 0.04rem;
-}
-.match-summary-ending.win {
-  color: #7adf9b;
-}
-.match-summary-ending.loss {
-  color: var(--red-hover, #ff4a55);
-}
-.match-summary-details {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 0.75rem;
-  margin: 0;
-}
-.match-summary-details dt {
-  color: var(--text-2);
-  font-size: 0.62rem;
-  letter-spacing: 0.08rem;
-}
-.match-summary-details dd {
-  margin: 0.25rem 0 0;
-  color: var(--text-1);
-  font-size: 0.82rem;
-}
-.match-points.up {
-  color: #7adf9b;
-}
-.match-points.down {
-  color: var(--red-hover, #ff4a55);
-}
-.match-profile-button {
-  align-self: flex-start;
-  padding: 0.5rem 0.9rem;
-  border: 1px solid var(--red);
-  border-radius: 6px;
-  color: #fff;
-  background: rgba(225, 29, 42, 0.12);
-  font: 0.72rem var(--font-display);
-  letter-spacing: 0.08rem;
-  cursor: pointer;
-}
-.match-profile-button:hover {
-  background: var(--red);
-}
-.match-summary-note {
-  margin: 0;
-  color: var(--text-2);
-  font-size: 0.78rem;
-}
-@keyframes match-summary-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
+
 @media (prefers-reduced-motion: reduce) {
-  .match-summary {
-    animation: none;
-  }
   .match-chevron {
     transition: none;
   }
 }
+
 @media (max-width: 600px) {
   .match-history-row {
-    grid-template-columns: 3.2rem minmax(0, 1fr) 1rem;
-    gap: 0.5rem;
+    flex-wrap: wrap;
+    row-gap: 0.35rem;
   }
-  .match-mode,
-  .match-history-row time {
-    grid-column: 2;
-    justify-self: start;
+  .match-opponent {
+    flex-basis: calc(100% - 5rem);
+  }
+  .match-mode {
+    margin-left: 3.8rem;
   }
   .match-chevron {
-    grid-column: 3;
-    grid-row: 1;
+    display: none;
   }
 }

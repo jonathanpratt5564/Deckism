@@ -455,3 +455,209 @@ test("match history skips the extra lookups when there are no matches", async ()
     ["match_results"],
   );
 });
+
+// ---------- Match summary ----------
+const ME = "11111111-1111-1111-1111-111111111111";
+const GOJO = "22222222-2222-2222-2222-222222222222";
+const STRANGER = "33333333-3333-3333-3333-333333333333";
+const MATCH_ID = "44444444-4444-4444-4444-444444444444";
+function summaryTables({
+  mePublic = false,
+  gojoPublic = false,
+  match = {},
+} = {}) {
+  return {
+    match_results: [
+      {
+        id: MATCH_ID,
+        match_type: "ranked",
+        winner_id: ME,
+        loser_id: GOJO,
+        result_reason: "life",
+        started_at: "2026-11-05T10:00:00Z",
+        completed_at: "2026-11-05T10:12:30Z",
+        turn_count: 14,
+        winner_deck: {
+          id: "deck-1",
+          name: "Cursed Rush",
+          cards: [{ cardId: "JJK-1-036", quantity: 4 }],
+          apCardIds: [],
+        },
+        loser_deck: {
+          id: null,
+          name: "Blue JJK Starter Deck",
+          cards: [{ cardId: "JJK-1-037", quantity: 4 }],
+          apCardIds: [],
+        },
+        winner_stats: {
+          cardsPlayed: 9,
+          attacks: 6,
+          abilitiesUsed: 2,
+          lifeLeft: 3,
+          cardsOnField: 4,
+        },
+        loser_stats: {
+          cardsPlayed: 7,
+          attacks: 4,
+          abilitiesUsed: 1,
+          lifeLeft: 0,
+          cardsOnField: 2,
+        },
+        ...match,
+      },
+    ],
+    profiles: [
+      { id: ME, username: "findolf", avatar_id: null, is_public: mePublic },
+      {
+        id: GOJO,
+        username: "Gojo",
+        avatar_id: "avatar-1",
+        is_public: gojoPublic,
+      },
+    ],
+    cosmetics: [{ id: "avatar-1", image_path: "cosmetics/avatars/gojo.png" }],
+    ranked_match_results: [
+      {
+        match_id: MATCH_ID,
+        player_id: ME,
+        points_change: 15,
+        games_played: 12,
+      },
+      {
+        match_id: MATCH_ID,
+        player_id: GOJO,
+        points_change: -15,
+        games_played: 4,
+      },
+    ],
+  };
+}
+test("a match summary shows both players, their decks and stats, the length, and the turns", async () => {
+  const database = matchHistoryDatabase(summaryTables());
+  const summary = await createPublicProfileService(database).getMatchSummary(
+    MATCH_ID,
+    ME,
+  );
+  assert.equal(summary.durationSeconds, 750);
+  assert.equal(summary.turnCount, 14);
+  assert.equal(summary.reason, "life");
+  assert.equal(summary.viewerPlayed, true);
+  assert.deepEqual(
+    summary.players.map((player) => [player.username, player.result]),
+    [
+      ["findolf", "win"],
+      ["Gojo", "loss"],
+    ],
+  );
+  assert.equal(summary.players[0].deck.name, "Cursed Rush");
+  assert.deepEqual(summary.players[1].deck.cards, [
+    { cardId: "JJK-1-037", quantity: 4 },
+  ]);
+  assert.equal(summary.players[0].stats.attacks, 6);
+  assert.equal(
+    summary.players[1].avatarUrl,
+    "https://cdn.test/avatars/gojo.png",
+  );
+  assert.deepEqual(summary.players[0].ranked, {
+    placement: false,
+    pointsChange: 15,
+  });
+  // Gojo was still in placements, so his points stay hidden.
+  assert.deepEqual(summary.players[1].ranked, {
+    placement: true,
+    pointsChange: null,
+  });
+});
+test("anyone can open a match from a public player's history, but not a match between two private players", async () => {
+  const publicMatch = matchHistoryDatabase(summaryTables({ gojoPublic: true }));
+  const summary = await createPublicProfileService(publicMatch).getMatchSummary(
+    MATCH_ID,
+    STRANGER,
+  );
+  assert.equal(summary.viewerPlayed, false);
+  const privateMatch = matchHistoryDatabase(summaryTables());
+  await assert.rejects(
+    createPublicProfileService(privateMatch).getMatchSummary(
+      MATCH_ID,
+      STRANGER,
+    ),
+    { status: 404 },
+  );
+});
+test("a missing or malformed match ID gives a not-found error", async () => {
+  const service = createPublicProfileService(
+    matchHistoryDatabase(summaryTables()),
+  );
+  await assert.rejects(
+    service.getMatchSummary("55555555-5555-5555-5555-555555555555", ME),
+    { status: 404 },
+  );
+  await assert.rejects(service.getMatchSummary("not-a-match", ME), {
+    status: 404,
+  });
+});
+test("matches saved before the summary details existed still load, with those details empty", async () => {
+  const database = matchHistoryDatabase(
+    summaryTables({
+      match: {
+        started_at: null,
+        turn_count: null,
+        winner_deck: null,
+        loser_deck: null,
+        winner_stats: null,
+        loser_stats: null,
+      },
+    }),
+  );
+  const summary = await createPublicProfileService(database).getMatchSummary(
+    MATCH_ID,
+    ME,
+  );
+  assert.equal(summary.durationSeconds, null);
+  assert.equal(summary.turnCount, null);
+  assert.equal(summary.players[0].deck, null);
+  assert.equal(summary.players[0].stats, null);
+});
+test("another player's match history is hidden when their profile is private, and never shows their deck names", async () => {
+  const tables = {
+    ...summaryTables(),
+    match_results: [
+      {
+        id: MATCH_ID,
+        match_type: "casual",
+        winner_id: GOJO,
+        loser_id: ME,
+        winner_deck_id: "gojo-deck",
+        loser_deck_id: "my-deck",
+        result_reason: "resigned",
+        completed_at: "2026-11-05T10:00:00Z",
+      },
+    ],
+    decks: [{ id: "gojo-deck", name: "Secret Deck", user_id: GOJO }],
+  };
+  await assert.rejects(
+    createPublicProfileService(
+      matchHistoryDatabase(tables),
+    ).getPlayerMatchHistory(GOJO, ME),
+    { status: 403 },
+  );
+  tables.profiles = tables.profiles.map((profile) => ({
+    ...profile,
+    is_public: true,
+  }));
+  const history = await createPublicProfileService(
+    matchHistoryDatabase(tables),
+  ).getPlayerMatchHistory(GOJO, ME);
+  assert.equal(history[0].result, "win");
+  assert.equal(history[0].opponent.username, "findolf");
+  assert.equal(history[0].yourDeck, null);
+  // A private player can still see their own history.
+  tables.profiles = tables.profiles.map((profile) => ({
+    ...profile,
+    is_public: false,
+  }));
+  const own = await createPublicProfileService(
+    matchHistoryDatabase(tables),
+  ).getPlayerMatchHistory(GOJO, GOJO);
+  assert.equal(own[0].yourDeck, "Secret Deck");
+});

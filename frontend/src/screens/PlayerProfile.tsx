@@ -1,9 +1,71 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { fetchPublicProfile, type PublicProfile } from "../lib/publicProfile";
+import { apiFetch } from "../lib/api";
+import MatchHistory, {
+  type MatchHistoryItem,
+} from "../components/MatchHistory";
 import { cardsById } from "../../../shared/src/cards/index";
 import "./Account.css"; // same look as your own profile page
 import "./PlayerProfile.css";
+
+// A player's match history on their public profile. Each match opens its summary.
+function PlayerMatchHistory({
+  userId,
+  username,
+}: {
+  userId: string;
+  username: string;
+}) {
+  const [loaded, setLoaded] = useState<{
+    id: string;
+    matches?: MatchHistoryItem[];
+    error?: string;
+  } | null>(null);
+  useEffect(() => {
+    let isCurrent = true;
+    apiFetch(`/users/${encodeURIComponent(userId)}/match-history?limit=100`)
+      .then((response) => response.json())
+      .then((result: { matches?: MatchHistoryItem[] }) => {
+        if (isCurrent) setLoaded({ id: userId, matches: result.matches ?? [] });
+      })
+      .catch((error: unknown) => {
+        if (isCurrent) {
+          setLoaded({
+            id: userId,
+            error:
+              error instanceof Error
+                ? error.message
+                : "Could not load match history.",
+          });
+        }
+      });
+    return () => {
+      isCurrent = false;
+    };
+  }, [userId]);
+  const current = loaded?.id === userId ? loaded : null;
+  return (
+    <section
+      className="account-match-history"
+      aria-labelledby="player-match-history-title"
+    >
+      <h2 id="player-match-history-title">MATCH HISTORY</h2>
+      {current?.error ? (
+        <p className="match-history-empty" role="alert">
+          {current.error}
+        </p>
+      ) : !current?.matches ? (
+        <p className="match-history-empty">Loading matches...</p>
+      ) : (
+        <MatchHistory
+          matches={current.matches}
+          emptyText={`${username} hasn't finished any matches yet.`}
+        />
+      )}
+    </section>
+  );
+}
 
 // Read-only profile of any player, opened from places like Recent Opponents.
 // `viewerId` is the signed-in player, so viewing yourself can link to your editable profile.
@@ -43,17 +105,26 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
   const bannerStyle = profile?.banner
     ? { backgroundImage: `url("${profile.banner.imageUrl}")` }
     : undefined;
-  const favoriteCard = profile?.favoriteCardId ? cardsById[profile.favoriteCardId] : undefined;
-  const hasShowcase = !!profile && !profile.isPrivate &&
+  const favoriteCard = profile?.favoriteCardId
+    ? cardsById[profile.favoriteCardId]
+    : undefined;
+  const hasShowcase =
+    !!profile &&
+    !profile.isPrivate &&
     (profile.favoriteCardId !== null || profile.favoriteDeck !== null);
   const featuredDeckCards = useMemo(() => {
     if (!profile?.favoriteDeck) return [];
-    const copies = profile.favoriteDeck.cards.flatMap((entry) =>
-      Array.from({ length: entry.quantity }, () => entry.cardId),
-    ).filter((cardId) => cardsById[cardId]);
+    const copies = profile.favoriteDeck.cards
+      .flatMap((entry) =>
+        Array.from({ length: entry.quantity }, () => entry.cardId),
+      )
+      .filter((cardId) => cardsById[cardId]);
     for (let index = copies.length - 1; index > 0; index -= 1) {
       const randomIndex = Math.floor(Math.random() * (index + 1));
-      [copies[index], copies[randomIndex]] = [copies[randomIndex], copies[index]];
+      [copies[index], copies[randomIndex]] = [
+        copies[randomIndex],
+        copies[index],
+      ];
     }
     return copies.slice(0, 3).map((cardId) => cardsById[cardId]);
   }, [profile?.favoriteDeck]);
@@ -119,48 +190,105 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
                     {profile.description || "No profile description yet."}
                   </p>
                 )}
-                {profile.isPrivate && <p className="player-private-note">This profile is private.</p>}
+                {profile.isPrivate && (
+                  <p className="player-private-note">
+                    This profile is private.
+                  </p>
+                )}
               </div>
             </section>
-            {!profile.isPrivate && profile.statistics && <section className="account-statistics" aria-label="Public statistics">
-              <div className="statistics-heading"><h2>STATISTICS</h2></div>
-              <dl className="statistics-grid">
-                <div><dt>MATCHES PLAYED</dt><dd>{profile.statistics.matchesPlayed}</dd></div>
-                <div><dt>WIN RATE</dt><dd>{profile.statistics.winRate}%</dd></div>
-                <div><dt>WINS</dt><dd>{profile.statistics.wins}</dd></div>
-              </dl>
-            </section>}
-            {hasShowcase && <section
-              className="account-display-case"
-              aria-label="Profile display case"
-              style={bannerStyle}
-            >
-              <div className="favorite-card-area">
-                <div className="favorite-card-slot" aria-label="Favorite card slot">
-                  {favoriteCard?.imageUrl ? (
-                    <div className="favorite-card-content">
-                      <img src={favoriteCard.imageUrl} alt={favoriteCard.name} />
-                      <p className="favorite-card-name">{favoriteCard.name}</p>
-                    </div>
-                  ) : <span>{favoriteCard?.name ?? "No favorite card"}</span>}
+            {!profile.isPrivate && profile.statistics && (
+              <section
+                className="account-statistics"
+                aria-label="Public statistics"
+              >
+                <div className="statistics-heading">
+                  <h2>STATISTICS</h2>
                 </div>
-              </div>
-              <h2 className="showcase-title">SHOWCASE</h2>
-              <div className="favorite-deck-area">
-                <div className="favorite-deck-slot" aria-label="Favorite deck slot">
-                  {featuredDeckCards.length > 0 ? (
-                    <div className="favorite-deck-content">
-                      <div className="favorite-deck-cards">
-                        {featuredDeckCards.map((card, index) => card.imageUrl ? (
-                          <img key={`${card.id}-${index}`} src={card.imageUrl} alt={card.name} />
-                        ) : <span key={`${card.id}-${index}`}>{card.name}</span>)}
+                <dl className="statistics-grid">
+                  <div>
+                    <dt>MATCHES PLAYED</dt>
+                    <dd>{profile.statistics.matchesPlayed}</dd>
+                  </div>
+                  <div>
+                    <dt>WIN RATE</dt>
+                    <dd>{profile.statistics.winRate}%</dd>
+                  </div>
+                  <div>
+                    <dt>WINS</dt>
+                    <dd>{profile.statistics.wins}</dd>
+                  </div>
+                </dl>
+              </section>
+            )}
+            {hasShowcase && (
+              <section
+                className="account-display-case"
+                aria-label="Profile display case"
+                style={bannerStyle}
+              >
+                <div className="favorite-card-area">
+                  <div
+                    className="favorite-card-slot"
+                    aria-label="Favorite card slot"
+                  >
+                    {favoriteCard?.imageUrl ? (
+                      <div className="favorite-card-content">
+                        <img
+                          src={favoriteCard.imageUrl}
+                          alt={favoriteCard.name}
+                        />
+                        <p className="favorite-card-name">
+                          {favoriteCard.name}
+                        </p>
                       </div>
-                      <p className="favorite-deck-name">{profile.favoriteDeck?.name}</p>
-                    </div>
-                  ) : <span>{profile.favoriteDeck?.name ?? "No favorite deck"}</span>}
+                    ) : (
+                      <span>{favoriteCard?.name ?? "No favorite card"}</span>
+                    )}
+                  </div>
                 </div>
-              </div>
-            </section>}
+                <h2 className="showcase-title">SHOWCASE</h2>
+                <div className="favorite-deck-area">
+                  <div
+                    className="favorite-deck-slot"
+                    aria-label="Favorite deck slot"
+                  >
+                    {featuredDeckCards.length > 0 ? (
+                      <div className="favorite-deck-content">
+                        <div className="favorite-deck-cards">
+                          {featuredDeckCards.map((card, index) =>
+                            card.imageUrl ? (
+                              <img
+                                key={`${card.id}-${index}`}
+                                src={card.imageUrl}
+                                alt={card.name}
+                              />
+                            ) : (
+                              <span key={`${card.id}-${index}`}>
+                                {card.name}
+                              </span>
+                            ),
+                          )}
+                        </div>
+                        <p className="favorite-deck-name">
+                          {profile.favoriteDeck?.name}
+                        </p>
+                      </div>
+                    ) : (
+                      <span>
+                        {profile.favoriteDeck?.name ?? "No favorite deck"}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </section>
+            )}
+            {(!profile.isPrivate || profile.id === viewerId) && (
+              <PlayerMatchHistory
+                userId={profile.id}
+                username={profile.username}
+              />
+            )}
           </>
         )}
       </div>

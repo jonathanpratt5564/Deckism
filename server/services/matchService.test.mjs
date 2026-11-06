@@ -101,7 +101,9 @@ describe("ranked matchmaking windows", () => {
     expect(service.findRankedPair(20000)).toEqual([0, 1]);
 
     const newlyQueued = { rating: 1150, enqueuedAt: 20000 };
-    expect(service.findRankedOpponentIndex(queue.slice(0, 1), newlyQueued, 20000)).toBe(-1);
+    expect(
+      service.findRankedOpponentIndex(queue.slice(0, 1), newlyQueued, 20000),
+    ).toBe(-1);
   });
 
   it("chooses the closest eligible rating instead of the first queued player", () => {
@@ -110,7 +112,13 @@ describe("ranked matchmaking windows", () => {
       { rating: 1050, enqueuedAt: 0 },
       { rating: 1030, enqueuedAt: 0 },
     ];
-    expect(service.findRankedOpponentIndex(queue, { rating: 1000, enqueuedAt: 0 }, 0)).toBe(2);
+    expect(
+      service.findRankedOpponentIndex(
+        queue,
+        { rating: 1000, enqueuedAt: 0 },
+        0,
+      ),
+    ).toBe(2);
   });
 });
 
@@ -118,7 +126,11 @@ import { createGame } from "../../engine/src/game.ts";
 import { processGameAction } from "../../engine/src/actionProcessor.ts";
 import { resolveCardEffects } from "../../engine/src/effectResolver.ts";
 
-function abilityFixture({ awardMatchPoints, saveMatchResult, matchType = "private" } = {}) {
+function abilityFixture({
+  awardMatchPoints,
+  saveMatchResult,
+  matchType = "private",
+} = {}) {
   const game = createGame([], []);
   game.activePlayer = "player1";
   game.firstPlayer = "player1";
@@ -172,10 +184,13 @@ function abilityFixture({ awardMatchPoints, saveMatchResult, matchType = "privat
     awardMatchPoints,
     saveMatchResult,
   });
-  const publicMatch = service.createMatchForPlayers([
-    { id: "one", username: "One", socketIds: [] },
-    { id: "two", username: "Two", socketIds: [] },
-  ], matchType);
+  const publicMatch = service.createMatchForPlayers(
+    [
+      { id: "one", username: "One", socketIds: [] },
+      { id: "two", username: "Two", socketIds: [] },
+    ],
+    matchType,
+  );
   return { service, match: service.matches.get(publicMatch.id) };
 }
 
@@ -200,16 +215,25 @@ describe("ability choice projection and commits", () => {
       expectedVersion: 0,
       action: { type: "resolveEffect", choice: { targetInstanceIds: ids } },
     });
-    const rejected = await service.processPlayerAction("two", request("bad", ["private-draw"]));
+    const rejected = await service.processPlayerAction(
+      "two",
+      request("bad", ["private-draw"]),
+    );
     expect(rejected.ok).toBe(false);
     expect(match.gameVersion).toBe(0);
     expect(match.gameState.player2.hand).toHaveLength(1);
-    const accepted = await service.processPlayerAction("two", request("good", ["opponent-secret"]));
+    const accepted = await service.processPlayerAction(
+      "two",
+      request("good", ["opponent-secret"]),
+    );
     expect(accepted.ok).toBe(true);
     expect(match.gameState.player1.hand).toHaveLength(1);
     expect(match.gameState.player2.hand).toHaveLength(0);
     expect(match.gameVersion).toBe(1);
-    await service.processPlayerAction("two", request("good", ["opponent-secret"]));
+    await service.processPlayerAction(
+      "two",
+      request("good", ["opponent-secret"]),
+    );
     expect(match.gameVersion).toBe(1);
   });
 });
@@ -218,12 +242,26 @@ it("completes the match and releases its players after lethal combat", async () 
   const { service, match } = abilityFixture();
   match.gameState.effects = undefined;
   match.gameState.gamePhase = "attackFirstPlayer";
-  const attack = await service.processPlayerAction("one", { matchId: match.id, requestId: "attack", expectedVersion: 0, action: { type: "attack", instanceId: "source" } });
+  const attack = await service.processPlayerAction("one", {
+    matchId: match.id,
+    requestId: "attack",
+    expectedVersion: 0,
+    action: { type: "attack", instanceId: "source" },
+  });
   expect(attack.ok).toBe(true);
-  const damage = await service.processPlayerAction("two", { matchId: match.id, requestId: "damage", expectedVersion: 1, action: { type: "resolveEffect", choice: { targetInstanceIds: [] } } });
+  const damage = await service.processPlayerAction("two", {
+    matchId: match.id,
+    requestId: "damage",
+    expectedVersion: 1,
+    action: { type: "resolveEffect", choice: { targetInstanceIds: [] } },
+  });
   expect(damage.ok).toBe(true);
   expect(match.status).toBe("completed");
-  expect(match.result).toEqual({ winnerId: "one", loserId: "two", reason: "life" });
+  expect(match.result).toEqual({
+    winnerId: "one",
+    loserId: "two",
+    reason: "life",
+  });
   expect(service.userMatch.has("one")).toBe(false);
   expect(service.userMatch.has("two")).toBe(false);
 });
@@ -249,8 +287,83 @@ it("persists the decks used by each player with a completed match", async () => 
   });
 });
 
+it("saves the start time, turn count, a copy of both decks, and each player's stats for the match summary", async () => {
+  const saved = [];
+  const { service, match } = abilityFixture({
+    saveMatchResult: async (result) => saved.push(result),
+  });
+  const deck = {
+    id: "deck-one",
+    name: "Cursed Rush",
+    cards: [{ cardId: "JJK-1-036", quantity: 4 }],
+    apCardIds: ["AP-1"],
+  };
+  match.players[0].deckSnapshot = {
+    ...deck,
+    cards: [...deck.cards],
+    apCardIds: [...deck.apCardIds],
+  };
+  match.gameState.effects = undefined;
+  match.gameState.gamePhase = "attackFirstPlayer";
+  await service.processPlayerAction("one", {
+    matchId: match.id,
+    requestId: "attack",
+    expectedVersion: 0,
+    action: { type: "attack", instanceId: "source" },
+  });
+  await service.processPlayerAction("two", {
+    matchId: match.id,
+    requestId: "damage",
+    expectedVersion: 1,
+    action: { type: "resolveEffect", choice: { targetInstanceIds: [] } },
+  });
+  expect(saved).toHaveLength(1);
+  expect(Date.parse(saved[0].startedAt)).not.toBeNaN();
+  expect(saved[0].turnCount).toBe(match.gameState.turn);
+  expect(saved[0].winnerDeck).toEqual(deck);
+  expect(saved[0].loserDeck).toBeNull();
+  expect(saved[0].winnerStats).toMatchObject({
+    cardsPlayed: 0,
+    attacks: 1,
+    abilitiesUsed: 0,
+    lifeLeft: expect.any(Number),
+  });
+  expect(saved[0].loserStats).toMatchObject({
+    cardsPlayed: 0,
+    attacks: 0,
+    abilitiesUsed: 0,
+    lifeLeft: 0,
+  });
+});
+it("copies each player's deck when the match is created, so later edits don't change the summary", () => {
+  const service = new MatchService(null, undefined, {});
+  const deck = {
+    id: "deck-one",
+    name: "Cursed Rush",
+    cards: [{ cardId: "JJK-1-036", quantity: 4 }],
+    apCardIds: [],
+  };
+  const created = service.createMatchForPlayers([
+    { id: "one", username: "One", socketIds: [], deck },
+    { id: "two", username: "Two", socketIds: [] },
+  ]);
+  deck.name = "Renamed later";
+  deck.cards[0].quantity = 1;
+  const [one, two] = service.matches.get(created.id).players;
+  expect(one.deckSnapshot).toEqual({
+    id: "deck-one",
+    name: "Cursed Rush",
+    cards: [{ cardId: "JJK-1-036", quantity: 4 }],
+    apCardIds: [],
+  });
+  expect(two.deckSnapshot).toBeNull();
+});
+
 it("adds round-based schmeckles to both balances once when a match completes", async () => {
-  const balances = new Map([["one", 0], ["two", 0]]);
+  const balances = new Map([
+    ["one", 0],
+    ["two", 0],
+  ]);
   const awarded = new Set();
   const awardCalls = [];
   const awardMatchPoints = async (matchId, playerId, points) => {
@@ -291,7 +404,12 @@ it("adds round-based schmeckles to both balances once when a match completes", a
 
   expect(completion.ok).toBe(true);
   expect(awardCalls).toHaveLength(2);
-  expect(balances).toEqual(new Map([["one", 80], ["two", 60]]));
+  expect(balances).toEqual(
+    new Map([
+      ["one", 80],
+      ["two", 60],
+    ]),
+  );
   expect(service.getPlayerGameView(match, "one").reward).toMatchObject({
     points: 80,
     balance: 80,
@@ -307,7 +425,12 @@ it("adds round-based schmeckles to both balances once when a match completes", a
 
   await service.processPlayerAction("two", damageRequest);
   expect(awardCalls).toHaveLength(2);
-  expect(balances).toEqual(new Map([["one", 80], ["two", 60]]));
+  expect(balances).toEqual(
+    new Map([
+      ["one", 80],
+      ["two", 60],
+    ]),
+  );
 });
 
 it("broadcasts ranked points and rewards to both players when a ranked match is forfeited", async () => {
@@ -316,71 +439,118 @@ it("broadcasts ranked points and rewards to both players when a ranked match is 
     ["one", { displayedPointsChange: 20, displayedPoints: 1020, tier: 11 }],
     ["two", { displayedPointsChange: -20, displayedPoints: 980, tier: 10 }],
   ]);
-  const service = new MatchService((change) => changes.push(change), undefined, {
-    createGameState: () => createGame([], []),
-    applyRankedResult: async () => rankedProgress,
-  });
-  const match = service.createMatchForPlayers([
-    { id: "one", username: "One", socketIds: ["one-socket"] },
-    { id: "two", username: "Two", socketIds: ["two-socket"] },
-  ], "ranked");
+  const service = new MatchService(
+    (change) => changes.push(change),
+    undefined,
+    {
+      createGameState: () => createGame([], []),
+      applyRankedResult: async () => rankedProgress,
+    },
+  );
+  const match = service.createMatchForPlayers(
+    [
+      { id: "one", username: "One", socketIds: ["one-socket"] },
+      { id: "two", username: "Two", socketIds: ["two-socket"] },
+    ],
+    "ranked",
+  );
 
   await service.forfeitUser("two");
 
   const finalChange = changes.at(-1);
-  const oneUpdate = finalChange.gameUpdates.find((update) => update.socketIds.includes("one-socket"));
-  const twoUpdate = finalChange.gameUpdates.find((update) => update.socketIds.includes("two-socket"));
+  const oneUpdate = finalChange.gameUpdates.find((update) =>
+    update.socketIds.includes("one-socket"),
+  );
+  const twoUpdate = finalChange.gameUpdates.find((update) =>
+    update.socketIds.includes("two-socket"),
+  );
   expect(finalChange.match.id).toBe(match.id);
   expect(oneUpdate.view.rankedProgress).toEqual(rankedProgress.get("one"));
   expect(twoUpdate.view.rankedProgress).toEqual(rankedProgress.get("two"));
   expect(oneUpdate.view.reward).toMatchObject({ outcome: "victory" });
   expect(twoUpdate.view.reward).toMatchObject({ outcome: "defeat" });
-  expect(service.matches.get(match.id).players.every((player) => player.socketIds.size === 0)).toBe(true);
+  expect(
+    service.matches
+      .get(match.id)
+      .players.every((player) => player.socketIds.size === 0),
+  ).toBe(true);
 });
 
 const savedDeckUuid = "12345678-1234-1234-1234-123456789abc";
 
-it.each(["one", "two"])("records UUID-safe history and releases both players when %s concedes a starter match", async (concedingPlayer) => {
-  const saved = [];
-  const changes = [];
-  const service = new MatchService((change) => changes.push(change), undefined, {
-    saveMatchResult: async (result) => {
-      // Model the match_results saved-deck UUID columns, including the nullable built-in reference.
-      for (const id of [result.winnerDeckId, result.loserDeckId]) {
-        expect(id === null || /^[0-9a-f-]{36}$/i.test(id)).toBe(true);
-      }
-      saved.push(result);
-    },
-  });
-  const match = service.createMatchForPlayers([
-    { id: "one", username: "One", socketIds: ["socket-one"], deck: jjkBlueSukunaStarterDeck },
-    { id: "two", username: "Two", socketIds: ["socket-two"], deck: { id: savedDeckUuid } },
-  ]);
-  const result = await service.forfeitUser(concedingPlayer);
-  expect(result.status).toBe("completed");
-  expect(saved).toHaveLength(1);
-  expect(saved[0]).toMatchObject({
-    winnerDeckId: concedingPlayer === "one" ? savedDeckUuid : null,
-    loserDeckId: concedingPlayer === "one" ? null : savedDeckUuid,
-    resultReason: "resigned",
-  });
-  expect(service.userMatch.size).toBe(0);
-  expect(service.socketMatch.size).toBe(0);
-  expect(changes.at(-1).match.status).toBe("completed");
-});
+it.each(["one", "two"])(
+  "records UUID-safe history and releases both players when %s concedes a starter match",
+  async (concedingPlayer) => {
+    const saved = [];
+    const changes = [];
+    const service = new MatchService(
+      (change) => changes.push(change),
+      undefined,
+      {
+        saveMatchResult: async (result) => {
+          // Model the match_results saved-deck UUID columns, including the nullable built-in reference.
+          for (const id of [result.winnerDeckId, result.loserDeckId]) {
+            expect(id === null || /^[0-9a-f-]{36}$/i.test(id)).toBe(true);
+          }
+          saved.push(result);
+        },
+      },
+    );
+    const match = service.createMatchForPlayers([
+      {
+        id: "one",
+        username: "One",
+        socketIds: ["socket-one"],
+        deck: jjkBlueSukunaStarterDeck,
+      },
+      {
+        id: "two",
+        username: "Two",
+        socketIds: ["socket-two"],
+        deck: { id: savedDeckUuid },
+      },
+    ]);
+    const result = await service.forfeitUser(concedingPlayer);
+    expect(result.status).toBe("completed");
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({
+      winnerDeckId: concedingPlayer === "one" ? savedDeckUuid : null,
+      loserDeckId: concedingPlayer === "one" ? null : savedDeckUuid,
+      resultReason: "resigned",
+    });
+    expect(service.userMatch.size).toBe(0);
+    expect(service.socketMatch.size).toBe(0);
+    expect(changes.at(-1).match.status).toBe("completed");
+  },
+);
 
 it("records a normally completed starter match without saving built-in IDs as UUIDs", async () => {
   const saved = [];
-  const { service, match } = abilityFixture({ saveMatchResult: async (result) => saved.push(result) });
-  for (const player of match.players) player.deckId = jjkBlueSukunaStarterDeck.id;
+  const { service, match } = abilityFixture({
+    saveMatchResult: async (result) => saved.push(result),
+  });
+  for (const player of match.players)
+    player.deckId = jjkBlueSukunaStarterDeck.id;
   match.gameState.effects = undefined;
   match.gameState.gamePhase = "attackFirstPlayer";
-  await service.processPlayerAction("one", { matchId: match.id, requestId: "attack", expectedVersion: 0,
-    action: { type: "attack", instanceId: "source" } });
-  const result = await service.processPlayerAction("two", { matchId: match.id, requestId: "damage", expectedVersion: 1,
-    action: { type: "resolveEffect", choice: { targetInstanceIds: [] } } });
+  await service.processPlayerAction("one", {
+    matchId: match.id,
+    requestId: "attack",
+    expectedVersion: 0,
+    action: { type: "attack", instanceId: "source" },
+  });
+  const result = await service.processPlayerAction("two", {
+    matchId: match.id,
+    requestId: "damage",
+    expectedVersion: 1,
+    action: { type: "resolveEffect", choice: { targetInstanceIds: [] } },
+  });
   expect(result.ok).toBe(true);
   expect(saved).toHaveLength(1);
-  expect(saved[0]).toMatchObject({ winnerDeckId: null, loserDeckId: null, resultReason: "life" });
+  expect(saved[0]).toMatchObject({
+    winnerDeckId: null,
+    loserDeckId: null,
+    resultReason: "life",
+  });
   expect(service.userMatch.size).toBe(0);
 });

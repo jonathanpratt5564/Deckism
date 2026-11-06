@@ -261,7 +261,11 @@ export function createPublicProfileService(
     // The player's finished matches, newest first, with what the match history
     // list needs: the opponent (name, avatar, link to their profile), how the
     // match ended, which of your decks you used, and ranked points won or lost.
-    async getMatchHistory(userId, limit = 20) {
+    async getMatchHistory(
+      userId,
+      limit = 20,
+      { includeDeckNames = true } = {},
+    ) {
       const count = Math.min(
         Math.max(Number.parseInt(limit, 10) || 20, 1),
         100,
@@ -314,7 +318,7 @@ export function createPublicProfileService(
       );
       // Names of the decks *you* used. Only your own decks are looked up, so
       // other players' deck names stay private.
-      const deckIds = unique(rows.map(yourDeckIdOf));
+      const deckIds = includeDeckNames ? unique(rows.map(yourDeckIdOf)) : [];
       const { data: decks, error: decksError } =
         deckIds.length === 0
           ? { data: [], error: null }
@@ -378,6 +382,143 @@ export function createPublicProfileService(
             : null,
         };
       });
+    },
+    // Another player's match history, for their public profile page.
+    // Private profiles only show it to the player themselves.
+    async getPlayerMatchHistory(userId, viewerId, limit = 20) {
+      if (typeof userId !== "string" || !UUID_PATTERN.test(userId)) {
+        throw httpError("Invalid player ID.", 400);
+      }
+      const { data: profile, error } = await database
+        .from("profiles")
+        .select("id, is_public")
+        .eq("id", userId)
+        .maybeSingle();
+      if (error) throw new Error(`Could not load player: ${error.message}`);
+      if (!profile) throw httpError("Player not found.", 404);
+      if (!profile.is_public && profile.id !== viewerId) {
+        throw httpError("This player's match history is private.", 403);
+      }
+      return this.getMatchHistory(userId, limit, {
+        includeDeckNames: userId === viewerId,
+      });
+    },
+    // Everything the match summary page shows about one finished match.
+    // You can open it if you played in it, or if it's in a public player's
+    // history (one of the two players has a public profile). Otherwise it
+    // answers "not found" so private matches can't be discovered.
+    async getMatchSummary(matchId, viewerId) {
+      const notFound = () =>
+        httpError("That match doesn't exist or you can't view it.", 404);
+      if (typeof matchId !== "string" || !UUID_PATTERN.test(matchId))
+        throw notFound();
+      const { data: match, error } = await database
+        .from("match_results")
+        .select(
+          "id, match_type, winner_id, loser_id, result_reason, started_at, completed_at, turn_count, winner_deck, loser_deck, winner_stats, loser_stats",
+        )
+        .eq("id", matchId)
+        .maybeSingle();
+      if (error) throw new Error(`Could not load match: ${error.message}`);
+      if (!match) throw notFound();
+      const playerIds = [match.winner_id, match.loser_id].filter(Boolean);
+      const { data: profiles, error: profilesError } = await database
+        .from("profiles")
+        .select("id, username, avatar_id, is_public")
+        .in("id", playerIds);
+      if (profilesError)
+        throw new Error(`Could not load players: ${profilesError.message}`);
+      const profilesById = new Map(
+        (profiles ?? []).map((profile) => [profile.id, profile]),
+      );
+      const viewerPlayed = playerIds.includes(viewerId);
+      const anyPublic = (profiles ?? []).some((profile) => profile.is_public);
+      if (!viewerPlayed && !anyPublic) throw notFound();
+      const avatarIds = (profiles ?? [])
+        .map((profile) => profile.avatar_id)
+        .filter(Boolean);
+      const { data: avatars, error: avatarsError } =
+        avatarIds.length === 0
+          ? { data: [], error: null }
+          : await database
+              .from("cosmetics")
+              .select("id, image_path")
+              .in("id", avatarIds);
+      if (avatarsError)
+        throw new Error(`Could not load avatars: ${avatarsError.message}`);
+      const avatarPaths = new Map(
+        (avatars ?? []).map((avatar) => [avatar.id, avatar.image_path]),
+      );
+      const { data: ranked, error: rankedError } =
+        match.match_type !== "ranked"
+          ? { data: [], error: null }
+          : await database
+              .from("ranked_match_results")
+              .select("player_id, points_change, games_played")
+              .eq("match_id", match.id);
+      if (rankedError)
+        throw new Error(
+          `Could not load ranked results: ${rankedError.message}`,
+        );
+      const rankedByPlayer = new Map(
+        (ranked ?? []).map((row) => [row.player_id, row]),
+      );
+      const started = Date.parse(match.started_at ?? "");
+      const completed = Date.parse(match.completed_at ?? "");
+      const durationSeconds =
+        Number.isFinite(started) &&
+        Number.isFinite(completed) &&
+        completed >= started
+          ? Math.round((completed - started) / 1000)
+          : null;
+      const describePlayer = (playerId, result, deck, stats) => {
+        const profile = profilesById.get(playerId);
+        const rankedRow = rankedByPlayer.get(playerId);
+        return {
+          // null when the account no longer exists, so there's no profile to open.
+          id: profile?.id ?? null,
+          username: profile?.username ?? "Unknown player",
+          avatarUrl: profile
+            ? imageUrl(avatarPaths.get(profile.avatar_id))
+            : "",
+          result,
+          deck: deck ?? null,
+          stats: stats ?? null,
+          // Placement matches keep their points hidden, like everywhere else.
+          ranked: rankedRow
+            ? {
+                placement: rankedRow.games_played <= 5,
+                pointsChange:
+                  rankedRow.games_played <= 5 ? null : rankedRow.points_change,
+              }
+            : null,
+        };
+      };
+      return {
+        id: match.id,
+        matchType: match.match_type ?? "casual",
+        reason: match.result_reason ?? null,
+        startedAt: match.started_at ?? null,
+        completedAt: match.completed_at ?? null,
+        durationSeconds,
+        turnCount: match.turn_count ?? null,
+        viewerPlayed,
+        // Winner first.
+        players: [
+          describePlayer(
+            match.winner_id,
+            "win",
+            match.winner_deck,
+            match.winner_stats,
+          ),
+          describePlayer(
+            match.loser_id,
+            "loss",
+            match.loser_deck,
+            match.loser_stats,
+          ),
+        ],
+      };
     },
   };
 }

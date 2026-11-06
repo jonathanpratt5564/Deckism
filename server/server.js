@@ -45,6 +45,12 @@ function matchResultRow(result) {
     loser_deck_id: result.loserDeckId,
     result_reason: result.resultReason,
     completed_at: result.completedAt,
+    started_at: result.startedAt ?? null,
+    turn_count: result.turnCount ?? null,
+    winner_deck: result.winnerDeck ?? null,
+    loser_deck: result.loserDeck ?? null,
+    winner_stats: result.winnerStats ?? null,
+    loser_stats: result.loserStats ?? null,
   };
 }
 
@@ -185,12 +191,10 @@ app.get("/cosmetics/shop", requireAuth, async (req, res) => {
       error.message?.includes("cosmetics.price") ||
       error.message?.includes("column cosmetics.price")
     ) {
-      return res
-        .status(503)
-        .json({
-          error:
-            "The cosmetic shop database migration has not been applied. Apply Supabase migration 20261105_cosmetic_shop.sql.",
-        });
+      return res.status(503).json({
+        error:
+          "The cosmetic shop database migration has not been applied. Apply Supabase migration 20261105_cosmetic_shop.sql.",
+      });
     }
     sendError(res, error, "Could not load the cosmetic shop.");
   }
@@ -303,6 +307,33 @@ app.get("/profile/match-history", requireAuth, async (req, res) => {
     });
   } catch (error) {
     sendError(res, error, "Could not load match history.");
+  }
+});
+// Another player's match history, shown on their public profile.
+app.get("/users/:userId/match-history", requireAuth, async (req, res) => {
+  try {
+    res.json({
+      matches: await publicProfileService.getPlayerMatchHistory(
+        req.params.userId,
+        req.user.id,
+        req.query.limit,
+      ),
+    });
+  } catch (error) {
+    sendError(res, error, "Could not load match history.");
+  }
+});
+// The full summary of one finished match.
+app.get("/matches/:matchId/summary", requireAuth, async (req, res) => {
+  try {
+    res.json(
+      await publicProfileService.getMatchSummary(
+        req.params.matchId,
+        req.user.id,
+      ),
+    );
+  } catch (error) {
+    sendError(res, error, "Could not load the match summary.");
   }
 });
 
@@ -432,12 +463,9 @@ app.put("/game-deck", requireAuth, async (req, res) => {
       matchService.queuedUser.has(req.user.id) ||
       matchService.startingUsers.has(req.user.id)
     ) {
-      return res
-        .status(409)
-        .json({
-          error:
-            "Leave matchmaking or finish your match before changing decks.",
-        });
+      return res.status(409).json({
+        error: "Leave matchmaking or finish your match before changing decks.",
+      });
     }
     const selectedDeckId = await gameDeckService.select(
       req.user.id,

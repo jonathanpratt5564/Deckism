@@ -22,6 +22,7 @@ import Lobby from "./screens/Lobby";
 import Gacha from "./screens/Gacha";
 import Inventory from "./screens/Inventory";
 import PlayerProfile from "./screens/PlayerProfile";
+import MatchSummary from "./screens/MatchSummary";
 
 function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -85,6 +86,10 @@ function App() {
       <Route
         path="/players/:userId"
         element={<PlayerProfile viewerId={session.user.id} />}
+      />
+      <Route
+        path="/matches/:matchId"
+        element={<MatchSummary viewerId={session.user.id} />}
       />
       <Route path="/settings" element={<Settings />} />
       <Route path="*" element={<Navigate to="/" />} />
