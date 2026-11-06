@@ -1,3 +1,4 @@
+import { jjkBlueSukunaStarterDeck } from "../../shared/src/starterDecks/jjkBlueSukunaStarterDeck.ts";
 import { describe, expect, it } from "vitest";
 
 import { MatchService } from "./matchService.js";
@@ -117,7 +118,7 @@ import { createGame } from "../../engine/src/game.ts";
 import { processGameAction } from "../../engine/src/actionProcessor.ts";
 import { resolveCardEffects } from "../../engine/src/effectResolver.ts";
 
-function abilityFixture({ awardMatchPoints, matchType = "private" } = {}) {
+function abilityFixture({ awardMatchPoints, saveMatchResult, matchType = "private" } = {}) {
   const game = createGame([], []);
   game.activePlayer = "player1";
   game.firstPlayer = "player1";
@@ -169,6 +170,7 @@ function abilityFixture({ awardMatchPoints, matchType = "private" } = {}) {
     createGameState: () => game,
     processGameAction,
     awardMatchPoints,
+    saveMatchResult,
   });
   const publicMatch = service.createMatchForPlayers([
     { id: "one", username: "One", socketIds: [] },
@@ -334,4 +336,51 @@ it("broadcasts ranked points and rewards to both players when a ranked match is 
   expect(oneUpdate.view.reward).toMatchObject({ outcome: "victory" });
   expect(twoUpdate.view.reward).toMatchObject({ outcome: "defeat" });
   expect(service.matches.get(match.id).players.every((player) => player.socketIds.size === 0)).toBe(true);
+});
+
+const savedDeckUuid = "12345678-1234-1234-1234-123456789abc";
+
+it.each(["one", "two"])("records UUID-safe history and releases both players when %s concedes a starter match", async (concedingPlayer) => {
+  const saved = [];
+  const changes = [];
+  const service = new MatchService((change) => changes.push(change), undefined, {
+    saveMatchResult: async (result) => {
+      // Model the match_results saved-deck UUID columns, including the nullable built-in reference.
+      for (const id of [result.winnerDeckId, result.loserDeckId]) {
+        expect(id === null || /^[0-9a-f-]{36}$/i.test(id)).toBe(true);
+      }
+      saved.push(result);
+    },
+  });
+  const match = service.createMatchForPlayers([
+    { id: "one", username: "One", socketIds: ["socket-one"], deck: jjkBlueSukunaStarterDeck },
+    { id: "two", username: "Two", socketIds: ["socket-two"], deck: { id: savedDeckUuid } },
+  ]);
+  const result = await service.forfeitUser(concedingPlayer);
+  expect(result.status).toBe("completed");
+  expect(saved).toHaveLength(1);
+  expect(saved[0]).toMatchObject({
+    winnerDeckId: concedingPlayer === "one" ? savedDeckUuid : null,
+    loserDeckId: concedingPlayer === "one" ? null : savedDeckUuid,
+    resultReason: "resigned",
+  });
+  expect(service.userMatch.size).toBe(0);
+  expect(service.socketMatch.size).toBe(0);
+  expect(changes.at(-1).match.status).toBe("completed");
+});
+
+it("records a normally completed starter match without saving built-in IDs as UUIDs", async () => {
+  const saved = [];
+  const { service, match } = abilityFixture({ saveMatchResult: async (result) => saved.push(result) });
+  for (const player of match.players) player.deckId = jjkBlueSukunaStarterDeck.id;
+  match.gameState.effects = undefined;
+  match.gameState.gamePhase = "attackFirstPlayer";
+  await service.processPlayerAction("one", { matchId: match.id, requestId: "attack", expectedVersion: 0,
+    action: { type: "attack", instanceId: "source" } });
+  const result = await service.processPlayerAction("two", { matchId: match.id, requestId: "damage", expectedVersion: 1,
+    action: { type: "resolveEffect", choice: { targetInstanceIds: [] } } });
+  expect(result.ok).toBe(true);
+  expect(saved).toHaveLength(1);
+  expect(saved[0]).toMatchObject({ winnerDeckId: null, loserDeckId: null, resultReason: "life" });
+  expect(service.userMatch.size).toBe(0);
 });
