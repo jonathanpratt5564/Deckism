@@ -1,8 +1,9 @@
 import type { Deck } from "../deck.js";
 
-export const jjkBlueSukunaStarterDeck: Deck = {
+export const jjkBlueSukunaStarterDeck: Deck & { isDraft: false } = {
   id: "starter-jjk-blue-sukuna",
-  name: "Jujutsu Kaisen Blue Sukuna Starter Deck",
+  name: "Blue JJK Starter Deck",
+  isDraft: false,
   cards: [
     { cardId: "JJK-1-036", quantity: 4 },
     { cardId: "JJK-1-037", quantity: 4 },

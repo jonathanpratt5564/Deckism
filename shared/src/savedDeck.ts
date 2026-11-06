@@ -7,12 +7,14 @@ export interface SavedDeck extends Deck {
   createdAt: string;
 }
 
-export function getDeckStatus(deck: SavedDeck): "Draft" | "Invalid" | "Complete" {
+type DeckContents = Pick<SavedDeck, "cards" | "apCardIds" | "isDraft">;
+
+export function getDeckStatus(deck: DeckContents): "Draft" | "Invalid" | "Complete" {
   if (deck.isDraft !== false) return "Draft";
   return validateDeck(deck).length ? "Invalid" : "Complete";
 }
 
-export function getPlayableDeckErrors(deck: SavedDeck): string[] {
+export function getPlayableDeckErrors(deck: DeckContents): string[] {
   return [
     ...(deck.isDraft !== false ? ["Draft decks cannot be used for gameplay. Save this deck as complete first."] : []),
     ...validateDeck(deck),
