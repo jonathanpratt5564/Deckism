@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import type { SavedDeck } from "../../../shared/src/savedDeck";
 import { MAX_DECKS } from "../../../shared/src/deckLimits";
 import { apiFetch } from "../lib/api";
+import DeckAnalytics from "../components/DeckAnalytics";
 import "./Decks.css";
 
 function Decks() {
@@ -23,6 +24,7 @@ function Decks() {
   const [actionId, setActionId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SavedDeck | null>(null);
   const [actionError, setActionError] = useState("");
+  const [analyticsOpen, setAnalyticsOpen] = useState<Set<string>>(new Set());
   const busy = saving || renaming || actionId !== null;
   const atCapacity = decks.length >= MAX_DECKS;
 
@@ -32,12 +34,16 @@ function Decks() {
       setLoading(true);
       setLoadError("");
       try {
-        const response = await apiFetch("/decks", { signal: controller.signal });
+        const response = await apiFetch("/decks", {
+          signal: controller.signal,
+        });
         const result: { decks: SavedDeck[] } = await response.json();
         if (!controller.signal.aborted) setDecks(result.decks);
       } catch (error) {
         if (!controller.signal.aborted) {
-          setLoadError(error instanceof Error ? error.message : "Could not load decks.");
+          setLoadError(
+            error instanceof Error ? error.message : "Could not load decks.",
+          );
         }
       } finally {
         if (!controller.signal.aborted) setLoading(false);
@@ -59,14 +65,19 @@ function Decks() {
     setSaveError("");
     try {
       const response = await apiFetch("/decks", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: cleanName }),
       });
       const result: { deck: SavedDeck } = await response.json();
-      setDecks((current) => [...current, result.deck].sort((a, b) => a.slot - b.slot));
+      setDecks((current) =>
+        [...current, result.deck].sort((a, b) => a.slot - b.slot),
+      );
       setName("");
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "Could not create deck.");
+      setSaveError(
+        error instanceof Error ? error.message : "Could not create deck.",
+      );
     } finally {
       setSaving(false);
     }
@@ -84,14 +95,21 @@ function Decks() {
     setRenameError("");
     try {
       const response = await apiFetch(`/decks/${editingId}`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: cleanName }),
       });
       const result: { deck: SavedDeck } = await response.json();
-      setDecks((current) => current.map((deck) => deck.id === result.deck.id ? result.deck : deck));
+      setDecks((current) =>
+        current.map((deck) =>
+          deck.id === result.deck.id ? result.deck : deck,
+        ),
+      );
       setEditingId(null);
     } catch (error) {
-      setRenameError(error instanceof Error ? error.message : "Could not rename deck.");
+      setRenameError(
+        error instanceof Error ? error.message : "Could not rename deck.",
+      );
     } finally {
       setRenaming(false);
     }
@@ -102,11 +120,17 @@ function Decks() {
     setActionId(deck.id);
     setActionError("");
     try {
-      const response = await apiFetch(`/decks/${deck.id}/duplicate`, { method: "POST" });
+      const response = await apiFetch(`/decks/${deck.id}/duplicate`, {
+        method: "POST",
+      });
       const result: { deck: SavedDeck } = await response.json();
-      setDecks((current) => [...current, result.deck].sort((a, b) => a.slot - b.slot));
+      setDecks((current) =>
+        [...current, result.deck].sort((a, b) => a.slot - b.slot),
+      );
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Could not duplicate deck.");
+      setActionError(
+        error instanceof Error ? error.message : "Could not duplicate deck.",
+      );
     } finally {
       setActionId(null);
     }
@@ -119,14 +143,17 @@ function Decks() {
     setActionError("");
     try {
       await apiFetch(`/decks/${id}`, {
-        method: "DELETE", headers: { "Content-Type": "application/json" },
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ confirm: true }),
       });
       setDecks((current) => current.filter((deck) => deck.id !== id));
       if (editingId === id) setEditingId(null);
       setDeleteTarget(null);
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Could not delete deck.");
+      setActionError(
+        error instanceof Error ? error.message : "Could not delete deck.",
+      );
     } finally {
       setActionId(null);
     }
@@ -137,68 +164,166 @@ function Decks() {
       <Link to="/">← Home</Link>
       <h1>Your decks</h1>
       <p>Create a named draft. Your decks are saved to your account.</p>
-      {!loading && !loadError && <p>{decks.length} / {MAX_DECKS} decks</p>}
-      {atCapacity && <p>Deck capacity reached. Delete a deck to make room for another one.</p>}
+      {!loading && !loadError && (
+        <p>
+          {decks.length} / {MAX_DECKS} decks
+        </p>
+      )}
+      {atCapacity && (
+        <p>
+          Deck capacity reached. Delete a deck to make room for another one.
+        </p>
+      )}
       <ul className="deck-list" aria-label="Built-in decks">
         <li>
           <h2>{jjkBlueSukunaStarterDeck.name}</h2>
           <p>Built-in starter deck - always available for gameplay.</p>
-          <p>{jjkBlueSukunaStarterDeck.cards.reduce((total, card) => total + card.quantity, 0)} cards, {jjkBlueSukunaStarterDeck.apCardIds.length} AP cards - {getDeckStatus(jjkBlueSukunaStarterDeck)}</p>
-          <Link className="deck-edit-link" to="/lobbies">Choose a gameplay deck</Link>
+          <p>
+            {jjkBlueSukunaStarterDeck.cards.reduce(
+              (total, card) => total + card.quantity,
+              0,
+            )}{" "}
+            cards, {jjkBlueSukunaStarterDeck.apCardIds.length} AP cards -{" "}
+            {getDeckStatus(jjkBlueSukunaStarterDeck)}
+          </p>
+          <Link className="deck-edit-link" to="/lobbies">
+            Choose a gameplay deck
+          </Link>
         </li>
       </ul>
       <form className="deck-create-form" onSubmit={createDeck}>
         <label htmlFor="deck-name">Deck name</label>
-        <input id="deck-name" value={name} maxLength={50} required
-          onChange={(event) => setName(event.target.value)} disabled={saving} />
-        <button type="submit" disabled={loading || !!loadError || busy || atCapacity}>
+        <input
+          id="deck-name"
+          value={name}
+          maxLength={50}
+          required
+          onChange={(event) => setName(event.target.value)}
+          disabled={saving}
+        />
+        <button
+          type="submit"
+          disabled={loading || !!loadError || busy || atCapacity}
+        >
           {saving ? "Saving…" : "Create deck"}
         </button>
         {saveError && <p role="alert">{saveError}</p>}
       </form>
       {actionError && <p role="alert">{actionError}</p>}
       {deleteTarget && (
-        <section role="alertdialog" aria-labelledby="delete-deck-title" aria-describedby="delete-deck-description">
+        <section
+          role="alertdialog"
+          aria-labelledby="delete-deck-title"
+          aria-describedby="delete-deck-description"
+        >
           <h2 id="delete-deck-title">Delete deck?</h2>
-          <p id="delete-deck-description">Delete “{deleteTarget.name}”? This permanently removes the saved deck.</p>
-          <button disabled={busy} onClick={() => void deleteDeck()}>Confirm delete</button>
-          <button disabled={busy} onClick={() => { setDeleteTarget(null); setActionError(""); }}>Keep deck</button>
+          <p id="delete-deck-description">
+            Delete “{deleteTarget.name}”? This permanently removes the saved
+            deck.
+          </p>
+          <button disabled={busy} onClick={() => void deleteDeck()}>
+            Confirm delete
+          </button>
+          <button
+            disabled={busy}
+            onClick={() => {
+              setDeleteTarget(null);
+              setActionError("");
+            }}
+          >
+            Keep deck
+          </button>
         </section>
       )}
-      {loading ? <p role="status">Loading decks…</p> : loadError ? (
+      {loading ? (
+        <p role="status">Loading decks…</p>
+      ) : loadError ? (
         <div role="alert">
           <p>{loadError}</p>
           <button onClick={() => setReload((value) => value + 1)}>Retry</button>
         </div>
-      ) : decks.length === 0 ? <p>No saved decks yet.</p> : (
+      ) : decks.length === 0 ? (
+        <p>No saved decks yet.</p>
+      ) : (
         <ul className="deck-list" aria-label="Saved decks" aria-live="polite">
           {decks.map((deck) => (
-            <li key={deck.id}>
+            <li
+              key={deck.id}
+              className={
+                analyticsOpen.has(deck.id) ? "analytics-open" : undefined
+              }
+            >
+              {" "}
               <h2>{deck.name}</h2>
               <p>Slot {deck.slot}</p>
-              <p>{deck.cards.reduce((total, card) => total + card.quantity, 0)} cards · {getDeckStatus(deck)}</p>
-              <Link className="deck-edit-link" to={`/decks/${deck.id}/edit`}>Edit</Link>
+              <p>
+                {deck.cards.reduce((total, card) => total + card.quantity, 0)}{" "}
+                cards · {getDeckStatus(deck)}
+              </p>
+              <Link className="deck-edit-link" to={`/decks/${deck.id}/edit`}>
+                Edit
+              </Link>
               {editingId === deck.id ? (
                 <form className="deck-create-form" onSubmit={renameDeck}>
                   <label htmlFor="rename-deck">New deck name</label>
-                  <input id="rename-deck" value={renameName} maxLength={50} required
-                    disabled={renaming} onChange={(event) => setRenameName(event.target.value)} />
-                  <button type="submit" disabled={renaming}>{renaming ? "Saving…" : "Save name"}</button>
-                  <button type="button" disabled={renaming} onClick={() => setEditingId(null)}>Cancel</button>
+                  <input
+                    id="rename-deck"
+                    value={renameName}
+                    maxLength={50}
+                    required
+                    disabled={renaming}
+                    onChange={(event) => setRenameName(event.target.value)}
+                  />
+                  <button type="submit" disabled={renaming}>
+                    {renaming ? "Saving…" : "Save name"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={renaming}
+                    onClick={() => setEditingId(null)}
+                  >
+                    Cancel
+                  </button>
                   {renameError && <p role="alert">{renameError}</p>}
                 </form>
               ) : (
-                <button disabled={busy || deleteTarget !== null} onClick={() => {
-                  setEditingId(deck.id);
-                  setRenameName(deck.name);
-                  setRenameError("");
-                }}>Rename</button>
+                <button
+                  disabled={busy || deleteTarget !== null}
+                  onClick={() => {
+                    setEditingId(deck.id);
+                    setRenameName(deck.name);
+                    setRenameError("");
+                  }}
+                >
+                  Rename
+                </button>
               )}
-              <button disabled={busy || atCapacity || deleteTarget !== null}
-                onClick={() => void duplicateDeck(deck)}>Duplicate</button>
-              <button disabled={busy || deleteTarget !== null} onClick={() => {
-                setDeleteTarget(deck); setActionError("");
-              }}>Delete</button>
+              <button
+                disabled={busy || atCapacity || deleteTarget !== null}
+                onClick={() => void duplicateDeck(deck)}
+              >
+                Duplicate
+              </button>
+              <button
+                disabled={busy || deleteTarget !== null}
+                onClick={() => {
+                  setDeleteTarget(deck);
+                  setActionError("");
+                }}
+              >
+                Delete
+              </button>
+              <DeckAnalytics
+                entries={deck.cards}
+                onOpenChange={(open) =>
+                  setAnalyticsOpen((current) => {
+                    const next = new Set(current);
+                    if (open) next.add(deck.id);
+                    else next.delete(deck.id);
+                    return next;
+                  })
+                }
+              />
             </li>
           ))}
         </ul>
