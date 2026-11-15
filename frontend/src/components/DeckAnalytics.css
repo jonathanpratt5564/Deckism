@@ -1,0 +1,169 @@
+/* Deck analytics panel (deck builder and the saved deck list). */
+.deck-analytics {
+  margin: 0 0 24px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-1);
+}
+.deck-analytics .analytics-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 0;
+  border-radius: 0;
+  color: var(--text-1);
+  background: transparent;
+  font: 1rem var(--font-display);
+  letter-spacing: 0.08rem;
+  text-align: left;
+  cursor: pointer;
+}
+.deck-analytics .analytics-toggle:hover {
+  background: var(--bg-2);
+}
+.deck-analytics .analytics-toggle:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: -2px;
+}
+.analytics-toggle-hint {
+  color: var(--text-2);
+  font: 0.8rem var(--font-body, inherit);
+  letter-spacing: 0;
+}
+.analytics-panel {
+  display: grid;
+  gap: 18px;
+  padding: 4px 18px 20px;
+  border-top: 1px solid var(--border);
+}
+.analytics-note,
+.analytics-empty,
+.analytics-none {
+  margin: 12px 0 0;
+  color: var(--text-2);
+  font-size: 0.85rem;
+}
+.analytics-none {
+  margin: 0;
+}
+/* ---------- Number tiles ---------- */
+.analytics-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.analytics-stats > div {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-2);
+}
+.analytics-stats dt {
+  color: var(--text-2);
+  font-size: 0.66rem;
+  letter-spacing: 0.08rem;
+}
+.analytics-stats dd {
+  display: grid;
+  gap: 2px;
+  margin: 6px 0 0;
+  font: 1.35rem/1.1 var(--font-display);
+}
+.analytics-stats small {
+  color: var(--text-2);
+  font: 0.72rem var(--font-body, inherit);
+}
+/* ---------- Bar charts ---------- */
+.analytics-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 14px;
+}
+.analytics-chart {
+  padding: 12px 14px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-2);
+}
+.deck-analytics .analytics-chart h3 {
+  margin: 0 0 10px;
+  color: var(--text-2);
+  font: 0.75rem var(--font-display);
+  letter-spacing: 0.1rem;
+  text-transform: uppercase;
+}
+.analytics-chart ul {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.analytics-chart li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) 4.6rem;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+.analytics-label {
+  overflow: hidden;
+  color: var(--text-1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.analytics-track {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-0, #0a0a0c);
+}
+.analytics-bar {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  border-radius: inherit;
+  background: var(--red);
+  transition: width 0.25s ease;
+}
+.analytics-value {
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.analytics-value small {
+  color: var(--text-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .analytics-bar {
+    transition: none;
+  }
+}
+/* On the saved deck list, an open panel takes the whole row so the charts have room. */
+.deck-list li.analytics-open {
+  grid-column: 1 / -1;
+}
+.deck-list .deck-analytics {
+  margin: 14px 0 0;
+  overflow-wrap: normal;
+}
+/* The deck list styles every li as a deck card; chart rows shouldn't look like that. */
+.deck-list .analytics-chart li {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.analytics-toggle span {
+  white-space: nowrap;
+}
+.deck-list .deck-analytics .analytics-toggle {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
