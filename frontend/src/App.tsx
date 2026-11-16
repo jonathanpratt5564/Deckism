@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 import { signOut } from "./lib/auth";
@@ -23,11 +23,13 @@ import Gacha from "./screens/Gacha";
 import Inventory from "./screens/Inventory";
 import PlayerProfile from "./screens/PlayerProfile";
 import MatchSummary from "./screens/MatchSummary";
+import ResetPassword from "./screens/ResetPassword";
 
 function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -36,13 +38,16 @@ function App() {
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
+      (event, session) => {
         setSession(session);
+        if (event === "PASSWORD_RECOVERY") {
+          navigate("/reset-password", { replace: true });
+        }
       },
     );
 
     return () => listener.subscription.unsubscribe();
-  }, []);
+  }, [navigate]);
 
   useEffect(() => {
     //Only connect the lobby socket while a signed-in session exists.
@@ -57,6 +62,9 @@ function App() {
   if (loading) return null;
 
   if (!session) {
+    if (location.pathname === "/reset-password") {
+      return <ResetPassword />;
+    }
     if (location.pathname === "/register") {
       return <Registration />;
     }
@@ -92,6 +100,7 @@ function App() {
         element={<MatchSummary viewerId={session.user.id} />}
       />
       <Route path="/settings" element={<Settings />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="*" element={<Navigate to="/" />} />
     </Routes>
   );
