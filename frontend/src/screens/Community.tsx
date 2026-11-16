@@ -90,9 +90,10 @@ function Community() {
   >([]);
   const [searching, setSearching] = useState(false);
   const [showOpponents, setShowOpponents] = useState(false);
-  const [sentFriendRequestIds, setSentFriendRequestIds] = useState<string[]>(
-    [],
-  );
+  const [outgoingRequests, setOutgoingRequests] = useState<
+    typeof players
+  >([]);
+  const [showRequests, setShowRequests] = useState(false);
 
   useEffect(() => {
     const term = query.trim();
@@ -191,25 +192,25 @@ function Community() {
                         </button>
                         <button
                           className={`friend-request-button${
-                            sentFriendRequestIds.includes(player.id)
+                            outgoingRequests.some((request) => request.id === player.id)
                               ? " requested"
                               : ""
                           }`}
                           type="button"
                           aria-label={
-                            sentFriendRequestIds.includes(player.id)
+                            outgoingRequests.some((request) => request.id === player.id)
                               ? `Cancel friend request to ${player.username}`
                               : `Send friend request to ${player.username}`
                           }
                           onClick={() =>
-                            setSentFriendRequestIds((current) =>
-                              current.includes(player.id)
-                                ? current.filter((id) => id !== player.id)
-                                : [...current, player.id],
+                            setOutgoingRequests((current) =>
+                              current.some((request) => request.id === player.id)
+                                ? current.filter((request) => request.id !== player.id)
+                                : [...current, player],
                             )
                           }
                         >
-                          {sentFriendRequestIds.includes(player.id) ? "×" : "+"}
+                          {outgoingRequests.some((request) => request.id === player.id) ? "×" : "+"}
                         </button>
                       </div>
                   </li>
@@ -220,12 +221,51 @@ function Community() {
           </section>
           <aside className="friends-panel" aria-labelledby="friends-title">
             <div className="friends-heading">
-              <h2 id="friends-title">FRIENDS</h2>
+              <h2 id="friends-title">
+                {showRequests ? "FRIEND REQUESTS" : "FRIENDS"}
+              </h2>
             </div>
-            <div className="friends-empty-state">
-              <p>No friends yet.</p>
-              <small>Search for a player to start building your friends list.</small>
+            <div className="friends-content">
+              {showRequests ? (
+                <>
+                  <section className="request-section" aria-labelledby="outgoing-title">
+                    <h3 id="outgoing-title">OUTGOING</h3>
+                    {outgoingRequests.length === 0 ? (
+                      <p>No outgoing requests.</p>
+                    ) : (
+                      <ul className="request-list">
+                        {outgoingRequests.map((player) => (
+                            <li key={player.id}>
+                              {player.avatar ? (
+                                <img src={player.avatar.imageUrl} alt="" />
+                              ) : (
+                                <span className="player-result-avatar" aria-hidden="true" />
+                              )}
+                              <span>{player.username}</span>
+                            </li>
+                          ))}
+                      </ul>
+                    )}
+                  </section>
+                  <section className="request-section incoming-requests" aria-labelledby="incoming-title">
+                    <h3 id="incoming-title">INCOMING</h3>
+                    <p>No incoming requests.</p>
+                  </section>
+                </>
+              ) : (
+                <div className="friends-empty-state">
+                  <p>No friends yet.</p>
+                  <small>Search for a player to start building your friends list.</small>
+                </div>
+              )}
             </div>
+            <button
+              className="friend-requests-toggle"
+              type="button"
+              onClick={() => setShowRequests((current) => !current)}
+            >
+              {showRequests ? "BACK TO FRIENDS" : "VIEW FRIEND REQUESTS"}
+            </button>
           </aside>
         </div>
       </div>

@@ -1,7 +1,7 @@
 .community-layout {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(17rem, 1fr);
-  align-items: start;
+  align-items: stretch;
   gap: 1.25rem;
 }
 .community-search {
@@ -36,12 +36,17 @@
   color: var(--text-1);
 }
 .friends-panel {
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
   min-height: 24rem;
   padding: 1.5rem;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--bg-1);
+}
+.friends-content {
+  flex: 1;
 }
 .friends-heading {
   display: flex;
@@ -73,6 +78,63 @@
 .friends-empty-state small {
   max-width: 16rem;
   line-height: 1.45;
+}
+.request-section {
+  padding: 1.25rem 0 1rem;
+}
+.request-section h3 {
+  margin: 0 0 0.75rem;
+  color: var(--text-2);
+  font: 0.78rem/1 var(--font-display);
+  letter-spacing: 0.08rem;
+}
+.request-section p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+.incoming-requests {
+  border-top: 1px solid var(--border);
+}
+.request-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.request-list li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-2);
+}
+.request-list img {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.friend-requests-toggle {
+  width: 100%;
+  margin-top: auto;
+  padding: 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: rgba(225, 29, 42, 0.12);
+  color: var(--text-2);
+  font: 0.72rem/1 var(--font-display);
+  letter-spacing: 0.07rem;
+  cursor: pointer;
+}
+.friend-requests-toggle:hover {
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
 }
 .player-results {
   min-height: 14rem;
