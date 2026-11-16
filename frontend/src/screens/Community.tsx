@@ -93,6 +93,10 @@ function Community() {
   const [outgoingRequests, setOutgoingRequests] = useState<
     typeof players
   >([]);
+  const [friends, setFriends] = useState<typeof players>([]);
+  const [friendToRemove, setFriendToRemove] = useState<
+    (typeof players)[number] | null
+  >(null);
   const [showRequests, setShowRequests] = useState(false);
 
   useEffect(() => {
@@ -242,6 +246,18 @@ function Community() {
                                 <span className="player-result-avatar" aria-hidden="true" />
                               )}
                               <span>{player.username}</span>
+                              <button
+                                className="friend-request-button requested"
+                                type="button"
+                                aria-label={`Cancel friend request to ${player.username}`}
+                                onClick={() =>
+                                  setOutgoingRequests((current) =>
+                                    current.filter((request) => request.id !== player.id),
+                                  )
+                                }
+                              >
+                                ×
+                              </button>
                             </li>
                           ))}
                       </ul>
@@ -253,10 +269,33 @@ function Community() {
                   </section>
                 </>
               ) : (
-                <div className="friends-empty-state">
-                  <p>No friends yet.</p>
-                  <small>Search for a player to start building your friends list.</small>
-                </div>
+                friends.length === 0 ? (
+                  <div className="friends-empty-state">
+                    <p>No friends yet.</p>
+                    <small>Search for a player to start building your friends list.</small>
+                  </div>
+                ) : (
+                  <ul className="friend-list">
+                    {friends.map((friend) => (
+                      <li key={friend.id}>
+                        {friend.avatar ? (
+                          <img src={friend.avatar.imageUrl} alt="" />
+                        ) : (
+                          <span className="player-result-avatar" aria-hidden="true" />
+                        )}
+                        <span>{friend.username}</span>
+                        <button
+                          className="remove-friend-button"
+                          type="button"
+                          aria-label={`Remove ${friend.username} as a friend`}
+                          onClick={() => setFriendToRemove(friend)}
+                        >
+                          −
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )
               )}
             </div>
             <button
@@ -269,6 +308,36 @@ function Community() {
           </aside>
         </div>
       </div>
+      {friendToRemove && (
+        <div
+          className="community-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="remove-friend-title"
+        >
+          <div className="community-dialog">
+            <h2 id="remove-friend-title">Remove friend?</h2>
+            <p>Remove {friendToRemove.username} from your friends list?</p>
+            <div className="community-dialog-actions">
+              <button type="button" onClick={() => setFriendToRemove(null)}>
+                Keep friend
+              </button>
+              <button
+                className="danger"
+                type="button"
+                onClick={() => {
+                  setFriends((current) =>
+                    current.filter((friend) => friend.id !== friendToRemove.id),
+                  );
+                  setFriendToRemove(null);
+                }}
+              >
+                Remove friend
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <button
         className="account-home community-home"
         type="button"

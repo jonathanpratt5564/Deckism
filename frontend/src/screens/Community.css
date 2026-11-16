@@ -105,13 +105,95 @@
 }
 .request-list li {
   display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr);
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.65rem;
   padding: 0.5rem;
   border: 1px solid var(--border);
   border-radius: 6px;
   color: var(--text-2);
+}
+.friend-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1.25rem 0;
+  padding: 0;
+  list-style: none;
+}
+.friend-list li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-2);
+}
+.friend-list img {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.remove-friend-button {
+  width: 2.2rem;
+  height: 2.2rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-1);
+  color: var(--text-2);
+  font: 1.5rem/1 var(--font-display);
+  cursor: pointer;
+}
+.remove-friend-button:hover {
+  border-color: var(--red);
+  color: var(--red);
+}
+.community-overlay {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.65);
+}
+.community-dialog {
+  width: min(100%, 26rem);
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-1);
+  color: var(--text-2);
+}
+.community-dialog h2,
+.community-dialog p {
+  margin: 0;
+}
+.community-dialog p {
+  margin-top: 0.75rem;
+  color: var(--text-muted);
+}
+.community-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+.community-dialog-actions button {
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-0);
+  color: var(--text-2);
+  font-family: var(--font-display);
+  cursor: pointer;
+}
+.community-dialog-actions .danger {
+  border-color: var(--red);
+  background: rgba(225, 29, 42, 0.12);
+  color: var(--red);
 }
 .request-list img {
   width: 2rem;
@@ -181,6 +263,8 @@
 }
 .friend-request-button {
   width: 2.8rem;
+  height: 2.8rem;
+  align-self: center;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--bg-1);
