@@ -478,6 +478,30 @@ it("broadcasts ranked points and rewards to both players when a ranked match is 
 
 const savedDeckUuid = "12345678-1234-1234-1234-123456789abc";
 
+it("captures initial replay state and keeps replay access limited to match participants", async () => {
+  const saved = [];
+  const service = new MatchService(null, 1000, {
+    createGameState: () => createGame([], []),
+    saveMatchResult: async (result) => saved.push(result),
+  });
+  const matchState = service.createMatchForPlayers([
+    { id: "one", username: "One", socketIds: [] },
+    { id: "two", username: "Two", socketIds: [] },
+  ]);
+  const match = service.matches.get(matchState.id);
+  expect(match.replaySnapshots).toHaveLength(1);
+  expect(match.replaySnapshots[0].you.hand).toEqual([]);
+  match.status = "completed";
+  match.result = { winnerId: "one", loserId: "two", reason: "life" };
+  match.logEntries.push({ id: 2, turn: 1, text: "One wins.", message: "Turn 1 - One wins." });
+  match.replaySnapshots.push(match.replaySnapshots[0]);
+  await service.persistMatchResult(match);
+  expect(saved[0].replay.initial.phase).toBe("setup");
+  expect(saved[0].replay.entries[0].snapshot.phase).toBe("setup");
+  expect(await service.getReplay(match.id, "one")).toMatchObject({ id: match.id });
+  expect(await service.getReplay(match.id, "outsider")).toBeNull();
+});
+
 it.each(["one", "two"])(
   "records UUID-safe history and releases both players when %s concedes a starter match",
   async (concedingPlayer) => {
