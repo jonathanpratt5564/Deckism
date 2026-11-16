@@ -400,6 +400,31 @@ function Account() {
             <div className="account-heading">
               <div className="account-identity">
                 <h1>{displayName || "User"}</h1>
+                {rank && (
+                  <div className="account-rank" aria-label={rank.name ? `Rank: ${rank.name}` : `Unranked, ${rank.gamesPlayed} of 5 placement games played`}>
+                    {rank.imageUrl && <img src={rank.imageUrl} alt={rank.name ? "" : "Unranked"} />}
+                    <div className="account-rank-info">
+                      {rank.name ? (
+                        <>
+                          <div className="account-rank-title"><strong>{rank.name}</strong><small>Tier {rank.tier}</small></div>
+                          {rankedPoints !== null && nextRankThreshold !== null && pointsIntoTier !== null && nextRankName ? (
+                            <div className="account-rank-progress">
+                              <div className="account-rank-progress-labels">
+                                <small>{Math.max(0, nextRankThreshold - rankedPoints)} RP to {nextRankName}</small>
+                                <small>{rankedPoints.toLocaleString()} / {nextRankThreshold.toLocaleString()} RP</small>
+                              </div>
+                              <div className="account-rank-progress-track" role="progressbar" aria-label={`Progress to ${nextRankName}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pointsIntoTier)}>
+                                <div style={{ width: `${Math.min(100, pointsIntoTier)}%` }} />
+                              </div>
+                            </div>
+                          ) : rankedPoints !== null ? (
+                            <small>{rankedPoints.toLocaleString()} RP · Highest tier</small>
+                          ) : null}
+                        </>
+                      ) : <small>{rank.gamesPlayed}/5 placement games</small>}
+                    </div>
+                  </div>
+                )}
               </div>
               {!isEditing && (
                 <div className="account-heading-actions">

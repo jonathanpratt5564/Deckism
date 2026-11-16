@@ -1,5 +1,6 @@
 import "./Login.css"
 import { signIn, signInAsGuest, signInWithGoogle } from "../lib/auth";
+import { supabase } from "../lib/supabase";
 import { Link } from "react-router-dom";
 import {useEffect, useState, type SubmitEventHandler} from "react";
 
@@ -9,6 +10,7 @@ function Login() {
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
+    const [resetRequested, setResetRequested] = useState(false);
 
     const [attempts, setAttempts] = useState(0);
     const [lockedOut, setLockedOut] = useState(false);
@@ -94,6 +96,26 @@ function Login() {
 
         setSuccess("Signed in successfully");
     }
+
+    const handlePasswordReset = async () => {
+        setError("");
+        setSuccess("");
+        if (!/^\S+@\S+\.\S+$/.test(email)) {
+            setError("Enter your email address above first.");
+            return;
+        }
+        setLoading(true);
+        const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+            redirectTo: `${window.location.origin}/reset-password`,
+        });
+        setLoading(false);
+        if (resetError) {
+            setError(resetError.message);
+            return;
+        }
+        setResetRequested(true);
+        setSuccess("If an account exists for that email, a password reset link is on its way.");
+    };
     return (
         <div className="login">
             <h1 className="login-brand">DECKISM</h1>
@@ -112,6 +134,10 @@ function Login() {
                     onChange={(event) => setPassword(event.target.value)}
                     placeholder="Password"
                 />
+
+                <button className="forgot-password-link" type="button" onClick={() => void handlePasswordReset()} disabled={loading || resetRequested}>
+                    {resetRequested ? "Reset email requested" : "Forgot password?"}
+                </button>
 
                 {error && <p className="error">{error}</p>}
                 {success && <p className="success">{success}</p>}

@@ -161,6 +161,30 @@ app.delete("/guest-account", requireAuth, async (req, res) => {
   }
 });
 
+// Email changes are applied immediately during development, matching the
+// project's signup flow where email confirmation is disabled.
+app.patch("/account/email", requireAuth, async (req, res) => {
+  if (req.user.isGuest) {
+    return res.status(403).json({ error: "Guest accounts cannot change email." });
+  }
+
+  const email = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: "Enter a valid email address." });
+  }
+
+  try {
+    const { data, error } = await supabaseAdmin.auth.admin.updateUserById(
+      req.user.id,
+      { email, email_confirm: true },
+    );
+    if (error) throw error;
+    res.json({ email: data.user.email });
+  } catch (error) {
+    sendError(res, error, "Could not update email.");
+  }
+});
+
 app.use("/decks", createDeckRouter(deckService, requireAuth));
 
 //Sends an error the client can show; hides unexpected server errors
