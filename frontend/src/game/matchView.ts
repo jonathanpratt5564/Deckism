@@ -46,6 +46,12 @@ export interface MatchView {
   opponent: SideView;
 }
 
+export type MatchViewReplay = {
+  id: string;
+  initial: Omit<MatchView, "engineState">;
+  logEntries: { id: number; turn: number; text: string; message: string; snapshot: Omit<MatchView, "engineState"> }[];
+};
+
 export type MatchPrompt = Omit<
   import("../../../shared/src/effectTypes").EffectResolution,
   "sourceInstanceId" | "abilityIndex" | "status" | "message"

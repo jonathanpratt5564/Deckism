@@ -69,6 +69,10 @@ export async function fetchMatchSummary(
   );
   return response.json();
 }
+export async function fetchMatchReplay(matchId: string): Promise<import("../game/matchView").MatchViewReplay> {
+  const response = await apiFetch(`/matches/${encodeURIComponent(matchId)}/replay`);
+  return response.json();
+}
 // How the match ended, in a neutral sentence: "Gojo's life reached 0."
 export function describeEnding(
   reason: string | null,

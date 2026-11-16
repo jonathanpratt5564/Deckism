@@ -431,6 +431,8 @@ interface MatchBoardProps {
   reward?: import("../../../shared/src/match").MatchGameView["reward"];
   rankedProgress?: import("../../../shared/src/match").MatchGameView["rankedProgress"];
   currentBalance?: number | null;
+  replay?: boolean;
+  onReplayLogSelect?: (index: number) => void;
 }
 
 export interface MatchOutcome {
@@ -459,6 +461,8 @@ export function MatchBoard({
   reward,
   rankedProgress,
   currentBalance,
+  replay = false,
+  onReplayLogSelect,
 }: MatchBoardProps) {
   const [confirmConcede, setConfirmConcede] = useState(false);
   const [resultDismissed, setResultDismissed] = useState(false);
@@ -982,6 +986,9 @@ export function MatchBoard({
                   className={
                     entry.includes("Event played:") ? "log-event" : undefined
                   }
+                  onClick={onReplayLogSelect ? () => onReplayLogSelect(i) : undefined}
+                  role={onReplayLogSelect ? "button" : undefined}
+                  tabIndex={onReplayLogSelect ? 0 : undefined}
                 >
                   {entry}
                 </li>
@@ -1002,7 +1009,7 @@ export function MatchBoard({
                   AP Draw · −1 AP
                 </button>
               )}
-              <button
+              {!replay && <button
                 className="mbtn primary"
                 disabled={!canAdvance}
                 onClick={() => dispatch({ type: "advancePhase" })}
@@ -1012,13 +1019,13 @@ export function MatchBoard({
                   : view.phase.startsWith("draw")
                     ? "Skip AP Draw"
                     : "End Phase"}{" "}
-              </button>
+              </button>}
               <button
                 className="mbtn"
-                disabled={!canAct}
-                onClick={() => setConfirmConcede(true)}
+                disabled={replay || !canAct}
+                onClick={() => replay ? onConcede() : setConfirmConcede(true)}
               >
-                Concede
+                {replay ? "Exit Replay" : "Concede"}
               </button>
             </div>
           )}
@@ -1053,7 +1060,7 @@ export function MatchBoard({
           </div>
         </div>
       )}
-      {showResult && result && (
+      {!replay && showResult && result && (
         <div
           className="match-overlay"
           role="dialog"

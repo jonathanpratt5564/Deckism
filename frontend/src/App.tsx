@@ -23,6 +23,7 @@ import Gacha from "./screens/Gacha";
 import Inventory from "./screens/Inventory";
 import PlayerProfile from "./screens/PlayerProfile";
 import MatchSummary from "./screens/MatchSummary";
+import Replay from "./screens/Replay";
 
 function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -91,6 +92,7 @@ function App() {
         path="/matches/:matchId"
         element={<MatchSummary viewerId={session.user.id} />}
       />
+      <Route path="/matches/:matchId/replay" element={<Replay />} />
       <Route path="/settings" element={<Settings />} />
       <Route path="*" element={<Navigate to="/" />} />
     </Routes>

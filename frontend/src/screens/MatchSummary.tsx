@@ -243,6 +243,7 @@ export default function MatchSummary({ viewerId }: { viewerId?: string }) {
     <main className="account-screen">
       <div className="account-content match-summary">
         {backButton}
+        <button className="summary-back" type="button" onClick={() => navigate(`/matches/${matchId}/replay`, { state: { from: location.pathname } })}>WATCH REPLAY</button>
         <section className="summary-outcome" aria-labelledby="summary-title">
           <span className="summary-kicker">MATCH SUMMARY</span>
           <h1 id="summary-title" className={viewer ? viewer.result : "win"}>
