@@ -90,6 +90,9 @@ function Community() {
   >([]);
   const [searching, setSearching] = useState(false);
   const [showOpponents, setShowOpponents] = useState(false);
+  const [sentFriendRequestIds, setSentFriendRequestIds] = useState<string[]>(
+    [],
+  );
 
   useEffect(() => {
     const term = query.trim();
@@ -118,10 +121,11 @@ function Community() {
   return (
     <main className="account-screen community-screen">
       <div className="account-content">
-        <section
-          className="community-search"
-          aria-labelledby="player-search-title"
-        >
+        <div className="community-layout">
+          <section
+            className="community-search"
+            aria-labelledby="player-search-title"
+          >
           <div className="community-heading">
             <h1 id="player-search-title">PLAYER SEARCH</h1>
             <button
@@ -162,33 +166,68 @@ function Community() {
               <ol className="player-result-list">
                 {players.map((player) => (
                   <li key={player.id}>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/players/${player.id}`)}
-                    >
-                      {player.avatar ? (
-                        <img src={player.avatar.imageUrl} alt="" />
-                      ) : (
-                        <span
-                          className="player-result-avatar"
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span>{player.username}</span>
-                      {player.isPrivate ? (
-                        <span className="private">PRIVATE</span>
-                      ) : (
-                        <span className={player.online ? "online" : "offline"}>
-                          {player.online ? "ONLINE" : "OFFLINE"}
-                        </span>
-                      )}
-                    </button>
+                      <div className="player-result-row">
+                        <button
+                          className="player-profile-button"
+                          type="button"
+                          onClick={() => navigate(`/players/${player.id}`)}
+                        >
+                          {player.avatar ? (
+                            <img src={player.avatar.imageUrl} alt="" />
+                          ) : (
+                            <span
+                              className="player-result-avatar"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span>{player.username}</span>
+                          {player.isPrivate ? (
+                            <span className="private">PRIVATE</span>
+                          ) : (
+                            <span className={player.online ? "online" : "offline"}>
+                              {player.online ? "ONLINE" : "OFFLINE"}
+                            </span>
+                          )}
+                        </button>
+                        <button
+                          className={`friend-request-button${
+                            sentFriendRequestIds.includes(player.id)
+                              ? " requested"
+                              : ""
+                          }`}
+                          type="button"
+                          aria-label={
+                            sentFriendRequestIds.includes(player.id)
+                              ? `Cancel friend request to ${player.username}`
+                              : `Send friend request to ${player.username}`
+                          }
+                          onClick={() =>
+                            setSentFriendRequestIds((current) =>
+                              current.includes(player.id)
+                                ? current.filter((id) => id !== player.id)
+                                : [...current, player.id],
+                            )
+                          }
+                        >
+                          {sentFriendRequestIds.includes(player.id) ? "×" : "+"}
+                        </button>
+                      </div>
                   </li>
                 ))}
               </ol>
             )}
           </section>
-        </section>
+          </section>
+          <aside className="friends-panel" aria-labelledby="friends-title">
+            <div className="friends-heading">
+              <h2 id="friends-title">FRIENDS</h2>
+            </div>
+            <div className="friends-empty-state">
+              <p>No friends yet.</p>
+              <small>Search for a player to start building your friends list.</small>
+            </div>
+          </aside>
+        </div>
       </div>
       <button
         className="account-home community-home"
