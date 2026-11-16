@@ -52,3 +52,14 @@
 .deck-validation[role="alert"] { border-color: var(--red); }
 .deck-trigger-counts { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 16px; color: var(--text-2); }
 .deck-trigger-over { color: #f2bc57; font-weight: 700; }
+.deck-edit-controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+.deck-version-history { margin: 20px 0; padding: 22px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-1); }
+.deck-history-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.deck-history-layout { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 2fr); gap: 24px; margin-top: 20px; }
+.deck-history-layout label { display: block; margin-bottom: 8px; }
+.deck-history-layout select { width: 100%; padding: 10px; background: var(--bg-2); color: var(--text-1); border: 1px solid var(--border); border-radius: 6px; }
+.deck-version-history h3, .deck-version-history h4 { margin: 16px 0 8px; }
+.deck-version-history ul { padding-left: 22px; max-height: 320px; overflow-y: auto; }
+.deck-version-history li { margin-bottom: 6px; }
+.deck-version-history [role="alertdialog"] { margin-top: 20px; padding: 16px; border: 1px solid var(--red); border-radius: 8px; }
+@media (max-width: 700px) { .deck-history-layout { grid-template-columns: 1fr; } }

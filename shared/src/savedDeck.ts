@@ -1,5 +1,11 @@
 import { validateDeck, type Deck } from "./deck.js";
 
+export interface DeckVersion extends Deck {
+  isDraft: boolean;
+  savedAt: string;
+  archivedAt: string;
+}
+
 export interface SavedDeck extends Deck {
   // Missing status in older clients is treated as a draft.
   isDraft?: boolean;

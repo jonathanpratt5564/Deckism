@@ -52,6 +52,30 @@ export function createDeckService(database) {
   }
 
   return {
+    async listVersions(userId, deckId) {
+      await this.getDeck(userId, deckId);
+      const { data, error } = await database.from("deck_versions")
+        .select("id, name, cards, ap_card_ids, is_draft, saved_at, archived_at")
+        .eq("user_id", userId).eq("deck_id", deckId)
+        .order("archived_at", { ascending: false }).order("id", { ascending: false });
+      if (error) throw new Error(`Could not load version history: ${error.message}`);
+      return (data ?? []).map((row) => ({ id: row.id, name: row.name,
+        cards: row.cards, apCardIds: row.ap_card_ids, isDraft: row.is_draft,
+        savedAt: row.saved_at, archivedAt: row.archived_at }));
+    },
+    async restoreVersion(userId, deckId, versionId, input) {
+      validateId(deckId);
+      validateId(versionId);
+      if (input?.confirm !== true) {
+        throw Object.assign(new Error("Confirm restoration before replacing the deck."), { status: 400 });
+      }
+      const { data, error } = await database.rpc("restore_deck_version", {
+        owner_id: userId, target_deck_id: deckId, version_id: versionId,
+      });
+      if (error) throw new Error(`Could not restore deck: ${error.message}`);
+      if (!data?.length) throw notFound();
+      return toDeck(data[0]);
+    },
     async listDecks(userId) {
       const { data, error } = await database.from("decks").select(columns)
         .eq("user_id", userId).order("slot", { ascending: true })

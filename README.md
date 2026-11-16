@@ -75,3 +75,28 @@ Gameplay uses those saved contents, with no automatic starter-deck fallback. The
 always an explicit selection option and does not consume a saved-deck slot.
 First-round tournament decks are loaded for the entire roster before locking
 the bracket. Later rounds revalidate through the same match-start path.
+
+Deck version history requires applying
+`Supabase/migrations/20261115_deck_versions.sql` after the draft migration.
+Every change to a saved deck's name, main cards, AP cards, or draft status
+archives the previous saved contents and their timestamp in the same database
+transaction. Unchanged saves do not add versions. History starts when this
+migration is applied; earlier overwritten contents cannot be recovered.
+
+In the deck editor, open **Version history** to inspect previous contents and
+quantity changes relative to the current saved deck. Confirming **Restore this
+version** saves that snapshot as current and preserves the replaced saved deck
+in history. Cancel leaves the saved deck and unsaved edits untouched. Restoring
+discards unsaved edits after warning and resets session undo/redo. History is
+account-owned, persists across sessions, and is removed when its deck is deleted.
+
+The authenticated API exposes `GET /decks/:id/versions` and
+`POST /decks/:id/versions/:versionId/restore` with `{ "confirm": true }`.
+The restore database function is restricted to the server's service role and
+checks deck and version ownership together.
+
+**Undo** and **Redo** in the builder cover main-card additions, removals,
+quantities, AP-card edits, and draft status. Cards, totals, analytics, and
+validation update immediately. A new edit clears redo; unavailable controls
+are disabled. Saving keeps session undo/redo available, while leaving the
+editor starts a fresh editing session. Undo/redo edits must be saved to persist.

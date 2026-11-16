@@ -24,6 +24,12 @@ export function createDeckRouter(service, requireAuth) {
   router.get("/:id", handle("Could not load deck.", async (req, res) => {
     res.json({ deck: await service.getDeck(req.user.id, req.params.id) });
   }));
+  router.get("/:id/versions", handle("Could not load version history.", async (req, res) => {
+    res.json({ versions: await service.listVersions(req.user.id, req.params.id) });
+  }));
+  router.post("/:id/versions/:versionId/restore", handle("Could not restore deck.", async (req, res) => {
+    res.json({ deck: await service.restoreVersion(req.user.id, req.params.id, req.params.versionId, req.body) });
+  }));
   router.post("/", handle("Could not create deck.", async (req, res) => {
     res.status(201).json({ deck: await service.createDeck(req.user.id, req.body) });
   }));

@@ -9,25 +9,27 @@ import {
   TRIGGER_LIMIT,
   validateDeck,
 } from "../../../shared/src/deck";
-import type { DeckEntry } from "../../../shared/src/deck";
 import type { SavedDeck } from "../../../shared/src/savedDeck";
 import { cardsById } from "../../../shared/src/cards";
 import { apiFetch } from "../lib/api";
 import CardBrowser from "../components/CardBrowser";
 import CardPreview from "../components/CardPreview";
 import DeckAnalytics from "../components/DeckAnalytics";
+import DeckVersionHistory from "../components/DeckVersionHistory";
+import { useDeckHistory } from "../lib/useDeckHistory";
 import "./DeckEditor.css";
 
 function DeckEditor() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [deck, setDeck] = useState<SavedDeck | null>(null);
-  const [entries, setEntries] = useState<DeckEntry[]>([]);
-  const [isDraft, setIsDraft] = useState(true);
-  const [apCardIds, setApCardIds] = useState<string[]>([]);
+  const history = useDeckHistory();
+  const { cards: entries, isDraft, apCardIds, reset: resetHistory } = history;
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [savingRequest, setSaving] = useState(false);
+  const saving = savingRequest || historyOpen;
   const [feedback, setFeedback] = useState("");
   const [saveError, setSaveError] = useState("");
 
@@ -59,9 +61,8 @@ function DeckEditor() {
         const result: { deck: SavedDeck } = await response.json();
         if (!controller.signal.aborted) {
           setDeck(result.deck);
-          setIsDraft(result.deck.isDraft ?? true);
-          setEntries(result.deck.cards.map((entry) => ({ ...entry })));
-          setApCardIds([...result.deck.apCardIds]);
+          resetHistory({ cards: result.deck.cards, apCardIds: result.deck.apCardIds, isDraft: result.deck.isDraft ?? true });
+          setHistoryOpen(false);
         }
       } catch (error) {
         if (!controller.signal.aborted) {
@@ -75,7 +76,7 @@ function DeckEditor() {
     }
     void loadDeck();
     return () => controller.abort();
-  }, [id]);
+  }, [id, resetHistory]);
 
   useEffect(() => {
     if (!isDirty) return;
@@ -90,41 +91,34 @@ function DeckEditor() {
   function changeQuantity(cardId: string, quantity: number) {
     setFeedback("");
     setSaveError("");
-    setEntries((current) => {
-      const currentEntry = current.find((entry) => entry.cardId === cardId);
-      if (
-        quantity > (currentEntry?.quantity ?? 0) &&
-        mainCardCount >= MAIN_DECK_LIMIT
-      )
-        return current;
-      if (quantity > getCardCopyLimit(cardId)) return current;
-      return quantity <= 0
-        ? current.filter((entry) => entry.cardId !== cardId)
-        : currentEntry
-          ? current.map((entry) =>
-              entry.cardId === cardId ? { ...entry, quantity } : entry,
-            )
-          : [...current, { cardId, quantity }];
-    });
+    if (saving) return;
+    const currentEntry = entries.find((entry) => entry.cardId === cardId);
+    const nextTotal = mainCardCount - (currentEntry?.quantity ?? 0) + Math.max(0, quantity);
+    if (nextTotal > MAIN_DECK_LIMIT || quantity > getCardCopyLimit(cardId)) return;
+    const cards = quantity <= 0
+      ? entries.filter((entry) => entry.cardId !== cardId)
+      : currentEntry
+        ? entries.map((entry) => entry.cardId === cardId ? { ...entry, quantity } : entry)
+        : [...entries, { cardId, quantity }];
+    history.edit({ cards, apCardIds, isDraft });
   }
 
   function addApCard(cardId: string) {
-    if (apCardIds.length >= AP_CARD_LIMIT) return;
+    if (saving || apCardIds.length >= AP_CARD_LIMIT) return;
     setFeedback("");
     setSaveError("");
-    setApCardIds((current) => [...current, cardId]);
+    history.edit({ cards: entries, apCardIds: [...apCardIds, cardId], isDraft });
   }
 
   function removeApCard(index: number) {
+    if (saving) return;
     setFeedback("");
     setSaveError("");
-    setApCardIds((current) =>
-      current.filter((_, currentIndex) => currentIndex !== index),
-    );
+    history.edit({ cards: entries, apCardIds: apCardIds.filter((_, currentIndex) => currentIndex !== index), isDraft });
   }
 
   async function saveDeck() {
-    if (!deck || saving || !isDirty) return;
+    if (!deck || savingRequest || !isDirty) return;
     if (!isDraft && validationErrors.length > 0) {
       setSaveError(
         `Cannot save a complete deck: ${validationErrors.join(" ")}`,
@@ -142,9 +136,8 @@ function DeckEditor() {
       });
       const result: { deck: SavedDeck } = await response.json();
       setDeck(result.deck);
-      setIsDraft(result.deck.isDraft ?? true);
-      setEntries(result.deck.cards.map((entry) => ({ ...entry })));
-      setApCardIds([...result.deck.apCardIds]);
+      setHistoryOpen(false);
+      // Saving preserves session undo/redo; the server has accepted these contents.
       setFeedback("Deck saved successfully.");
       if (blocker.state === "blocked") blocker.proceed();
     } catch (error) {
@@ -158,9 +151,7 @@ function DeckEditor() {
 
   function discardAndLeave() {
     if (blocker.state !== "blocked" || !deck) return;
-    setIsDraft(deck.isDraft ?? true);
-    setEntries(deck.cards.map((entry) => ({ ...entry })));
-    setApCardIds([...deck.apCardIds]);
+    resetHistory({ cards: deck.cards, apCardIds: deck.apCardIds, isDraft: deck.isDraft ?? true });
     blocker.proceed();
   }
 
@@ -196,16 +187,34 @@ function DeckEditor() {
           disabled={!isDirty || saving}
           onClick={() => void saveDeck()}
         >
-          {saving ? "Saving…" : "Save changes"}
+          {savingRequest ? "Saving…" : "Save changes"}
         </button>
       </header>
+      <div className="deck-edit-controls" role="group" aria-label="Deck editing controls">
+        <button type="button" disabled={saving || !history.canUndo} onClick={() => {
+          history.undo(); setFeedback("Change undone."); setSaveError("");
+        }}>Undo</button>
+        <button type="button" disabled={saving || !history.canRedo} onClick={() => {
+          history.redo(); setFeedback("Change redone."); setSaveError("");
+        }}>Redo</button>
+        <button type="button" disabled={saving} onClick={() => setHistoryOpen(true)}>Version history</button>
+      </div>
+      {historyOpen && <DeckVersionHistory deck={deck} isDirty={isDirty}
+        onBusyChange={setSaving}
+        onClose={() => setHistoryOpen(false)} onRestore={(restored) => {
+          setDeck(restored);
+          resetHistory({ cards: restored.cards, apCardIds: restored.apCardIds, isDraft: restored.isDraft ?? true });
+          setHistoryOpen(false);
+          setSaveError("");
+          setFeedback("Previous version restored. The replaced saved version remains in history.");
+        }} />}
       <label className="deck-draft-toggle">
         <input
           type="checkbox"
           checked={isDraft}
           disabled={saving}
           onChange={(event) => {
-            setIsDraft(event.target.checked);
+            history.edit({ cards: entries, apCardIds, isDraft: event.target.checked });
             setSaveError("");
             setFeedback("");
           }}
@@ -444,17 +453,17 @@ function DeckEditor() {
             <div>
               <button
                 type="button"
-                disabled={saving}
+                disabled={savingRequest}
                 onClick={() => void saveDeck()}
               >
-                {saving ? "Saving…" : "Save and leave"}
+                {savingRequest ? "Saving…" : "Save and leave"}
               </button>
-              <button type="button" disabled={saving} onClick={discardAndLeave}>
+              <button type="button" disabled={savingRequest} onClick={discardAndLeave}>
                 Discard changes
               </button>
               <button
                 type="button"
-                disabled={saving}
+                disabled={savingRequest}
                 onClick={() => blocker.reset()}
               >
                 Continue editing
