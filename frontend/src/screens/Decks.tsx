@@ -9,8 +9,14 @@ import { apiFetch } from "../lib/api";
 import DeckAnalytics from "../components/DeckAnalytics";
 import "./Decks.css";
 
+const deckViews = ["Active", "Favorited", "Archived"] as const;
+type DeckView = (typeof deckViews)[number];
+type DeckSettings = Pick<SavedDeck, "isFavorite" | "isArchived">;
+
 function Decks() {
   const [decks, setDecks] = useState<SavedDeck[]>([]);
+  const [view, setView] = useState<DeckView>("Active");
+  const [settingsFeedback, setSettingsFeedback] = useState("");
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -27,6 +33,9 @@ function Decks() {
   const [analyticsOpen, setAnalyticsOpen] = useState<Set<string>>(new Set());
   const busy = saving || renaming || actionId !== null;
   const atCapacity = decks.length >= MAX_DECKS;
+  const visibleDecks = decks.filter((deck) =>
+    view === "Archived" ? deck.isArchived : !deck.isArchived && (view === "Active" || deck.isFavorite),
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -74,6 +83,7 @@ function Decks() {
         [...current, result.deck].sort((a, b) => a.slot - b.slot),
       );
       setName("");
+      setView("Active");
     } catch (error) {
       setSaveError(
         error instanceof Error ? error.message : "Could not create deck.",
@@ -127,10 +137,33 @@ function Decks() {
       setDecks((current) =>
         [...current, result.deck].sort((a, b) => a.slot - b.slot),
       );
+      setView("Active");
     } catch (error) {
       setActionError(
         error instanceof Error ? error.message : "Could not duplicate deck.",
       );
+    } finally {
+      setActionId(null);
+    }
+  }
+
+  async function updateSettings(deck: SavedDeck, settings: DeckSettings, feedback: string) {
+    if (busy || deleteTarget) return;
+    setActionId(deck.id);
+    setActionError("");
+    setSettingsFeedback("");
+    try {
+      const response = await apiFetch(`/decks/${deck.id}/settings`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(settings),
+      });
+      const result: { deck: SavedDeck } = await response.json();
+      setDecks((current) => current.map((saved) => saved.id === result.deck.id ? result.deck : saved));
+      if (settings.isArchived !== undefined && editingId === deck.id) setEditingId(null);
+      setSettingsFeedback(`${deck.name} ${feedback}.`);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "Could not save deck settings.");
     } finally {
       setActionId(null);
     }
@@ -174,7 +207,7 @@ function Decks() {
           Deck capacity reached. Delete a deck to make room for another one.
         </p>
       )}
-      <ul className="deck-list" aria-label="Built-in decks">
+      {view === "Active" && <ul className="deck-list" aria-label="Built-in decks">
         <li>
           <h2>{jjkBlueSukunaStarterDeck.name}</h2>
           <p>Built-in starter deck - always available for gameplay.</p>
@@ -190,7 +223,7 @@ function Decks() {
             Choose a gameplay deck
           </Link>
         </li>
-      </ul>
+      </ul>}
       <form className="deck-create-form" onSubmit={createDeck}>
         <label htmlFor="deck-name">Deck name</label>
         <input
@@ -209,6 +242,20 @@ function Decks() {
         </button>
         {saveError && <p role="alert">{saveError}</p>}
       </form>
+      <div className="deck-views" role="group" aria-label="Deck views">
+        {deckViews.map((option) => (
+          <button key={option} type="button" aria-pressed={view === option} disabled={!!deleteTarget}
+            onClick={() => {
+              setView(option);
+              setEditingId(null);
+              setAnalyticsOpen(new Set());
+              setSettingsFeedback("");
+            }}>
+            {option}
+          </button>
+        ))}
+      </div>
+      {settingsFeedback && <p role="status">{settingsFeedback}</p>}
       {actionError && <p role="alert">{actionError}</p>}
       {deleteTarget && (
         <section
@@ -242,11 +289,11 @@ function Decks() {
           <p>{loadError}</p>
           <button onClick={() => setReload((value) => value + 1)}>Retry</button>
         </div>
-      ) : decks.length === 0 ? (
-        <p>No saved decks yet.</p>
+      ) : visibleDecks.length === 0 ? (
+        <p>No {view.toLowerCase()} saved decks.</p>
       ) : (
         <ul className="deck-list" aria-label="Saved decks" aria-live="polite">
-          {decks.map((deck) => (
+          {visibleDecks.map((deck) => (
             <li
               key={deck.id}
               className={
@@ -255,6 +302,7 @@ function Decks() {
             >
               {" "}
               <h2>{deck.name}</h2>
+              {deck.isFavorite && <p className="deck-favorite"><span aria-hidden="true">★ </span>Favorited</p>}
               <p>Slot {deck.slot}</p>
               <p>
                 {deck.cards.reduce((total, card) => total + card.quantity, 0)}{" "}
@@ -263,6 +311,18 @@ function Decks() {
               <Link className="deck-edit-link" to={`/decks/${deck.id}/edit`}>
                 Edit
               </Link>
+              {!deck.isArchived && (
+                <button type="button" disabled={busy || deleteTarget !== null}
+                  onClick={() => void updateSettings(deck, { isFavorite: !deck.isFavorite },
+                    deck.isFavorite ? "removed from favorites" : "added to favorites")}>
+                  {deck.isFavorite ? "Unfavorite" : "Favorite"}
+                </button>
+              )}
+              <button type="button" disabled={busy || deleteTarget !== null}
+                onClick={() => void updateSettings(deck, { isArchived: !deck.isArchived },
+                  deck.isArchived ? "restored" : "archived")}>
+                {deck.isArchived ? "Restore" : "Archive"}
+              </button>
               {editingId === deck.id ? (
                 <form className="deck-create-form" onSubmit={renameDeck}>
                   <label htmlFor="rename-deck">New deck name</label>

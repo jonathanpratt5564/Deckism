@@ -10,11 +10,13 @@ export interface DeckVersion extends Deck {
 export interface SavedDeck extends Deck {
   // Missing status in older clients is treated as a draft.
   isDraft?: boolean;
+  isFavorite?: boolean;
+  isArchived?: boolean;
   slot: number;
   createdAt: string;
 }
 
-type DeckContents = Pick<SavedDeck, "cards" | "apCardIds" | "isDraft">;
+type DeckContents = Pick<SavedDeck, "cards" | "apCardIds" | "isDraft" | "isArchived">;
 
 export function getDeckStatus(deck: DeckContents): "Draft" | "Invalid" | "Not playable yet" | "Complete" {  
   if (deck.isDraft !== false) return "Draft";
@@ -37,6 +39,7 @@ function describeUnplayable(deck: Pick<DeckContents, "cards" | "apCardIds">): st
 
 export function getPlayableDeckErrors(deck: DeckContents): string[] {
   return [
+    ...(deck.isArchived ? ["Archived decks cannot be used for gameplay. Restore this deck first."] : []),
     ...(deck.isDraft !== false ? ["Draft decks cannot be used for gameplay. Save this deck as complete first."] : []),
     ...validateDeck(deck),
     ...describeUnplayable(deck),

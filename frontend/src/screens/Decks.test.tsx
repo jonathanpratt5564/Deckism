@@ -1,3 +1,4 @@
+// From the repository root: npm --prefix frontend test -- src/screens/Decks.test.tsx
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -14,6 +15,82 @@ const mount = () => render(<MemoryRouter><Decks /></MemoryRouter>);
 
 describe("Decks", () => {
   beforeEach(() => vi.resetAllMocks());
+
+  it("moves a favorited deck through archive, restoration, and unfavorite", async () => {
+    const favorite = { ...deck, isFavorite: true };
+    fetchMock.mockResolvedValueOnce(response({ decks: [deck] }))
+      .mockResolvedValueOnce(response({ deck: favorite }))
+      .mockResolvedValueOnce(response({ deck: { ...favorite, isArchived: true } }))
+      .mockResolvedValueOnce(response({ deck: favorite }))
+      .mockResolvedValueOnce(response({ deck }));
+    mount();
+    const user = userEvent.setup();
+    const chooseView = (name: string) => user.click(within(screen.getByRole("group", { name: "Deck views" }))
+      .getByRole("button", { name }));
+
+    await user.click(await screen.findByRole("button", { name: "Favorite", exact: true }));
+    expect(await screen.findByRole("status")).toHaveTextContent("added to favorites");
+    expect(within(screen.getByRole("list", { name: "Saved decks" })).getByText("Favorited")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenLastCalledWith(`/decks/${deck.id}/settings`, expect.objectContaining({
+      method: "PATCH", body: JSON.stringify({ isFavorite: true }),
+    }));
+    await chooseView("Favorited");
+    await user.click(screen.getByRole("button", { name: "Archive", exact: true }));
+    expect(await screen.findByText("No favorited saved decks.")).toBeInTheDocument();
+    await chooseView("Active");
+    expect(screen.getByText("No active saved decks.")).toBeInTheDocument();
+    expect(screen.getByText("1 / 10 decks")).toBeInTheDocument();
+    await chooseView("Archived");
+    expect(screen.getByRole("heading", { name: deck.name })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Built-in decks" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Restore" }));
+    expect(await screen.findByText("No archived saved decks.")).toBeInTheDocument();
+    await chooseView("Active");
+    expect(screen.getByRole("heading", { name: deck.name })).toBeInTheDocument();
+    await chooseView("Favorited");
+    await user.click(screen.getByRole("button", { name: "Unfavorite" }));
+    expect(await screen.findByText("No favorited saved decks.")).toBeInTheDocument();
+    await chooseView("Active");
+    expect(within(screen.getByRole("list", { name: "Saved decks" })).queryByText("Favorited")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["Favorite", false, false],
+    ["Unfavorite", true, false],
+    ["Archive", true, false],
+    ["Restore", true, true],
+  ] as const)("retains the previous settings when %s fails", async (action, isFavorite, isArchived) => {
+    fetchMock.mockResolvedValueOnce(response({ decks: [{ ...deck, isFavorite, isArchived }] }))
+      .mockRejectedValueOnce(new Error("Settings save failed"));
+    mount();
+    const user = userEvent.setup();
+    if (isArchived) await user.click(screen.getByRole("button", { name: "Archived", exact: true }));
+    await user.click(await screen.findByRole("button", { name: action, exact: true }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Settings save failed");
+    expect(screen.getByRole("button", { name: action, exact: true })).toBeEnabled();
+    const list = within(screen.getByRole("list", { name: "Saved decks" }));
+    expect(list.getByRole("heading", { name: deck.name })).toBeInTheDocument();
+    expect(Boolean(list.queryByText("Favorited"))).toBe(isFavorite);
+  });
+
+  it("filters returned account data when active, favorite, and archived decks coexist", async () => {
+    fetchMock.mockResolvedValueOnce(response({ decks: [
+      deck,
+      { ...deck, id: "favorite", name: "Favorite deck", isFavorite: true },
+      { ...deck, id: "archived", name: "Archived favorite", isFavorite: true, isArchived: true },
+      { ...deck, id: "archived-only", name: "Archived only", isArchived: true },
+    ] }));
+    mount();
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { name: deck.name });
+    const names = () => within(screen.getByRole("list", { name: "Saved decks" }))
+      .getAllByRole("heading").map((heading) => heading.textContent);
+    expect(names()).toEqual([deck.name, "Favorite deck"]);
+    await user.click(screen.getByRole("button", { name: "Favorited", exact: true }));
+    expect(names()).toEqual(["Favorite deck"]);
+    await user.click(screen.getByRole("button", { name: "Archived", exact: true }));
+    expect(names()).toEqual(["Archived favorite", "Archived only"]);
+  });
 
   it("disables creation at capacity while still allowing renaming", async () => {
     fetchMock.mockResolvedValueOnce(response({ decks: Array.from({ length: 10 }, (_, i) => ({ ...deck, id: String(i) })) }));
@@ -113,7 +190,7 @@ describe("Decks", () => {
       .mockResolvedValueOnce(response({ deck }))
       .mockResolvedValueOnce(response({ decks: [deck] }));
     const first = mount();
-    await screen.findByText("No saved decks yet.");
+    await screen.findByText("No active saved decks.");
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("Deck name"), "  My Sukuna  ");
     await user.click(screen.getByRole("button", { name: "Create deck" }));
@@ -131,7 +208,7 @@ describe("Decks", () => {
     fetchMock.mockResolvedValueOnce(response({ decks: [] }))
       .mockRejectedValueOnce(new Error("Could not create deck."));
     mount();
-    await screen.findByText("No saved decks yet.");
+    await screen.findByText("No active saved decks.");
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("Deck name"), "My Sukuna");
     await user.click(screen.getByRole("button", { name: "Create deck" }));

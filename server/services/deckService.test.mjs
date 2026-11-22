@@ -114,7 +114,8 @@ describe("saved decks", () => {
       { id: "saved", name: "Returning deck", cards, ap_card_ids: ["ap"] },
     ], error: null });
     expect(await service.listDecks("returning-user")).toEqual([
-      { id: "saved", name: "Returning deck", cards, apCardIds: ["ap"], createdAt: undefined, isDraft: true },
+      { id: "saved", name: "Returning deck", cards, apCardIds: ["ap"], createdAt: undefined, isDraft: true,
+        isFavorite: false, isArchived: false },
     ]);
     expect(query.eq).toHaveBeenCalledWith("user_id", "returning-user");
   });

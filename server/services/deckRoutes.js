@@ -36,6 +36,9 @@ export function createDeckRouter(service, requireAuth) {
   router.patch("/:id", handle("Could not rename deck.", async (req, res) => {
     res.json({ deck: await service.renameDeck(req.user.id, req.params.id, req.body) });
   }));
+  router.patch("/:id/settings", handle("Could not save deck settings.", async (req, res) => {
+    res.json({ deck: await service.updateDeckSettings(req.user.id, req.params.id, req.body) });
+  }));
   router.put("/:id", handle("Could not save deck.", async (req, res) => {
     res.json({ deck: await service.updateDeckContents(req.user.id, req.params.id, req.body) });
   }));

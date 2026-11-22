@@ -1,3 +1,4 @@
+// From the repository root: npm --prefix frontend test -- src/components/DeckSelector.test.tsx
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -23,6 +24,22 @@ function load(selectedDeckId: string | null = null) {
 }
 
 describe("gameplay deck selection", () => {
+  it("omits an archived selection and offers it again after restoration and refresh", async () => {
+    request.mockResolvedValueOnce(response({ decks: [{ ...complete, isArchived: true }, draft] }))
+      .mockResolvedValueOnce(response({ selectedDeckId: complete.id }));
+    const onReady = mount();
+    await screen.findByRole("option", { name: "Unfinished - Draft" });
+    expect(screen.queryByRole("option", { name: "Ready - Complete" })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox")).toHaveValue("");
+    expect(onReady).toHaveBeenLastCalledWith(false);
+
+    load(complete.id);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Refresh decks" }));
+    expect(await screen.findByRole("option", { name: "Ready - Complete" })).toBeEnabled();
+    expect(screen.getByRole("combobox")).toHaveValue(complete.id);
+    expect(onReady).toHaveBeenLastCalledWith(true);
+  });
+
   it("labels and disables drafts and invalid decks", async () => {
     load();
     const onReady = mount();

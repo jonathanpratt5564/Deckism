@@ -92,6 +92,12 @@ archives the previous saved contents and their timestamp in the same database
 transaction. Unchanged saves do not add versions. History starts when this
 migration is applied; earlier overwritten contents cannot be recovered.
 
+Deck favorites and archives require applying
+`Supabase/migrations/20261122_deck_settings.sql` before deploying the updated API.
+Existing saved decks start active and unfavorited. Archived decks keep their
+slot and favorite setting. Restoring an archived deck makes it active again
+and eligible for gameplay if it passes the usual validation.
+
 In the deck editor, open **Version history** to inspect previous contents and
 quantity changes relative to the current saved deck. Confirming **Restore this
 version** saves that snapshot as current and preserves the replaced saved deck

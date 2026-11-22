@@ -6,6 +6,10 @@
 .deck-create-form input { flex: 1; min-width: 160px; padding: 12px; background: var(--bg-1); color: var(--text-1); border: 1px solid var(--border); border-radius: 6px; }
 .decks-screen button { padding: 12px 18px; background: var(--red); color: white; border: 0; border-radius: 6px; cursor: pointer; }
 .decks-screen button:disabled { opacity: .5; cursor: default; }
+.deck-views { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.deck-views button[aria-pressed="false"] { background: var(--bg-1); color: var(--text-1); }
+.decks-screen .deck-favorite { color: var(--text-1); }
+.deck-list > li > button { margin: 0 8px 8px 0; }
 .deck-create-form [role="alert"] { flex-basis: 100%; color: var(--red-hover); }
 .deck-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
 .deck-list li { padding: 24px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-1); overflow-wrap: anywhere; }

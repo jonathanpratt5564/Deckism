@@ -1,3 +1,4 @@
+// From the repository root: npx vitest run --config engine/vitest.config.mts server/services/deckRoutes.test.mjs
 import express from "express";
 import { once } from "node:events";
 import { beforeAll, afterAll, beforeEach, describe, it, expect, vi } from "vitest";
@@ -6,7 +7,7 @@ import { createClientCors } from "./clientCors.js";
 
 describe("authenticated deck HTTP API", () => {
   let server, base;
-  const service = Object.fromEntries(["listDecks", "getDeck", "updateDeckContents", "createDeck", "renameDeck", "duplicateDeck", "deleteDeck"].map((key) => [key, vi.fn()]));
+  const service = Object.fromEntries(["listDecks", "getDeck", "updateDeckContents", "updateDeckSettings", "createDeck", "renameDeck", "duplicateDeck", "deleteDeck"].map((key) => [key, vi.fn()]));
   beforeAll(async () => {
     const app = express();
     app.use(createClientCors("https://deckism.example"));
@@ -27,12 +28,21 @@ describe("authenticated deck HTTP API", () => {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
-  it.each([["", "GET"], ["", "POST"], ["/id", "PATCH"], ["/id", "PUT"], ["/id/duplicate", "POST"], ["/id", "DELETE"]])(
+  it.each([["", "GET"], ["", "POST"], ["/id", "PATCH"], ["/id/settings", "PATCH"], ["/id", "PUT"], ["/id/duplicate", "POST"], ["/id", "DELETE"]])(
     "requires authentication for %s %s", async (path, method) => {
       expect((await fetch(base + path, { method })).status).toBe(401);
       for (const operation of Object.values(service)) expect(operation).not.toHaveBeenCalled();
     },
   );
+
+  it("saves settings for the authenticated owner and returns the persisted deck", async () => {
+    const settings = { isArchived: false };
+    service.updateDeckSettings.mockResolvedValue({ id: "id", isFavorite: true, ...settings });
+    const response = await request("/id/settings", "PATCH", settings);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ deck: { id: "id", isFavorite: true, ...settings } });
+    expect(service.updateDeckSettings).toHaveBeenCalledWith("authenticated-owner", "id", settings);
+  });
 
   it("allows the browser preflight and authenticated PUT used to save a deck", async () => {
     const origin = "https://deckism.example";
