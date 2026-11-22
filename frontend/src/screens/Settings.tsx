@@ -16,6 +16,10 @@ function Settings() {
   const [passwordError, setPasswordError] = useState("");
   const [savingEmail, setSavingEmail] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
+  const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   useEffect(() => {
     let current = true;
@@ -71,6 +75,25 @@ function Settings() {
     }
   }
 
+  async function deleteAccount() {
+    if (deleteConfirmation.trim().toLowerCase() !== "confirm") return;
+    setDeletingAccount(true);
+    setDeleteError("");
+    try {
+      await apiFetch("/account", { method: "DELETE" });
+      try {
+        await supabase.auth.signOut({ scope: "local" });
+      } catch {
+        // The server already deleted the account; still leave Settings.
+      }
+      navigate("/", { replace: true });
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "Could not delete account.");
+    } finally {
+      setDeletingAccount(false);
+    }
+  }
+
   return (
     <main className="settings-screen">
       <div className="settings-content">
@@ -108,6 +131,31 @@ function Settings() {
             {passwordStatus && <p className="settings-message success" role="status">{passwordStatus}</p>}
             <button type="submit" disabled={savingPassword || !newPassword || !confirmPassword}>{savingPassword ? "UPDATING..." : "UPDATE PASSWORD"}</button>
           </form>
+        </section>
+
+        <section className="settings-card settings-delete-card" aria-labelledby="delete-account-title">
+          <div className="settings-card-heading">
+            <h2 id="delete-account-title">DELETE ACCOUNT</h2>
+            <p>Permanently delete your account and its associated information.</p>
+          </div>
+          {!showDeleteConfirmation ? (
+            <button className="settings-delete-button" type="button" onClick={() => { setDeleteError(""); setDeleteConfirmation(""); setShowDeleteConfirmation(true); }}>
+              DELETE ACCOUNT
+            </button>
+          ) : (
+            <div className="settings-delete-confirmation" role="group" aria-labelledby="delete-confirmation-label">
+              <p id="delete-confirmation-label">This cannot be undone. Type <strong>confirm</strong> to permanently delete your account.</p>
+              <label htmlFor="settings-delete-confirm">TYPE CONFIRM TO CONTINUE</label>
+              <input id="settings-delete-confirm" autoComplete="off" value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} disabled={deletingAccount} />
+              {deleteError && <p className="settings-message error" role="alert">{deleteError}</p>}
+              <div className="settings-delete-actions">
+                <button className="settings-delete-button" type="button" onClick={() => void deleteAccount()} disabled={deletingAccount || deleteConfirmation.trim().toLowerCase() !== "confirm"}>
+                  {deletingAccount ? "DELETING..." : "CONFIRM DELETE"}
+                </button>
+                <button className="settings-delete-cancel" type="button" onClick={() => { setShowDeleteConfirmation(false); setDeleteConfirmation(""); setDeleteError(""); }} disabled={deletingAccount}>CANCEL</button>
+              </div>
+            </div>
+          )}
         </section>
       </div>
       <button className="settings-home" type="button" onClick={() => navigate("/")}>HOME</button>
