@@ -4,11 +4,12 @@
   "description": "'client/' - game ui incoming",
   "main": "index.js",
   "scripts": {
-    "test:decks": "vitest run --config engine/vitest.config.mts server/services/deckService.test.mjs server/services/deckPersistence.test.mjs server/services/deckRoutes.test.mjs engine/src/tests/deckValidation.test.ts && npm --prefix frontend test -- src/screens/Decks.test.tsx src/screens/DeckEditor.test.tsx",
+    "test:decks": "vitest run --config engine/vitest.config.mts server/services/deckService.test.mjs server/services/deckPersistence.test.mjs server/services/deckRoutes.test.mjs server/services/deckHistory.test.mjs engine/src/tests/deckValidation.test.ts && npm --prefix frontend test -- src/screens/Decks.test.tsx src/screens/DeckEditor.test.tsx src/screens/DeckHistory.test.tsx",
     "test": "vitest run --config engine/vitest.config.mts",
     "demo:game": "tsc && node dist/engine/src/tests/terminalGameDemo.js",
     "test:socket": "npm --prefix server test",
-    "test:effects-ui": "npm --prefix frontend test -- src/game/EffectPrompt.test.tsx src/screens/Match.test.tsx"
+    "test:effects-ui": "npm --prefix frontend test -- src/game/EffectPrompt.test.tsx src/screens/Match.test.tsx",
+    "test:deck-history": "vitest run --config engine/vitest.config.mts server/services/deckHistory.test.mjs && npm --prefix frontend test -- src/screens/DeckHistory.test.tsx"
   },
   "repository": {
     "type": "git",

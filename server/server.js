@@ -18,6 +18,7 @@ import { createClientCors } from "./services/clientCors.js";
 import { createCosmeticService } from "./services/cosmeticService.js";
 import { createGachaService } from "./services/gachaService.js";
 import { createPublicProfileService } from "./services/publicProfileService.js";
+import { createFriendService } from "./services/friendService.js";
 import { createGuestAccountCleanup } from "./services/guestAccountCleanup.js";
 
 const app = express();
@@ -27,6 +28,9 @@ const cosmeticService = createCosmeticService(supabaseAdmin);
 const gachaService = createGachaService(supabaseAdmin);
 const onlineUserSocketCounts = new Map();
 const publicProfileService = createPublicProfileService(supabaseAdmin, {
+  isOnline: (userId) => (onlineUserSocketCounts.get(userId) ?? 0) > 0,
+});
+const friendService = createFriendService(supabaseAdmin, {
   isOnline: (userId) => (onlineUserSocketCounts.get(userId) ?? 0) > 0,
 });
 const guestSocketCounts = new Map();
@@ -162,6 +166,53 @@ app.delete("/guest-account", requireAuth, async (req, res) => {
   }
 });
 
+// Delete the authenticated account and its associated Supabase data.
+app.delete("/account", requireAuth, async (req, res) => {
+  try {
+    lobbyService.leaveAccount(req.user.id);
+
+    // Match records do not cascade from profiles because they may contain two
+    // users. Remove records involving the account before deleting its auth row.
+    const { error: matchError } = await supabaseAdmin
+      .from("match_results")
+      .delete()
+      .or(`winner_id.eq.${req.user.id},loser_id.eq.${req.user.id}`);
+    if (matchError) throw matchError;
+
+    // The profiles row is linked to auth.users; its ON DELETE CASCADE removes
+    // profile-owned data such as decks, cosmetics, and social relationships.
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(req.user.id);
+    if (error) throw error;
+    res.sendStatus(204);
+  } catch (error) {
+    sendError(res, error, "Could not delete account.");
+  }
+});
+
+// Email changes are applied immediately during development, matching the
+// project's signup flow where email confirmation is disabled.
+app.patch("/account/email", requireAuth, async (req, res) => {
+  if (req.user.isGuest) {
+    return res.status(403).json({ error: "Guest accounts cannot change email." });
+  }
+
+  const email = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: "Enter a valid email address." });
+  }
+
+  try {
+    const { data, error } = await supabaseAdmin.auth.admin.updateUserById(
+      req.user.id,
+      { email, email_confirm: true },
+    );
+    if (error) throw error;
+    res.json({ email: data.user.email });
+  } catch (error) {
+    sendError(res, error, "Could not update email.");
+  }
+});
+
 app.use("/decks", createDeckRouter(deckService, requireAuth));
 
 //Sends an error the client can show; hides unexpected server errors
@@ -249,6 +300,44 @@ app.get("/users/search", requireAuth, async (req, res) => {
     });
   } catch (error) {
     sendError(res, error, "Could not search players.");
+  }
+});
+
+app.get("/friends", requireAuth, async (req, res) => {
+  try {
+    res.json(await friendService.getSocial(req.user.id));
+  } catch (error) {
+    sendError(res, error, "Could not load friends.");
+  }
+});
+app.post("/friends/requests", requireAuth, async (req, res) => {
+  try {
+    res.status(201).json(await friendService.sendRequest(req.user.id, req.body?.userId));
+  } catch (error) {
+    sendError(res, error, "Could not send friend request.");
+  }
+});
+app.post("/friends/requests/:userId/accept", requireAuth, async (req, res) => {
+  try {
+    res.json(await friendService.acceptRequest(req.user.id, req.params.userId));
+  } catch (error) {
+    sendError(res, error, "Could not accept friend request.");
+  }
+});
+app.delete("/friends/requests/:userId", requireAuth, async (req, res) => {
+  try {
+    await friendService.dismissRequest(req.user.id, req.params.userId);
+    res.status(204).end();
+  } catch (error) {
+    sendError(res, error, "Could not remove friend request.");
+  }
+});
+app.delete("/friends/:userId", requireAuth, async (req, res) => {
+  try {
+    await friendService.removeFriend(req.user.id, req.params.userId);
+    res.status(204).end();
+  } catch (error) {
+    sendError(res, error, "Could not remove friend.");
   }
 });
 

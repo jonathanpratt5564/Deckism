@@ -41,6 +41,15 @@ constraints and slot reuse but does not simulate multiple database connections.
 These tests do not modify live Supabase. Apply both deck migrations in the order
 listed above to enable the feature in a deployed environment.
 
+Run `npm run test:deck-history` to run only version history and undo/redo tests.
+`server/services/deckHistory.test.mjs` exercises the real SQL migrations, saved
+snapshots, restore transactions, database reopen, account isolation, and HTTP
+endpoints. `frontend/src/screens/DeckHistory.test.tsx` covers the state hook,
+history comparisons, restore confirmation/cancellation, and builder controls,
+including errors, limits, navigation, and immediate validation updates. Each
+file also includes its individual run command at the top. These suites are
+included in `npm run test:decks` and require no live account or credentials.
+
 Deck validation and completion require applying
 `Supabase/migrations/20261104_deck_drafts.sql` after the two deck migrations.
 It adds `is_draft` (existing decks remain drafts) and prevents authenticated
