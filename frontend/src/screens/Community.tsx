@@ -6,6 +6,15 @@ import "./Account.css";
 import "./Community.css";
 
 type RecentOpponent = ReturnType<typeof recentOpponents>[number];
+type Player = {
+  id: string;
+  username: string;
+  isPrivate: boolean;
+  online: boolean | null;
+  avatar: { imageUrl: string } | null;
+};
+
+type SocialData = { friends?: Player[]; outgoing?: Player[]; incoming?: Player[] };
 // Everyone you've played, once each, newest first. Clicking someone opens their profile.
 function RecentOpponents() {
   const navigate = useNavigate();
@@ -79,25 +88,74 @@ function RecentOpponents() {
 function Community() {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
-  const [players, setPlayers] = useState<
-    {
-      id: string;
-      username: string;
-      isPrivate: boolean;
-      online: boolean | null;
-      avatar: { imageUrl: string } | null;
-    }[]
-  >([]);
+  const [players, setPlayers] = useState<Player[]>([]);
   const [searching, setSearching] = useState(false);
   const [showOpponents, setShowOpponents] = useState(false);
-  const [outgoingRequests, setOutgoingRequests] = useState<
-    typeof players
-  >([]);
-  const [friends, setFriends] = useState<typeof players>([]);
-  const [friendToRemove, setFriendToRemove] = useState<
-    (typeof players)[number] | null
-  >(null);
+  const [outgoingRequests, setOutgoingRequests] = useState<Player[]>([]);
+  const [incomingRequests, setIncomingRequests] = useState<Player[]>([]);
+  const [friends, setFriends] = useState<Player[]>([]);
+  const [friendToRemove, setFriendToRemove] = useState<Player | null>(null);
   const [showRequests, setShowRequests] = useState(false);
+  const [socialError, setSocialError] = useState("");
+  const [actingOn, setActingOn] = useState<string | null>(null);
+
+  useEffect(() => {
+    let isCurrent = true;
+    apiFetch("/friends")
+      .then((response) => response.json())
+      .then((data: SocialData) => {
+        if (!isCurrent) return;
+        setFriends(data.friends ?? []);
+        setOutgoingRequests(data.outgoing ?? []);
+        setIncomingRequests(data.incoming ?? []);
+      })
+      .catch((error: unknown) => {
+        if (isCurrent) setSocialError(error instanceof Error ? error.message : "Could not load friends.");
+      });
+    return () => { isCurrent = false; };
+  }, []);
+
+  async function changeSocial(player: Player, path: string, options: RequestInit, onSuccess: () => void) {
+    setActingOn(player.id);
+    setSocialError("");
+    try {
+      await apiFetch(path, options);
+      onSuccess();
+    } catch (error) {
+      setSocialError(error instanceof Error ? error.message : "Could not update friends.");
+    } finally {
+      setActingOn(null);
+    }
+  }
+
+  function sendRequest(player: Player) {
+    void changeSocial(player, "/friends/requests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: player.id }),
+    }, () => setOutgoingRequests((current) => [...current, player]));
+  }
+
+  function cancelOrDenyRequest(player: Player) {
+    void changeSocial(player, `/friends/requests/${player.id}`, { method: "DELETE" }, () => {
+      setOutgoingRequests((current) => current.filter((request) => request.id !== player.id));
+      setIncomingRequests((current) => current.filter((request) => request.id !== player.id));
+    });
+  }
+
+  function acceptRequest(player: Player) {
+    void changeSocial(player, `/friends/requests/${player.id}/accept`, { method: "POST" }, () => {
+      setIncomingRequests((current) => current.filter((request) => request.id !== player.id));
+      setFriends((current) => [...current, player]);
+    });
+  }
+
+  function removeFriend(player: Player) {
+    void changeSocial(player, `/friends/${player.id}`, { method: "DELETE" }, () => {
+      setFriends((current) => current.filter((friend) => friend.id !== player.id));
+      setFriendToRemove(null);
+    });
+  }
 
   useEffect(() => {
     const term = query.trim();
@@ -206,13 +264,8 @@ function Community() {
                               ? `Cancel friend request to ${player.username}`
                               : `Send friend request to ${player.username}`
                           }
-                          onClick={() =>
-                            setOutgoingRequests((current) =>
-                              current.some((request) => request.id === player.id)
-                                ? current.filter((request) => request.id !== player.id)
-                                : [...current, player],
-                            )
-                          }
+                          onClick={() => outgoingRequests.some((request) => request.id === player.id) ? cancelOrDenyRequest(player) : sendRequest(player)}
+                          disabled={actingOn === player.id}
                         >
                           {outgoingRequests.some((request) => request.id === player.id) ? "×" : "+"}
                         </button>
@@ -230,6 +283,7 @@ function Community() {
               </h2>
             </div>
             <div className="friends-content">
+              {socialError && <p className="community-error" role="alert">{socialError}</p>}
               {showRequests ? (
                 <>
                   <section className="request-section" aria-labelledby="outgoing-title">
@@ -250,11 +304,8 @@ function Community() {
                                 className="friend-request-button requested"
                                 type="button"
                                 aria-label={`Cancel friend request to ${player.username}`}
-                                onClick={() =>
-                                  setOutgoingRequests((current) =>
-                                    current.filter((request) => request.id !== player.id),
-                                  )
-                                }
+                                onClick={() => cancelOrDenyRequest(player)}
+                                disabled={actingOn === player.id}
                               >
                                 ×
                               </button>
@@ -265,7 +316,20 @@ function Community() {
                   </section>
                   <section className="request-section incoming-requests" aria-labelledby="incoming-title">
                     <h3 id="incoming-title">INCOMING</h3>
-                    <p>No incoming requests.</p>
+                    {incomingRequests.length === 0 ? <p>No incoming requests.</p> : (
+                      <ul className="request-list">
+                        {incomingRequests.map((player) => (
+                          <li key={player.id}>
+                            {player.avatar ? <img src={player.avatar.imageUrl} alt="" /> : <span className="player-result-avatar" aria-hidden="true" />}
+                            <span>{player.username}</span>
+                            <span className="request-actions">
+                              <button type="button" className="friend-request-button accept-request-button" aria-label={`Accept friend request from ${player.username}`} onClick={() => acceptRequest(player)} disabled={actingOn === player.id}>+</button>
+                              <button type="button" className="remove-friend-button deny-request-button" aria-label={`Deny friend request from ${player.username}`} onClick={() => cancelOrDenyRequest(player)} disabled={actingOn === player.id}>−</button>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </section>
                 </>
               ) : (
@@ -325,12 +389,8 @@ function Community() {
               <button
                 className="danger"
                 type="button"
-                onClick={() => {
-                  setFriends((current) =>
-                    current.filter((friend) => friend.id !== friendToRemove.id),
-                  );
-                  setFriendToRemove(null);
-                }}
+                onClick={() => removeFriend(friendToRemove)}
+                disabled={actingOn === friendToRemove.id}
               >
                 Remove friend
               </button>

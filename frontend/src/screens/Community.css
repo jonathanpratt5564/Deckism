@@ -1,6 +1,6 @@
 .community-layout {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(17rem, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(20rem, 1fr);
   align-items: stretch;
   gap: 1.25rem;
 }
@@ -113,6 +113,23 @@
   border-radius: 6px;
   color: var(--text-2);
 }
+.request-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.35rem;
+}
+.request-list li > span:not(.request-actions) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.request-actions .friend-request-button,
+.request-actions .remove-friend-button {
+  width: 2.2rem;
+  height: 2.2rem;
+}
+.community-error { color: var(--red); font-size: 0.9rem; }
 .friend-list {
   display: grid;
   gap: 0.5rem;

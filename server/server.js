@@ -18,6 +18,7 @@ import { createClientCors } from "./services/clientCors.js";
 import { createCosmeticService } from "./services/cosmeticService.js";
 import { createGachaService } from "./services/gachaService.js";
 import { createPublicProfileService } from "./services/publicProfileService.js";
+import { createFriendService } from "./services/friendService.js";
 import { createGuestAccountCleanup } from "./services/guestAccountCleanup.js";
 
 const app = express();
@@ -27,6 +28,9 @@ const cosmeticService = createCosmeticService(supabaseAdmin);
 const gachaService = createGachaService(supabaseAdmin);
 const onlineUserSocketCounts = new Map();
 const publicProfileService = createPublicProfileService(supabaseAdmin, {
+  isOnline: (userId) => (onlineUserSocketCounts.get(userId) ?? 0) > 0,
+});
+const friendService = createFriendService(supabaseAdmin, {
   isOnline: (userId) => (onlineUserSocketCounts.get(userId) ?? 0) > 0,
 });
 const guestSocketCounts = new Map();
@@ -272,6 +276,44 @@ app.get("/users/search", requireAuth, async (req, res) => {
     });
   } catch (error) {
     sendError(res, error, "Could not search players.");
+  }
+});
+
+app.get("/friends", requireAuth, async (req, res) => {
+  try {
+    res.json(await friendService.getSocial(req.user.id));
+  } catch (error) {
+    sendError(res, error, "Could not load friends.");
+  }
+});
+app.post("/friends/requests", requireAuth, async (req, res) => {
+  try {
+    res.status(201).json(await friendService.sendRequest(req.user.id, req.body?.userId));
+  } catch (error) {
+    sendError(res, error, "Could not send friend request.");
+  }
+});
+app.post("/friends/requests/:userId/accept", requireAuth, async (req, res) => {
+  try {
+    res.json(await friendService.acceptRequest(req.user.id, req.params.userId));
+  } catch (error) {
+    sendError(res, error, "Could not accept friend request.");
+  }
+});
+app.delete("/friends/requests/:userId", requireAuth, async (req, res) => {
+  try {
+    await friendService.dismissRequest(req.user.id, req.params.userId);
+    res.status(204).end();
+  } catch (error) {
+    sendError(res, error, "Could not remove friend request.");
+  }
+});
+app.delete("/friends/:userId", requireAuth, async (req, res) => {
+  try {
+    await friendService.removeFriend(req.user.id, req.params.userId);
+    res.status(204).end();
+  } catch (error) {
+    sendError(res, error, "Could not remove friend.");
   }
 });
 
