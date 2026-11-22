@@ -22,6 +22,8 @@ function Home({ onLogout } : {onLogout: () => void}) {
     );
     const [activeItem, setActiveItem] = useState(0);
     const [pointsBalance, setPointsBalance] = useState<number | null>(null);
+    const [matchCode, setMatchCode] = useState("");
+    const [replayCode, setReplayCode] = useState("");
     const activeMenuItem = menuItems[activeItem];
 
     useEffect(() => {
@@ -78,6 +80,12 @@ function Home({ onLogout } : {onLogout: () => void}) {
                             ) : item.label}
                         </button>
                         ))}
+                    <form className="share-code-entry" onSubmit={(event) => { event.preventDefault(); if (matchCode.trim()) navigate(`/match-code/${encodeURIComponent(matchCode.trim())}`); }}>
+                        <label htmlFor="view-match-code">View match</label><input id="view-match-code" value={matchCode} onChange={(event) => setMatchCode(event.target.value)} placeholder="Paste match code" /><button type="submit">Open</button>
+                    </form>
+                    <form className="share-code-entry" onSubmit={(event) => { event.preventDefault(); if (replayCode.trim()) navigate(`/replay-code/${encodeURIComponent(replayCode.trim())}`); }}>
+                        <label htmlFor="view-replay-code">View replay</label><input id="view-replay-code" value={replayCode} onChange={(event) => setReplayCode(event.target.value)} placeholder="Paste replay code" /><button type="submit">Open</button>
+                    </form>
                 </div>
         </div>
     );

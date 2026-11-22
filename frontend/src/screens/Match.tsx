@@ -16,6 +16,7 @@ import {
   pendingEffect,
 } from "../game/localEngine";
 import { fetchPointsBalance } from "../lib/points";
+import { matchSummaryText } from "../lib/matchShare";
 import {
   socket,
   type MatchActionReply,
@@ -448,6 +449,8 @@ function Match({ viewerId }: { viewerId?: string }) {
           </p>
         )}
       <div className="prompt-actions">
+        <button className="mbtn" onClick={() => navigate(`/replay/${matchId}`)}>View replay</button>
+        <button className="mbtn" onClick={() => navigate(`/matches/${matchId}`)}>Match summary</button>
         {serverMatch?.matchType !== "tournament" && (
           <button
             className="mbtn primary"
@@ -606,6 +609,7 @@ function Match({ viewerId }: { viewerId?: string }) {
       currentBalance={currentBalance}
       finishedActions={rematch}
       looks={looks}
+      summary={matchSummaryText(serverMatch.log)}
     />
   );
 }

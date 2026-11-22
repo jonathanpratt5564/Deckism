@@ -91,6 +91,7 @@ export default function MatchHistory({
                   </time>
                   <span className="match-chevron" aria-hidden="true" />
                 </button>
+                <button className="match-history-replay" type="button" onClick={() => navigate(`/replay/${match.id}`, { state: { from: location.pathname } })}>View replay</button>
               </li>
             );
           })}

@@ -431,6 +431,8 @@ interface MatchBoardProps {
   reward?: import("../../../shared/src/match").MatchGameView["reward"];
   rankedProgress?: import("../../../shared/src/match").MatchGameView["rankedProgress"];
   currentBalance?: number | null;
+  summary?: string;
+  readOnly?: boolean;
 }
 
 export interface MatchOutcome {
@@ -459,6 +461,8 @@ export function MatchBoard({
   reward,
   rankedProgress,
   currentBalance,
+  summary,
+  readOnly = false,
 }: MatchBoardProps) {
   const [confirmConcede, setConfirmConcede] = useState(false);
   const [resultDismissed, setResultDismissed] = useState(false);
@@ -966,6 +970,7 @@ export function MatchBoard({
             )}
           </section>
           <section className="panel log">
+            {summary && <p className="match-log-summary">{summary}</p>}
             <div className="panel-title log-header">
               <span>Match Log</span>
               <button
@@ -975,6 +980,7 @@ export function MatchBoard({
                 Open Log
               </button>
             </div>
+            {summary && <p className="match-log-summary">{summary}</p>}
             <ul className="log-list">
               {view.log.map((entry, i) => (
                 <li
@@ -988,7 +994,7 @@ export function MatchBoard({
               ))}
             </ul>
           </section>
-          {completed ? (
+          {readOnly ? null : completed ? (
             !showResult && finishedActions
           ) : (
             <div className="ctrls">

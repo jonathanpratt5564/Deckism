@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { apiFetch } from "../lib/api";
+import { matchShareCode, matchSummaryText } from "../lib/matchShare";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import CardImage from "../components/CardImage";
 import { cardsById } from "../../../shared/src/cards/index";
@@ -175,8 +177,11 @@ export default function MatchSummary({ viewerId }: { viewerId?: string }) {
     summary?: Summary;
     error?: string;
   } | null>(null);
+  const [matchLog, setMatchLog] = useState<string[]>([]);
+  const [shareStatus, setShareStatus] = useState("");
   useEffect(() => {
     let isCurrent = true;
+    setMatchLog([]);
     fetchMatchSummary(matchId)
       .then((summary) => {
         if (isCurrent) setLoaded({ id: matchId, summary });
@@ -195,6 +200,14 @@ export default function MatchSummary({ viewerId }: { viewerId?: string }) {
     return () => {
       isCurrent = false;
     };
+  }, [matchId]);
+  useEffect(() => {
+    let current = true;
+    apiFetch(`/matches/${encodeURIComponent(matchId)}/replay`)
+      .then((response) => response.ok ? response.json() : null)
+      .then((replay) => { if (current && replay) setMatchLog((replay.entries ?? []).map((entry: { text: string }) => entry.text)); })
+      .catch(() => {});
+    return () => { current = false; };
   }, [matchId]);
   const current = loaded?.id === matchId ? loaded : null;
   const summary = current?.summary;
@@ -239,10 +252,17 @@ export default function MatchSummary({ viewerId }: { viewerId?: string }) {
       : "YOU LOST"
     : `${winner.username.toUpperCase()} WON`;
   const openProfile = (id: string) => navigate(`/players/${id}`);
+  const shareCode = matchShareCode(matchId);
+  const copy = async (text: string, label: string) => {
+    try { await navigator.clipboard.writeText(text); setShareStatus(`${label} copied.`); }
+    catch { setShareStatus("Copy is unavailable in this browser."); }
+  };
   return (
     <main className="account-screen">
       <div className="account-content match-summary">
         {backButton}
+        <div className="summary-share-actions"><button type="button" onClick={() => navigate(`/replay/${matchId}`)}>View replay</button><button type="button" onClick={() => void copy(`${window.location.origin}/matches/${matchId}`, "Match link")}>Copy match link</button><button type="button" onClick={() => void copy(shareCode, "Match code")}>Copy match code</button><span role="status">{shareStatus}</span></div>
+        <section className="summary-match-log" aria-label="Match log"><h2>Match Log</h2><p><strong>Summary:</strong> {matchSummaryText(matchLog)}</p>{matchLog.length ? <ol>{matchLog.map((entry, i) => <li key={i}>{entry}</li>)}</ol> : <p>Match log is unavailable.</p>}</section>
         <section className="summary-outcome" aria-labelledby="summary-title">
           <span className="summary-kicker">MATCH SUMMARY</span>
           <h1 id="summary-title" className={viewer ? viewer.result : "win"}>
