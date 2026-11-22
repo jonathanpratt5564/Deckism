@@ -98,6 +98,40 @@
 .settings-message.success { color: #83d7a2; }
 .settings-home { position: fixed; right: 1.5rem; bottom: 1.5rem; padding: 0.7rem 1.1rem; }
 
+.settings-delete-card { border-color: rgba(255, 125, 134, 0.45); }
+.settings-delete-button,
+.settings-delete-cancel {
+  justify-self: start;
+  padding: 0.7rem 1rem;
+  border: 1px solid #ff7d86;
+  border-radius: 4px;
+  background: rgba(225, 29, 42, 0.12);
+  color: #ff9ca3;
+  font: 600 0.85rem var(--font-display);
+  letter-spacing: 0.08rem;
+  cursor: pointer;
+}
+.settings-delete-button:hover:not(:disabled) { background: rgba(225, 29, 42, 0.28); }
+.settings-delete-button:disabled,
+.settings-delete-cancel:disabled { cursor: not-allowed; opacity: 0.55; }
+.settings-delete-confirmation { display: grid; gap: 0.65rem; }
+.settings-delete-confirmation > p:first-child { margin: 0; color: var(--text-2); font-size: 0.9rem; line-height: 1.45; }
+.settings-delete-confirmation label { color: var(--text-2); font: 500 0.78rem/1.2 var(--font-display); letter-spacing: 0.08rem; }
+.settings-delete-confirmation input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg-0);
+  color: var(--text-1);
+  font: 1rem var(--font-body);
+}
+.settings-delete-confirmation input:focus { outline: 1px solid var(--red); border-color: var(--red); }
+.settings-delete-actions { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-top: 0.25rem; }
+.settings-delete-cancel { border-color: var(--border); background: transparent; color: var(--text-2); }
+.settings-delete-cancel:hover:not(:disabled) { border-color: var(--text-2); color: var(--text-1); }
+
 @media (max-width: 600px) {
   .settings-card { grid-template-columns: 1fr; gap: 1rem; padding: 1.2rem; }
 }

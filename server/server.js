@@ -165,6 +165,29 @@ app.delete("/guest-account", requireAuth, async (req, res) => {
   }
 });
 
+// Delete the authenticated account and its associated Supabase data.
+app.delete("/account", requireAuth, async (req, res) => {
+  try {
+    lobbyService.leaveAccount(req.user.id);
+
+    // Match records do not cascade from profiles because they may contain two
+    // users. Remove records involving the account before deleting its auth row.
+    const { error: matchError } = await supabaseAdmin
+      .from("match_results")
+      .delete()
+      .or(`winner_id.eq.${req.user.id},loser_id.eq.${req.user.id}`);
+    if (matchError) throw matchError;
+
+    // The profiles row is linked to auth.users; its ON DELETE CASCADE removes
+    // profile-owned data such as decks, cosmetics, and social relationships.
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(req.user.id);
+    if (error) throw error;
+    res.sendStatus(204);
+  } catch (error) {
+    sendError(res, error, "Could not delete account.");
+  }
+});
+
 // Email changes are applied immediately during development, matching the
 // project's signup flow where email confirmation is disabled.
 app.patch("/account/email", requireAuth, async (req, res) => {
