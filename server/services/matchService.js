@@ -152,6 +152,27 @@ function formatPublicEvent(event) {
   }
 }
 
+function replaySnapshot(match) {
+  const game = match.gameState;
+  if (!game) return null;
+  const side = (id) => {
+    const player = game[id];
+    return {
+      name: match.players.find((entry) => entry.enginePlayerId === id)?.username ?? "Player",
+      hand: [], handCount: player.hand.length, deckCount: player.deck.length,
+      lifeCount: player.life.length,
+      frontLine: player.frontLine.map((card) => ({ instanceId: card.instanceId, cardId: card.card.id, bp: card.bp, gen: card.energyGeneration, active: card.active, apCost: card.apCost, energyRequired: card.energyRequired, keywords: card.effectiveKeywords, cannotAttack: card.cannotAttack })),
+      energyLine: player.energyLine.map((card) => ({ instanceId: card.instanceId, cardId: card.card.id, bp: card.bp, gen: card.energyGeneration, active: card.active, apCost: card.apCost, energyRequired: card.energyRequired, keywords: card.effectiveKeywords, cannotAttack: card.cannotAttack })),
+      energyActive: player.energyLine.filter((card) => card.active).reduce((sum, card) => sum + card.energyGeneration, 0),
+      energyTotal: player.energyLine.reduce((sum, card) => sum + card.energyGeneration, 0),
+      ap: player.ap.map(({ faceUp, active }) => ({ faceUp, active })),
+      sideline: player.sideline.map((card) => ({ instanceId: card.instanceId, cardId: card.card.id })),
+      sidelineCount: player.sideline.length, removalCount: player.removal.length,
+    };
+  };
+  return { turn: game.turn, phase: game.gamePhase, yourTurn: false, matchType: match.matchType, sidelines: game.player1.sideline.length, discards: game.player1.removal.length, log: [], abilitiesUsed: [], you: side("player1"), opponent: side("player2") };
+}
+
 export class MatchService {
   constructor(
     onMatchChanged,
@@ -164,6 +185,7 @@ export class MatchService {
       awardMatchPoints = null,
       applyRankedResult = null,
       saveMatchResult = null,
+      loadMatchReplay = null,
       loadPlayerDeck = null,
       loadRankedRating = null,
       onSearchFailed = null,
@@ -198,6 +220,7 @@ export class MatchService {
     this.awardMatchPoints = awardMatchPoints;
     this.applyRankedResult = applyRankedResult;
     this.saveMatchResult = saveMatchResult;
+    this.loadMatchReplay = loadMatchReplay;
   }
 
   getMatchState(match) {
@@ -233,6 +256,16 @@ export class MatchService {
     const logger = createLogger(match.logEntries);
     logger.append(turn, text);
     match.logEntries = logger.entries();
+      match.replaySnapshots ??= [];
+      match.replaySnapshots.push(replaySnapshot(match));
+  }
+
+  appendReplayableLog(match, text, turn = match.gameState?.turn ?? match.turn ?? 1) {
+    const logger = createLogger(match.logEntries);
+    logger.append(turn, text);
+    match.logEntries = logger.entries();
+    match.replaySnapshots ??= [];
+    match.replaySnapshots.push(replaySnapshot(match));
   }
 
   getPlayerGameView(match, userId) {
@@ -483,7 +516,7 @@ export class MatchService {
       else if (actionType === "activateAbility")
         player.stats.abilitiesUsed += 1;
       for (const event of result?.events ?? []) {
-        this.appendLog(match, event);
+        this.appendReplayableLog(match, event);
       }
       const leaveSocketIds = [];
       if (match.gameState.gamePhase === "gameOver" && match.gameState.winner) {
@@ -507,8 +540,9 @@ export class MatchService {
           loserId: loser.id,
           reason: "life",
         };
-        if (this.saveMatchResult) await this.persistMatchResult(match);
         this.appendLog(match, `${winner.username} won the match.`);
+        match.replaySnapshots.push(replaySnapshot(match));
+        if (this.saveMatchResult) await this.persistMatchResult(match);
         for (const participant of match.players) {
           this.clearDisconnectTimer(participant);
           this.clearPlayTimer(participant);
@@ -650,6 +684,8 @@ export class MatchService {
     }; //make matchID
     //Keep engine state private to the server. getMatchState exposes only match metadata
     match.gameState = this.createGameState?.(players) ?? null;
+    // The initial public state is captured before any player actions.
+    match.replaySnapshots = [replaySnapshot(match)].filter(Boolean);
     this.matches.set(match.id, match);
 
     const joinSocketIds = [];
@@ -937,7 +973,6 @@ export class MatchService {
       loserId: userId,
       reason,
     };
-    if (this.saveMatchResult) await this.persistMatchResult(match);
     this.appendLog(
       match,
       reason === "disconnect_timeout"
@@ -946,6 +981,7 @@ export class MatchService {
           ? `${forfeitingPlayer.username} forfeited after running out of turn time.`
           : `${forfeitingPlayer.username} conceded.`,
     );
+    if (this.saveMatchResult) await this.persistMatchResult(match);
 
     const leaveSocketIds = [];
     for (const player of match.players) {
@@ -1073,7 +1109,17 @@ export class MatchService {
       loserDeck: loser.deckSnapshot ?? null,
       winnerStats: finalPlayerStats(match, winner),
       loserStats: finalPlayerStats(match, loser),
+      replay: { entries: match.logEntries.slice(1).map((entry, index) => ({ ...entry, snapshot: match.replaySnapshots?.[index + 1] ?? replaySnapshot(match) })), initial: match.replaySnapshots?.[0] ?? replaySnapshot(match) },
     });
+  }
+
+  async getReplay(matchId, viewerId) {
+    const live = this.matches.get(matchId);
+    if (live?.status === "completed" && live.players.some((player) => player.id === viewerId)) {
+      return { id: live.id, logEntries: live.logEntries.slice(1).map((entry, index) => ({ ...entry, snapshot: live.replaySnapshots?.[index + 1] ?? replaySnapshot(live) })), initial: live.replaySnapshots?.[0] ?? replaySnapshot(live) };
+    }
+    if (!this.loadMatchReplay) return null;
+    return this.loadMatchReplay(matchId, viewerId);
   }
 
   async updateRankedProgress(match, winner, loser) {

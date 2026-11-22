@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 import { signOut } from "./lib/auth";
@@ -23,7 +23,22 @@ import Gacha from "./screens/Gacha";
 import Inventory from "./screens/Inventory";
 import PlayerProfile from "./screens/PlayerProfile";
 import MatchSummary from "./screens/MatchSummary";
+import Replay from "./screens/Replay";
+import { matchIdFromCode } from "./lib/matchShare";
 import ResetPassword from "./screens/ResetPassword";
+
+function SharedMatchRedirect() {
+  const { code = "" } = useParams();
+  const navigate = useNavigate();
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const id = matchIdFromCode(code);
+    const mode = window.location.pathname.startsWith("/replay-code/") ? "replay" : "match";
+    if (id) navigate(mode === "replay" ? `/replay/${id}` : `/matches/${id}`, { replace: true });
+    else setError("That match link or code is invalid.");
+  }, [code, navigate]);
+  return error ? <main role="alert">{error}</main> : <main>Opening match...</main>;
+}
 
 function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -85,6 +100,9 @@ function App() {
         path="/match/:matchId?"
         element={<Match viewerId={session.user.id} />}
       />
+      <Route path="/replay/:matchId" element={<Replay />} />
+      <Route path="/match-code/:code" element={<SharedMatchRedirect />} />
+      <Route path="/replay-code/:code" element={<SharedMatchRedirect />} />
       <Route path="/community" element={<Community />} />
       <Route path="/leaderboard" element={<Leaderboard />} />
       <Route path="/account" element={<Account />} />

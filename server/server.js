@@ -55,6 +55,7 @@ function matchResultRow(result) {
     loser_deck: result.loserDeck ?? null,
     winner_stats: result.winnerStats ?? null,
     loser_stats: result.loserStats ?? null,
+    replay: result.replay ?? null,
   };
 }
 
@@ -426,6 +427,16 @@ app.get("/matches/:matchId/summary", requireAuth, async (req, res) => {
   }
 });
 
+app.get("/matches/:matchId/replay", requireAuth, async (req, res) => {
+  try {
+    const replay = await matchService.getReplay(req.params.matchId, req.user.id);
+    if (!replay) return res.status(404).json({ error: "Replay unavailable." });
+    res.json(replay);
+  } catch (error) {
+    sendError(res, error, "Could not load the match replay.");
+  }
+});
+
 app.get("/profile/statistics", requireAuth, async (req, res) => {
   try {
     const deckId =
@@ -543,6 +554,17 @@ const matchService = new MatchService(
       }),
     applyRankedResult: (result) => applyRankedMatchResult(supabaseAdmin, result),
     saveMatchResult,
+    loadMatchReplay: async (matchId, viewerId) => {
+      const summary = await publicProfileService.getMatchSummary(matchId, viewerId);
+      if (!summary) return null;
+      const { data, error } = await supabaseAdmin
+        .from("match_results")
+        .select("replay")
+        .eq("id", matchId)
+        .maybeSingle();
+      if (error) throw new Error(`Could not load replay: ${error.message}`);
+      return data?.replay ? { id: matchId, ...data.replay } : null;
+    },
   },
 ); //Create and process authoritative game state for each match.
 
