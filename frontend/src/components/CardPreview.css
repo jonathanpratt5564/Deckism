@@ -24,4 +24,23 @@
   margin: 0.35rem 0 0;
 }
 
-.library-card-actions { padding: 0 0.85rem 0.85rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.library-card-actions {
+  padding: 0 0.85rem 0.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+/* Imported cards whose abilities aren't programmed yet. */
+.library-card-info .card-not-playable {
+  display: inline-block;
+  margin: 0.45rem 0 0;
+  padding: 2px 7px;
+  border: 1px solid #d9aa4d;
+  border-radius: 4px;
+  color: #f2bc57;
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
+}

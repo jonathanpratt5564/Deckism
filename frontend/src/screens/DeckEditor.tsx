@@ -9,7 +9,10 @@ import {
   TRIGGER_LIMIT,
   validateDeck,
 } from "../../../shared/src/deck";
-import type { SavedDeck } from "../../../shared/src/savedDeck";
+import {
+  getUnplayableCards,
+  type SavedDeck,
+} from "../../../shared/src/savedDeck";
 import { cardsById } from "../../../shared/src/cards";
 import { apiFetch } from "../lib/api";
 import CardBrowser from "../components/CardBrowser";
@@ -38,6 +41,8 @@ function DeckEditor() {
     0,
   );
   const validationErrors = validateDeck({ cards: entries, apCardIds });
+  // Imported cards whose abilities aren't programmed yet; decks with them can't be played.
+  const unplayableCards = getUnplayableCards({ cards: entries, apCardIds });
   const triggerCounts = getTriggerCounts(entries);
   const savedCompleteDeckInvalid =
     deck?.isDraft === false && validateDeck(deck).length > 0;
@@ -61,7 +66,11 @@ function DeckEditor() {
         const result: { deck: SavedDeck } = await response.json();
         if (!controller.signal.aborted) {
           setDeck(result.deck);
-          resetHistory({ cards: result.deck.cards, apCardIds: result.deck.apCardIds, isDraft: result.deck.isDraft ?? true });
+          resetHistory({
+            cards: result.deck.cards,
+            apCardIds: result.deck.apCardIds,
+            isDraft: result.deck.isDraft ?? true,
+          });
           setHistoryOpen(false);
         }
       } catch (error) {
@@ -93,13 +102,18 @@ function DeckEditor() {
     setSaveError("");
     if (saving) return;
     const currentEntry = entries.find((entry) => entry.cardId === cardId);
-    const nextTotal = mainCardCount - (currentEntry?.quantity ?? 0) + Math.max(0, quantity);
-    if (nextTotal > MAIN_DECK_LIMIT || quantity > getCardCopyLimit(cardId)) return;
-    const cards = quantity <= 0
-      ? entries.filter((entry) => entry.cardId !== cardId)
-      : currentEntry
-        ? entries.map((entry) => entry.cardId === cardId ? { ...entry, quantity } : entry)
-        : [...entries, { cardId, quantity }];
+    const nextTotal =
+      mainCardCount - (currentEntry?.quantity ?? 0) + Math.max(0, quantity);
+    if (nextTotal > MAIN_DECK_LIMIT || quantity > getCardCopyLimit(cardId))
+      return;
+    const cards =
+      quantity <= 0
+        ? entries.filter((entry) => entry.cardId !== cardId)
+        : currentEntry
+          ? entries.map((entry) =>
+              entry.cardId === cardId ? { ...entry, quantity } : entry,
+            )
+          : [...entries, { cardId, quantity }];
     history.edit({ cards, apCardIds, isDraft });
   }
 
@@ -107,14 +121,22 @@ function DeckEditor() {
     if (saving || apCardIds.length >= AP_CARD_LIMIT) return;
     setFeedback("");
     setSaveError("");
-    history.edit({ cards: entries, apCardIds: [...apCardIds, cardId], isDraft });
+    history.edit({
+      cards: entries,
+      apCardIds: [...apCardIds, cardId],
+      isDraft,
+    });
   }
 
   function removeApCard(index: number) {
     if (saving) return;
     setFeedback("");
     setSaveError("");
-    history.edit({ cards: entries, apCardIds: apCardIds.filter((_, currentIndex) => currentIndex !== index), isDraft });
+    history.edit({
+      cards: entries,
+      apCardIds: apCardIds.filter((_, currentIndex) => currentIndex !== index),
+      isDraft,
+    });
   }
 
   async function saveDeck() {
@@ -151,7 +173,11 @@ function DeckEditor() {
 
   function discardAndLeave() {
     if (blocker.state !== "blocked" || !deck) return;
-    resetHistory({ cards: deck.cards, apCardIds: deck.apCardIds, isDraft: deck.isDraft ?? true });
+    resetHistory({
+      cards: deck.cards,
+      apCardIds: deck.apCardIds,
+      isDraft: deck.isDraft ?? true,
+    });
     blocker.proceed();
   }
 
@@ -190,31 +216,73 @@ function DeckEditor() {
           {savingRequest ? "Saving…" : "Save changes"}
         </button>
       </header>
-      <div className="deck-edit-controls" role="group" aria-label="Deck editing controls">
-        <button type="button" disabled={saving || !history.canUndo} onClick={() => {
-          history.undo(); setFeedback("Change undone."); setSaveError("");
-        }}>Undo</button>
-        <button type="button" disabled={saving || !history.canRedo} onClick={() => {
-          history.redo(); setFeedback("Change redone."); setSaveError("");
-        }}>Redo</button>
-        <button type="button" disabled={saving} onClick={() => setHistoryOpen(true)}>Version history</button>
+      <div
+        className="deck-edit-controls"
+        role="group"
+        aria-label="Deck editing controls"
+      >
+        <button
+          type="button"
+          disabled={saving || !history.canUndo}
+          onClick={() => {
+            history.undo();
+            setFeedback("Change undone.");
+            setSaveError("");
+          }}
+        >
+          Undo
+        </button>
+        <button
+          type="button"
+          disabled={saving || !history.canRedo}
+          onClick={() => {
+            history.redo();
+            setFeedback("Change redone.");
+            setSaveError("");
+          }}
+        >
+          Redo
+        </button>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => setHistoryOpen(true)}
+        >
+          Version history
+        </button>
       </div>
-      {historyOpen && <DeckVersionHistory deck={deck} isDirty={isDirty}
-        onBusyChange={setSaving}
-        onClose={() => setHistoryOpen(false)} onRestore={(restored) => {
-          setDeck(restored);
-          resetHistory({ cards: restored.cards, apCardIds: restored.apCardIds, isDraft: restored.isDraft ?? true });
-          setHistoryOpen(false);
-          setSaveError("");
-          setFeedback("Previous version restored. The replaced saved version remains in history.");
-        }} />}
+      {historyOpen && (
+        <DeckVersionHistory
+          deck={deck}
+          isDirty={isDirty}
+          onBusyChange={setSaving}
+          onClose={() => setHistoryOpen(false)}
+          onRestore={(restored) => {
+            setDeck(restored);
+            resetHistory({
+              cards: restored.cards,
+              apCardIds: restored.apCardIds,
+              isDraft: restored.isDraft ?? true,
+            });
+            setHistoryOpen(false);
+            setSaveError("");
+            setFeedback(
+              "Previous version restored. The replaced saved version remains in history.",
+            );
+          }}
+        />
+      )}
       <label className="deck-draft-toggle">
         <input
           type="checkbox"
           checked={isDraft}
           disabled={saving}
           onChange={(event) => {
-            history.edit({ cards: entries, apCardIds, isDraft: event.target.checked });
+            history.edit({
+              cards: entries,
+              apCardIds,
+              isDraft: event.target.checked,
+            });
             setSaveError("");
             setFeedback("");
           }}
@@ -224,6 +292,32 @@ function DeckEditor() {
       <p className="deck-draft-help">
         Drafts can be unfinished. Complete decks must pass every deck rule.
       </p>
+      {unplayableCards.length > 0 && (
+        <section
+          className="deck-validation deck-not-playable"
+          role="status"
+          aria-label="Cards not playable yet"
+        >
+          <h2>Not playable yet</h2>
+          <p>
+            {unplayableCards.length === 1
+              ? "This card's abilities aren't"
+              : `These ${unplayableCards.length} cards' abilities aren't`}{" "}
+            programmed in Deckism yet. You can save this deck, but it can't be
+            used in a match until they are.
+          </p>
+          <ul>
+            {unplayableCards.slice(0, 8).map((card) => (
+              <li key={card.id}>
+                {card.name} ({card.id})
+              </li>
+            ))}
+            {unplayableCards.length > 8 && (
+              <li>and {unplayableCards.length - 8} more</li>
+            )}
+          </ul>
+        </section>
+      )}
       {(validationErrors.length > 0 || savedCompleteDeckInvalid) && (
         <section
           className="deck-validation"
@@ -458,7 +552,11 @@ function DeckEditor() {
               >
                 {savingRequest ? "Saving…" : "Save and leave"}
               </button>
-              <button type="button" disabled={savingRequest} onClick={discardAndLeave}>
+              <button
+                type="button"
+                disabled={savingRequest}
+                onClick={discardAndLeave}
+              >
                 Discard changes
               </button>
               <button

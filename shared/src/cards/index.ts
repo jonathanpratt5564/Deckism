@@ -2,6 +2,8 @@
 // Author: Jonathan Pratt, Codex
 
 import type { Card } from "../card.js";
+import { importedCardToCard } from "./importedCard.js";
+import { UA_ENGLISH_CARDS, UA_ENGLISH_SERIES } from "./uaEnglishCards.js";
 import { JJK_1_035 } from "./JJK_1_035.js";
 import { JJK_1_036 } from "./JJK_1_036.js";
 import { JJK_1_037 } from "./JJK_1_037.js";
@@ -61,7 +63,8 @@ import { JJK_3_022 } from "./JJK_3_022.js";
 import { JJK_3_023 } from "./JJK_3_023.js";
 import { JJK_3_024 } from "./JJK_3_024.js";
 
-export const cards: Card[] = [
+// Cards with hand-written files and programmed abilities.
+const programmedCards: Card[] = [
   JJK_1_035,
   JJK_1_036,
   JJK_1_037,
@@ -119,8 +122,27 @@ export const cards: Card[] = [
   JJK_3_021,
   JJK_3_022,
   JJK_3_023,
-  JJK_3_024
+  JJK_3_024,
 ];
+// Every English card: the programmed ones above, plus the rest of the imported
+// English card list. A programmed card always replaces its imported copy.
+const programmedIds = new Set(programmedCards.map((card) => card.id));
+export const cards: Card[] = [
+  ...programmedCards,
+  ...UA_ENGLISH_CARDS.filter((row) => !programmedIds.has(row.id)).map(
+    importedCardToCard,
+  ),
+];
+// Whether a card's abilities are programmed, so it can be used in a match.
+export function isCardPlayable(card: Pick<Card, "implemented">) {
+  return card.implemented !== false;
+}
+// The series a card belongs to, from its number: "JJK-1-036" -> "JJK".
+export function getCardSeries(card: Pick<Card, "id">) {
+  return card.id.split("/").pop()!.split("-")[0];
+}
+// Full series names, e.g. "JJK" -> "JUJUTSU KAISEN".
+export const seriesNames: Record<string, string> = UA_ENGLISH_SERIES;
 
 export const cardsById: Record<string, Card> = Object.fromEntries(
   cards.map((card) => [card.id, card]),
