@@ -1,6 +1,8 @@
 import { useState , useEffect} from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fetchPointsBalance } from "../lib/points";
+import { useGameSettings } from "../lib/gameSettings";
+import TutorialOffer from "../components/TutorialOffer";
 import "./Home.css"
 
 const menuItems = [
@@ -11,6 +13,7 @@ const menuItems = [
     { label: "LEADERBOARD", path: "/leaderboard" },
     { label: "PROFILE", path: "/account" },
     { label: "STORE", path: "/store" },
+    { label: "TUTORIAL", path: "/tutorial" },
     { label: "SETTINGS", path: "/settings" },
     { label: "LOG OUT", path: "/logout" }
 ];
@@ -25,6 +28,9 @@ function Home({ onLogout } : {onLogout: () => void}) {
     const [matchCode, setMatchCode] = useState("");
     const [replayCode, setReplayCode] = useState("");
     const activeMenuItem = menuItems[activeItem];
+    const { settings, loaded, updateSettings } = useGameSettings();
+    // Offer the tutorial until the player has skipped or finished it once.
+    const offerTutorial = loaded && !settings.tutorialSeen;
 
     useEffect(() => {
         if (!showSplash) return;
@@ -49,6 +55,12 @@ function Home({ onLogout } : {onLogout: () => void}) {
 
     return (
         <div className="home">
+            {offerTutorial && (
+	                <TutorialOffer
+	                    onStart={() => navigate("/tutorial")}
+	                    onSkip={() => updateSettings({ tutorialSeen: true })}
+	                />
+	            )}
                 <div className="stage">
                     {/*replace later with videos*/}
                     <span className="stage-label">{activeMenuItem.label}</span>

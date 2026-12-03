@@ -1,0 +1,215 @@
+.tutorial-guide {
+    box-sizing: border-box;
+    width: min(940px, 100%);
+    display: grid;
+    gap: 1rem;
+    padding: 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--bg-1);
+    color: var(--text-1);
+    text-align: left;
+  }
+  .tutorial-guide.embedded { max-height: calc(100dvh - 3rem); overflow-y: auto; }
+  .tutorial-guide p { margin: 0; color: var(--text-2); line-height: 1.5; }
+  .tutorial-guide button { font-family: var(--font-display); cursor: pointer; }
+  
+  .tutorial-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+  .tutorial-header p { color: var(--red-hover); font: 600 0.75rem/1 var(--font-display); letter-spacing: 0.18rem; }
+  .tutorial-header h2 { margin: 0.35rem 0 0; font: 600 clamp(1.5rem, 4vw, 2.2rem)/1.1 var(--font-display); letter-spacing: 0.08rem; }
+  
+  .tutorial-close,
+  .tutorial-tabs button,
+  .tutorial-footer button {
+    padding: 0.55rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: rgba(225, 225, 225, 0.03);
+    color: var(--text-1);
+    font-size: 0.85rem;
+    letter-spacing: 0.05rem;
+  }
+  .tutorial-close:hover,
+  .tutorial-tabs button:hover,
+  .tutorial-footer button:hover:not(:disabled) { border-color: var(--red); background: rgba(225, 29, 42, 0.15); }
+  
+  .tutorial-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .tutorial-tabs button.on { border-color: var(--red); background: rgba(225, 29, 42, 0.22); }
+  
+  .tutorial-body { display: grid; gap: 0.9rem; min-height: 320px; }
+  .tutorial-body > h3 { margin: 0; font: 600 1.2rem var(--font-display); letter-spacing: 0.06rem; }
+  .tutorial-body h3 { font-family: var(--font-display); }
+  
+  .tutorial-footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  .tutorial-footer span { color: var(--text-2); font-size: 0.85rem; }
+  .tutorial-footer button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .tutorial-footer button.primary { border-color: var(--red); background: rgba(225, 29, 42, 0.25); }
+  
+  /* Board diagram: same arrangement as the match screen. */
+  .tutorial-board-section { display: grid; gap: 0.9rem; }
+  .tutorial-board {
+    display: grid;
+    grid-template-columns: 1fr 2.6fr 1.2fr;
+    grid-template-areas:
+      "top top top"
+      "phase phase phase"
+      "opinfo openergy actions"
+      "opinfo opfront actions"
+      "combat combat inspect"
+      "youinfo youfront inspect"
+      "youinfo youenergy controls"
+      "hand hand controls";
+    gap: 0.35rem;
+    padding: 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg-0);
+  }
+  .tz {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.4rem;
+    padding: 0.35rem 0.5rem 0.35rem 1.9rem;
+    border: 1px dashed rgba(225, 225, 225, 0.25);
+    border-radius: 6px;
+    background: rgba(225, 225, 225, 0.03);
+    color: var(--text-2);
+    font-size: 0.75rem;
+    text-align: center;
+  }
+  .tz:hover { border-color: var(--text-2); color: var(--text-1); }
+  .tz.on { border-style: solid; border-color: var(--red); background: rgba(225, 29, 42, 0.18); color: var(--text-1); }
+  .tz-num {
+    position: absolute;
+    top: 0.3rem;
+    left: 0.35rem;
+    display: grid;
+    place-items: center;
+    width: 1.2rem;
+    height: 1.2rem;
+    border-radius: 50%;
+    background: var(--red);
+    color: #fff;
+    font: 700 0.65rem/1 var(--font-display);
+  }
+  .t-top { grid-area: top; }
+  .t-phase { grid-area: phase; }
+  .t-op-info { grid-area: opinfo; }
+  .t-op-energy { grid-area: openergy; }
+  .t-op-front { grid-area: opfront; }
+  .t-combat { grid-area: combat; min-height: 1.8rem; }
+  .t-you-front { grid-area: youfront; }
+  .t-you-energy { grid-area: youenergy; }
+  .t-you-info { grid-area: youinfo; }
+  .t-hand { grid-area: hand; min-height: 3rem; }
+  .t-actions { grid-area: actions; }
+  .t-inspect { grid-area: inspect; }
+  .t-controls { grid-area: controls; }
+  
+  .tutorial-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.4rem; margin: 0; padding-left: 1.6rem; }
+  .tutorial-legend li::marker { color: var(--red-hover); font-weight: 700; }
+  .tutorial-legend button {
+    display: grid;
+    gap: 0.2rem;
+    width: 100%;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-2);
+    font: 0.85rem/1.4 var(--font-body);
+    text-align: left;
+  }
+  .tutorial-legend strong { color: var(--text-1); font-family: var(--font-display); }
+  .tutorial-legend li.on button { border-color: var(--red); background: rgba(225, 29, 42, 0.1); }
+  
+  .tutorial-controls,
+  .tutorial-glossary dl { display: grid; gap: 0.5rem; margin: 0; }
+  .tutorial-controls > div,
+  .tutorial-glossary dl > div {
+    display: grid;
+    grid-template-columns: 12rem 1fr;
+    gap: 0.75rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .tutorial-controls dt,
+  .tutorial-glossary dt { font: 600 0.9rem var(--font-display); }
+  .tutorial-controls dd,
+  .tutorial-glossary dd { margin: 0; color: var(--text-2); line-height: 1.45; }
+  
+  .tutorial-flow { display: grid; gap: 0.6rem; }
+  .tutorial-flow h3 { margin: 0.4rem 0 0; font-size: 1rem; letter-spacing: 0.05rem; }
+  .tutorial-flow ol { display: grid; gap: 0.45rem; margin: 0; padding-left: 1.4rem; color: var(--text-2); line-height: 1.45; }
+  .tutorial-flow strong { color: var(--text-1); margin-right: 0.3rem; }
+  .tutorial-phases li::marker { color: var(--red-hover); font-weight: 700; }
+  
+  .tutorial-glossary { display: grid; gap: 0.6rem; }
+  .tutorial-glossary label { color: var(--text-2); font: 500 0.78rem/1.2 var(--font-display); letter-spacing: 0.08rem; }
+  .tutorial-glossary input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--bg-0);
+    color: var(--text-1);
+    font: 1rem var(--font-body);
+  }
+  .tutorial-glossary input:focus { outline: 1px solid var(--red); border-color: var(--red); }
+  .tutorial-glossary .tutorial-count { font-size: 0.8rem; }
+  .tutorial-rules-link { justify-self: start; color: var(--red-hover); font-weight: 600; }
+  
+  /* First-login offer on Home and the in-match pop-up. */
+  .tutorial-offer {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: rgba(0, 0, 0, 0.65);
+  }
+  .tutorial-offer-card {
+    display: grid;
+    gap: 0.8rem;
+    width: min(420px, 100%);
+    padding: 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--bg-1);
+    color: var(--text-1);
+  }
+  .tutorial-offer-card h2 { margin: 0; font: 600 1.4rem var(--font-display); letter-spacing: 0.06rem; }
+  .tutorial-offer-card p { margin: 0; color: var(--text-2); line-height: 1.5; }
+  .tutorial-offer-actions { display: flex; gap: 0.6rem; justify-content: flex-end; }
+  .tutorial-offer-actions button {
+    padding: 0.6rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-1);
+    font: 600 0.85rem var(--font-display);
+    letter-spacing: 0.06rem;
+    cursor: pointer;
+  }
+  .tutorial-offer-actions button.primary { border-color: var(--red); background: rgba(225, 29, 42, 0.25); }
+  
+  .tutorial-page { min-height: 100dvh; display: grid; place-items: start center; padding: 2rem 1rem 3rem; box-sizing: border-box; background: var(--bg-0); }
+  
+  @media (max-width: 640px) {
+    .tutorial-board { grid-template-columns: 1fr 2fr; grid-template-areas:
+      "top top" "phase phase" "opinfo openergy" "opinfo opfront" "combat combat"
+      "youinfo youfront" "youinfo youenergy" "hand hand" "actions inspect" "controls controls"; }
+    .tutorial-controls > div,
+    .tutorial-glossary dl > div { grid-template-columns: 1fr; gap: 0.2rem; }
+  }
+  
+  /* "How to play" button in the match top bar. */
+  .match .tb-help { cursor: pointer; font-family: var(--font-display); font-size: 0.68rem; color: var(--m-text, inherit); border-color: var(--red); }
+  .match .tb-help:hover { background: rgba(225, 29, 42, 0.2); }
+  .match .tutorial-overlay { overflow-y: auto; }
+  
