@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { apiFetchMock } = vi.hoisted(() => ({ apiFetchMock: vi.fn() }));
-vi.mock("../lib/api", () => ({ apiFetch: apiFetchMock }));
+vi.mock("../lib/api", () => ({ apiFetch: apiFetchMock, cardImageUrl: (id: string) => `/card-images/${id}` }));
 
 import Leaderboard from "./Leaderboard";
 

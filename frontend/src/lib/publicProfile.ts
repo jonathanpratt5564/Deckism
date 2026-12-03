@@ -18,7 +18,8 @@ export type PublicProfile = {
   isPrivate: boolean;
   statistics: { matchesPlayed: number; wins: number; losses: number; winRate: number } | null;
   favoriteCardId: string | null;
-  favoriteDeck: { id: string; name: string; cards: { cardId: string; quantity: number }[] } | null;
+  favoriteDeck: { id: string; name: string; cards: { cardId: string; quantity: number }[]; apCardIds: string[] } | null;
+  showcaseCardIds: string[];
   avatar: EquippedCosmetic | null;
   banner: EquippedCosmetic | null;
   board: EquippedCosmetic | null; // map art

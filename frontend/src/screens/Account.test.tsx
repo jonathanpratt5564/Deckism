@@ -8,7 +8,7 @@ const { apiFetchMock, getSessionMock } = vi.hoisted(() => ({
   getSessionMock: vi.fn(),
 }));
 
-vi.mock("../lib/api", () => ({ apiFetch: apiFetchMock }));
+vi.mock("../lib/api", () => ({ apiFetch: apiFetchMock, cardImageUrl: (id: string) => `/card-images/${id}` }));
 vi.mock("../lib/supabase", () => ({
   supabase: { auth: { getSession: getSessionMock } },
 }));
@@ -340,6 +340,7 @@ describe("Account profile customization", () => {
           bannerId: "banner-default",
           favoriteCardId: null,
           favoriteDeckId: null,
+          showcaseCardIds: [],
           isPublic: true,
         }),
       }),

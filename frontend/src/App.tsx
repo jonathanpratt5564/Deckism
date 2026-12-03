@@ -10,6 +10,7 @@ import Home from "./screens/Home";
 import Lobbies from "./screens/Lobbies";
 import Decks from "./screens/Decks";
 import DeckEditor from "./screens/DeckEditor";
+import DeckViewer from "./screens/DeckViewer";
 import Cards from "./screens/Cards";
 import Community from "./screens/Community";
 import Leaderboard from "./screens/Leaderboard";
@@ -95,6 +96,9 @@ function App() {
         path="/decks/:id/edit"
         element={<DeckEditor key={`${session.user.id}-${location.pathname}`} />}
       />
+      <Route path="/community-decks/:id/view" element={<DeckViewer source="community" />} />
+      <Route path="/decks/:id/view" element={<DeckViewer source="own" />} />
+      <Route path="/players/:id/deck" element={<DeckViewer source="profile" />} />
       <Route path="/cards" element={<Cards key={session.user.id} />} />
       <Route
         path="/match/:matchId?"

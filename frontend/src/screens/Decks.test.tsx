@@ -7,7 +7,7 @@ import { apiFetch } from "../lib/api";
 import Decks from "./Decks";
 import { jjkBlueSukunaStarterDeck } from "../../../shared/src/starterDecks/jjkBlueSukunaStarterDeck";
 
-vi.mock("../lib/api", () => ({ apiFetch: vi.fn() }));
+vi.mock("../lib/api", () => ({ apiFetch: vi.fn(), cardImageUrl: (id: string) => `/card-images/${id}` }));
 const fetchMock = vi.mocked(apiFetch);
 const deck = { id: "saved-id", name: "My Sukuna", cards: [], apCardIds: [], slot: 1, createdAt: "2026-10-25T12:00:00Z" };
 const response = (data: unknown) => ({ json: async () => data }) as Response;

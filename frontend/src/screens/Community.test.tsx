@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { apiFetchMock } = vi.hoisted(() => ({ apiFetchMock: vi.fn() }));
-vi.mock("../lib/api", () => ({ apiFetch: apiFetchMock }));
+vi.mock("../lib/api", () => ({ apiFetch: apiFetchMock, cardImageUrl: (id: string) => `/card-images/${id}` }));
 
 import Community from "./Community";
 
@@ -86,5 +86,21 @@ describe("Community friends", () => {
     await user.click(screen.getByRole("button", { name: "Remove friend" }));
     await waitFor(() => expect(apiFetchMock).toHaveBeenCalledWith(`/friends/${players.friend.id}`, { method: "DELETE" }));
     expect(screen.queryByText("Friend Player")).not.toBeInTheDocument();
+  });
+
+  it("lists published decks, opens a deck view, and unpublishes its own post", async () => {
+    const deck = { id: "community-deck", ownerId: "owner", name: "Public Deck", author: "Chance", cards: [{ cardId: "JJK-1-051", quantity: 3 }], apCardIds: [], publishedAt: "2026-12-02T00:00:00Z" };
+    apiFetchMock.mockImplementation((path: string) => {
+      if (path === "/friends") return response({ friends: [], outgoing: [], incoming: [] });
+      if (typeof path === "string" && path.startsWith("/community-decks?")) return response({ decks: [deck] });
+      if (path === "/community-decks/mine") return response({ decks: [deck] });
+      return response();
+    });
+    const user = userEvent.setup();
+    renderCommunity();
+    expect(await screen.findByText("Public Deck")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /public deck/i }));
+    await user.click(screen.getByRole("button", { name: "UNPUBLISH" }));
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledWith("/community-decks/community-deck", { method: "DELETE" }));
   });
 });

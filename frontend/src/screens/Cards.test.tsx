@@ -11,6 +11,7 @@ vi.mock("../lib/api", () => ({
     apiFetch: vi.fn(async () => ({ json: async () => ({ deck: {
         id: "test-deck", name: "Test deck", slot: 1, cards: [], apCardIds: [],
     } }) })),
+    cardImageUrl: (id: string) => `/card-images/${id}`,
 }));
 
 const visibleNames = () => within(screen.getByRole("list", { name: "Card catalog" })).getAllByRole("img").map((image) => image.getAttribute("alt"));

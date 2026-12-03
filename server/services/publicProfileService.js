@@ -130,6 +130,7 @@ export function createPublicProfileService(
             "is_public",
             "favorite_card_id",
             "favorite_deck_id",
+            "showcase_card_ids",
             ...EQUIPPED_SLOTS.map(([, column]) => column),
           ].join(", "),
         )
@@ -193,6 +194,7 @@ export function createPublicProfileService(
           statistics: null,
           favoriteCardId: null,
           favoriteDeck: null,
+          showcaseCardIds: [],
           avatar: equipped.avatar,
           banner: null,
           board: null,
@@ -217,13 +219,13 @@ export function createPublicProfileService(
       if (profile.favorite_deck_id) {
         const { data, error } = await database
           .from("decks")
-          .select("id, name, cards")
+          .select("id, name, cards, ap_card_ids")
           .eq("id", profile.favorite_deck_id)
           .eq("user_id", profile.id)
           .maybeSingle();
         if (error)
           throw new Error(`Could not load featured deck: ${error.message}`);
-        favoriteDeck = data ?? null;
+        favoriteDeck = data ? { id: data.id, name: data.name, cards: data.cards, apCardIds: data.ap_card_ids ?? [] } : null;
       }
 
       return {
@@ -255,6 +257,7 @@ export function createPublicProfileService(
         },
         favoriteCardId: profile.favorite_card_id ?? null,
         favoriteDeck,
+        showcaseCardIds: profile.showcase_card_ids ?? [],
         ...equipped,
       };
     },

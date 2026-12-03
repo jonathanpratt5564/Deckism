@@ -1,6 +1,7 @@
 // One interaction surface for practice, casual, ranked and private matches.
 import { useEffect, useState, type ReactNode } from "react";
 import { cardsById } from "../../../shared/src/cards/index";
+import { cardImageUrl } from "../lib/api";
 import type { LegalGameActions, MatchAction } from "../../../shared/src/match";
 import type {
   MatchView,
@@ -35,9 +36,8 @@ function CardArt({ cardId, className }: { cardId: string; className: string }) {
   return (
     <img
       className={className}
-      src={card.imageUrl}
+      src={cardImageUrl(card.id)}
       alt={card.name}
-      referrerPolicy="no-referrer"
       draggable={false}
       onError={() => setBroken(true)}
     />

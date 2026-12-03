@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { EffectChoice, EffectResolution } from "../../../shared/src/effectTypes";
 import { cardsById } from "../../../shared/src/cards/index";
+import { cardImageUrl } from "../lib/api";
 import "./EffectPrompt.css";
 
 function ChoiceCard({ cardId, number }: { cardId?: string; number: number }) {
@@ -10,9 +11,8 @@ function ChoiceCard({ cardId, number }: { cardId?: string; number: number }) {
         <span className="effect-card-content">
             {card?.imageUrl && !broken && (
                 <img
-                    src={card.imageUrl}
+                    src={cardImageUrl(card.id)}
                     alt={card.name}
-                    referrerPolicy="no-referrer"
                     onError={() => setBroken(true)}
                 />
             )}

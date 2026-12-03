@@ -35,6 +35,36 @@
   background: rgba(10, 12, 16, 0.7);
   color: var(--text-1);
 }
+.community-decks-section {
+  margin-top: 1.25rem;
+  padding: 1.5rem 2rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-1);
+}
+.community-decks-section h2 {
+  margin: 0;
+  color: var(--text-2);
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  letter-spacing: 0.08rem;
+}
+.community-decks-section p {
+  margin: 0.75rem 0 0;
+  color: var(--text-1);
+}
+.community-decks-section small {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--text-muted);
+}
+.community-deck-list { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: .65rem; }
+.community-deck-list li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .85rem; border: 1px solid var(--border); border-radius: 8px; }
+.community-deck-list strong, .community-deck-list span, .community-deck-list small { display: block; }
+.community-deck-list span, .community-deck-list small { color: var(--text-muted); margin-top: .2rem; }
+.community-deck-view { padding: 0; border: 0; color: inherit; background: transparent; text-align: left; cursor: pointer; }
+.community-deck-view:hover strong { color: var(--red-hover); }
+.community-show-more { margin-top: .25rem; }
 .friends-panel {
   display: flex;
   flex-direction: column;

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { fetchPublicProfile, type PublicProfile } from "../lib/publicProfile";
+import { cardImageUrl } from "../lib/api";
 import { apiFetch } from "../lib/api";
 import MatchHistory, {
   type MatchHistoryItem,
@@ -112,22 +113,10 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
     !!profile &&
     !profile.isPrivate &&
     (profile.favoriteCardId !== null || profile.favoriteDeck !== null);
-  const featuredDeckCards = useMemo(() => {
-    if (!profile?.favoriteDeck) return [];
-    const copies = profile.favoriteDeck.cards
-      .flatMap((entry) =>
-        Array.from({ length: entry.quantity }, () => entry.cardId),
-      )
-      .filter((cardId) => cardsById[cardId]);
-    for (let index = copies.length - 1; index > 0; index -= 1) {
-      const randomIndex = Math.floor(Math.random() * (index + 1));
-      [copies[index], copies[randomIndex]] = [
-        copies[randomIndex],
-        copies[index],
-      ];
-    }
-    return copies.slice(0, 3).map((cardId) => cardsById[cardId]);
-  }, [profile?.favoriteDeck]);
+  const featuredDeckCards = useMemo(
+    () => (profile?.showcaseCardIds ?? []).map((cardId) => cardsById[cardId]).filter(Boolean),
+    [profile?.showcaseCardIds],
+  );
 
   return (
     <main className="account-screen">
@@ -235,7 +224,7 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
                     {favoriteCard?.imageUrl ? (
                       <div className="favorite-card-content">
                         <img
-                          src={favoriteCard.imageUrl}
+                          src={cardImageUrl(favoriteCard.id)}
                           alt={favoriteCard.name}
                         />
                         <p className="favorite-card-name">
@@ -260,7 +249,7 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
                             card.imageUrl ? (
                               <img
                                 key={`${card.id}-${index}`}
-                                src={card.imageUrl}
+                                src={cardImageUrl(card.id)}
                                 alt={card.name}
                               />
                             ) : (
@@ -273,6 +262,7 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
                         <p className="favorite-deck-name">
                           {profile.favoriteDeck?.name}
                         </p>
+                        {profile.favoriteDeck && <button className="view-showcase-deck" type="button" onClick={() => navigate(`/players/${profile.id}/deck`)}>VIEW DECK</button>}
                       </div>
                     ) : (
                       <span>

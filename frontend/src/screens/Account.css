@@ -510,7 +510,8 @@
   letter-spacing: 0.08rem;
 }
 .account-form input,
-.account-form textarea {
+.account-form textarea,
+.account-form select {
   box-sizing: border-box;
   width: 100%;
   padding: 0.8rem 0.9rem;
@@ -523,10 +524,43 @@
 .account-form textarea {
   resize: vertical;
 }
+.account-form select {
+  appearance: auto;
+  cursor: pointer;
+}
 .account-form input:focus,
-.account-form textarea:focus {
+.account-form textarea:focus,
+.account-form select:focus {
   outline: 1px solid var(--red);
 }
+.showcase-card-picker {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.showcase-card-picker legend {
+  padding: 0 0.25rem;
+  color: var(--text-2);
+  font-size: 0.8rem;
+  letter-spacing: 0.08rem;
+}
+.account-form .showcase-card-picker label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+.account-form .showcase-card-picker input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+.showcase-card-picker p { margin: 0; color: var(--text-muted); }
+.view-showcase-deck { margin-top: 0.45rem; border: 1px solid var(--border); border-radius: 5px; padding: 0.35rem 0.5rem; color: var(--text-1); background: var(--bg-2); font: 0.7rem var(--font-display); cursor: pointer; }
+.view-showcase-deck:hover { border-color: var(--red); }
 .banner-picker {
   width: 100%;
   min-width: 0;

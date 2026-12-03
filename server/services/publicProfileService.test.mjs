@@ -87,6 +87,7 @@ test("public profiles expose only the allowed profile fields", async () => {
     statistics: { matchesPlayed: 2, wins: 1, losses: 1, winRate: 50 },
     favoriteCardId: null,
     favoriteDeck: null,
+    showcaseCardIds: [],
     avatar: null,
     banner: null,
     board: null,

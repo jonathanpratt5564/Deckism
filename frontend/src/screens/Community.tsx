@@ -15,6 +15,11 @@ type Player = {
 };
 
 type SocialData = { friends?: Player[]; outgoing?: Player[]; incoming?: Player[] };
+type CommunityDeck = {
+  id: string; ownerId: string; name: string; cards: { cardId: string; quantity: number }[];
+  apCardIds: string[]; publishedAt: string; author: string;
+};
+const COMMUNITY_PAGE_SIZE = 12;
 // Everyone you've played, once each, newest first. Clicking someone opens their profile.
 function RecentOpponents() {
   const navigate = useNavigate();
@@ -98,6 +103,48 @@ function Community() {
   const [showRequests, setShowRequests] = useState(false);
   const [socialError, setSocialError] = useState("");
   const [actingOn, setActingOn] = useState<string | null>(null);
+  const [communityDecks, setCommunityDecks] = useState<CommunityDeck[]>([]);
+  const [myCommunityDeckIds, setMyCommunityDeckIds] = useState<Set<string>>(new Set());
+  const [communityOffset, setCommunityOffset] = useState(0);
+  const [communityLoading, setCommunityLoading] = useState(true);
+  const [communityError, setCommunityError] = useState("");
+
+  async function loadCommunityDecks(offset = 0) {
+    setCommunityLoading(true);
+    setCommunityError("");
+    try {
+      const response = await apiFetch(`/community-decks?offset=${offset}&limit=${COMMUNITY_PAGE_SIZE}`);
+      const result = await response.json() as { decks?: CommunityDeck[] };
+      const next = result.decks ?? [];
+      setCommunityDecks((current) => offset === 0 ? next : [...current, ...next]);
+      setCommunityOffset(offset + next.length);
+    } catch (error) {
+      setCommunityError(error instanceof Error ? error.message : "Could not load community decks.");
+    } finally {
+      setCommunityLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadCommunityDecks();
+    apiFetch("/community-decks/mine")
+      .then((response) => response.json() as Promise<{ decks?: CommunityDeck[] }>)
+      .then((result) => setMyCommunityDeckIds(new Set((result.decks ?? []).map((deck) => deck.id))))
+      .catch(() => setMyCommunityDeckIds(new Set()));
+  }, []);
+
+  async function unpublishCommunityDeck(deck: CommunityDeck) {
+    setActingOn(deck.id);
+    try {
+      await apiFetch(`/community-decks/${deck.id}`, { method: "DELETE" });
+      setCommunityDecks((current) => current.filter((currentDeck) => currentDeck.id !== deck.id));
+      setMyCommunityDeckIds((current) => { const next = new Set(current); next.delete(deck.id); return next; });
+    } catch (error) {
+      setCommunityError(error instanceof Error ? error.message : "Could not remove published deck.");
+    } finally {
+      setActingOn(null);
+    }
+  }
 
   useEffect(() => {
     let isCurrent = true;
@@ -371,6 +418,24 @@ function Community() {
             </button>
           </aside>
         </div>
+        <section className="community-decks-section" aria-labelledby="community-decks-title">
+          <h2 id="community-decks-title">COMMUNITY DECKS</h2>
+          <p>Browse complete decks published by the Deckism community.</p>
+          {communityError && <p className="community-error" role="alert">{communityError}</p>}
+          {communityDecks.length === 0 && !communityLoading ? <p>No community decks have been published yet.</p> : (
+            <ul className="community-deck-list">
+              {communityDecks.map((deck) => (
+                <li key={deck.id}>
+                  <div><button type="button" className="community-deck-view" onClick={() => navigate(`/community-decks/${deck.id}/view`)}><strong>{deck.name}</strong><span>by {deck.author}</span><small>{deck.cards.reduce((total, card) => total + card.quantity, 0)} cards · Published {new Date(deck.publishedAt).toLocaleDateString()}</small></button></div>
+                  {myCommunityDeckIds.has(deck.id) && <button type="button" onClick={() => void unpublishCommunityDeck(deck)} disabled={actingOn === deck.id}>UNPUBLISH</button>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {communityLoading ? <p>Loading community decks...</p> : communityDecks.length > 0 && (
+            <button type="button" className="community-show-more" onClick={() => void loadCommunityDecks(communityOffset)}>SHOW MORE</button>
+          )}
+        </section>
       </div>
       {friendToRemove && (
         <div

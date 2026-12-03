@@ -53,7 +53,7 @@ export async function getProfile(userId) {
   //Get the user's profile, including the IDs of their selected cosmetics
   const { data: profile, error: profileError } = await supabaseAdmin
     .from("profiles")
-    .select("id, username, description, avatar_id, banner_id, favorite_card_id, favorite_deck_id, is_public, points_balance, ranked_points, ranked_games_played")
+    .select("id, username, description, avatar_id, banner_id, favorite_card_id, favorite_deck_id, showcase_card_ids, is_public, points_balance, ranked_points, ranked_games_played")
     .eq("id", userId)
     .single();
 
@@ -135,7 +135,7 @@ export async function getProfile(userId) {
   };
 }
 
-export async function updateProfile(userId, { username, description, avatarId, bannerId, favoriteCardId, favoriteDeckId, isPublic }) {
+export async function updateProfile(userId, { username, description, avatarId, bannerId, favoriteCardId, favoriteDeckId, showcaseCardIds, isPublic }) {
   //Trim text and enforce username rules 
   const cleanUsername = typeof username === "string" ? username.trim() : "";
   const cleanDescription = typeof description === "string" ? description.trim() : "";
@@ -163,10 +163,11 @@ export async function updateProfile(userId, { username, description, avatarId, b
     throw error;
   }
 
+  let featuredDeck = null;
   if (favoriteDeckId !== null && favoriteDeckId !== undefined) {
     const { data: deck, error: deckError } = await supabaseAdmin
       .from("decks")
-      .select("id")
+      .select("id, cards")
       .eq("id", favoriteDeckId)
       .eq("user_id", userId)
       .maybeSingle();
@@ -175,6 +176,23 @@ export async function updateProfile(userId, { username, description, avatarId, b
       const error = new Error("You can only feature one of your own decks.");
       error.status = 400;
       throw error;
+    }
+    featuredDeck = deck;
+  }
+
+  const selectedShowcaseCards = showcaseCardIds ?? [];
+  if (!Array.isArray(selectedShowcaseCards) || selectedShowcaseCards.length > 3 ||
+      selectedShowcaseCards.some((cardId) => typeof cardId !== "string") ||
+      new Set(selectedShowcaseCards).size !== selectedShowcaseCards.length) {
+    throw Object.assign(new Error("Choose up to three different showcase cards."), { status: 400 });
+  }
+  if (selectedShowcaseCards.length > 0) {
+    if (!featuredDeck) {
+      throw Object.assign(new Error("Choose a featured deck before selecting showcase cards."), { status: 400 });
+    }
+    const deckCardIds = new Set((featuredDeck.cards ?? []).map((entry) => entry.cardId));
+    if (selectedShowcaseCards.some((cardId) => !deckCardIds.has(cardId))) {
+      throw Object.assign(new Error("Showcase cards must come from your featured deck."), { status: 400 });
     }
   }
 
@@ -192,6 +210,7 @@ export async function updateProfile(userId, { username, description, avatarId, b
     banner_id: bannerId ?? null,
     favorite_card_id: favoriteCardId ?? null,
     favorite_deck_id: favoriteDeckId ?? null,
+    showcase_card_ids: selectedShowcaseCards,
   };
   if (typeof isPublic === "boolean") fields.is_public = isPublic;
 
@@ -199,7 +218,7 @@ export async function updateProfile(userId, { username, description, avatarId, b
     .from("profiles")
     .update(fields)
     .eq("id", userId)
-    .select("id, username, description, avatar_id, banner_id, favorite_card_id, favorite_deck_id, is_public")
+    .select("id, username, description, avatar_id, banner_id, favorite_card_id, favorite_deck_id, showcase_card_ids, is_public")
     .single();
 
   if (updateError) {

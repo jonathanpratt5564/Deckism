@@ -7,7 +7,7 @@ import { jjkBlueSukunaStarterDeck } from "../../../shared/src/starterDecks/jjkBl
 import { apiFetch } from "../lib/api";
 import DeckSelector from "./DeckSelector";
 
-vi.mock("../lib/api", () => ({ apiFetch: vi.fn() }));
+vi.mock("../lib/api", () => ({ apiFetch: vi.fn(), cardImageUrl: (id: string) => `/card-images/${id}` }));
 const request = vi.mocked(apiFetch);
 const complete = { ...jjkBlueSukunaStarterDeck, id: "complete", name: "Ready", isDraft: false, slot: 1, createdAt: "today" };
 const draft = { ...complete, id: "draft", name: "Unfinished", isDraft: true };

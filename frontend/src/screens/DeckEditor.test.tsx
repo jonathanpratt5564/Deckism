@@ -8,7 +8,7 @@ import type { SavedDeck } from "../../../shared/src/savedDeck";
 import { apiFetch } from "../lib/api";
 import DeckEditor from "./DeckEditor";
 
-vi.mock("../lib/api", () => ({ apiFetch: vi.fn() }));
+vi.mock("../lib/api", () => ({ apiFetch: vi.fn(), cardImageUrl: (id: string) => `/card-images/${id}` }));
 const fetchMock = vi.mocked(apiFetch);
 
 const deck: SavedDeck = {

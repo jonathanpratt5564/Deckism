@@ -169,6 +169,24 @@ function Decks() {
     }
   }
 
+  async function publishDeck(deck: SavedDeck) {
+    if (busy || getDeckStatus(deck) !== "Complete") return;
+    setActionId(deck.id);
+    setActionError("");
+    try {
+      await apiFetch("/community-decks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deckId: deck.id }),
+      });
+      setActionError(`${deck.name} was published to Community Decks.`);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "Could not publish deck.");
+    } finally {
+      setActionId(null);
+    }
+  }
+
   async function deleteDeck() {
     if (busy || !deleteTarget) return;
     const id = deleteTarget.id;
@@ -363,6 +381,13 @@ function Decks() {
                 onClick={() => void duplicateDeck(deck)}
               >
                 Duplicate
+              </button>
+              <button
+                disabled={busy || deleteTarget !== null || getDeckStatus(deck) !== "Complete"}
+                title={getDeckStatus(deck) === "Complete" ? "Publish this deck to the community" : "Only complete decks can be published"}
+                onClick={() => void publishDeck(deck)}
+              >
+                Publish
               </button>
               <button
                 disabled={busy || deleteTarget !== null}

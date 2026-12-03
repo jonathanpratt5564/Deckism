@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
-import { apiFetch } from "../lib/api";
+import { apiFetch, cardImageUrl } from "../lib/api";
 import type { Deck } from "../../../shared/src/deck";
 import { cards, cardsById } from "../../../shared/src/cards/index";
 import { RANK_TIERS } from "../../../shared/src/rankTiers";
@@ -51,6 +51,7 @@ type ProfileResponse = {
   availableBanners: AvatarCosmetic[];
   favorite_card_id: string | null;
   favorite_deck_id: string | null;
+  showcase_card_ids: string[];
   ranked_points: number | null;
   rank: {
     tier: number | null;
@@ -98,6 +99,8 @@ function Account() {
   const [favoriteDeckId, setFavoriteDeckId] = useState<string | null>(null);
   const [draftFavoriteCardId, setDraftFavoriteCardId] = useState("");
   const [draftFavoriteDeckId, setDraftFavoriteDeckId] = useState("");
+  const [showcaseCardIds, setShowcaseCardIds] = useState<string[]>([]);
+  const [draftShowcaseCardIds, setDraftShowcaseCardIds] = useState<string[]>([]);
   const favoriteCard = favoriteCardId ? cardsById[favoriteCardId] : undefined;
   const favoriteDeck = decks.find((deck) => deck.id === favoriteDeckId);
   const mostUsedDeck = statistics?.mostUsedDeckId
@@ -116,22 +119,13 @@ function Account() {
     rank?.tier && rank.tier < RANK_TIERS.length
       ? RANK_TIERS[rank.tier].name
       : null;
-  const featuredDeckCards = useMemo(() => {
-    if (!favoriteDeck) return [];
-    const copies = favoriteDeck.cards
-      .flatMap((entry) =>
-        Array.from({ length: entry.quantity }, () => entry.cardId),
-      )
-      .filter((cardId) => cardsById[cardId]);
-    for (let index = copies.length - 1; index > 0; index -= 1) {
-      const randomIndex = Math.floor(Math.random() * (index + 1));
-      [copies[index], copies[randomIndex]] = [
-        copies[randomIndex],
-        copies[index],
-      ];
-    }
-    return copies.slice(0, 3).map((cardId) => cardsById[cardId]);
-  }, [favoriteDeck]);
+  const featuredDeckCards = useMemo(
+    () => showcaseCardIds.map((cardId) => cardsById[cardId]).filter(Boolean),
+    [showcaseCardIds],
+  );
+  const draftFeaturedDeck = decks.find((deck) => deck.id === draftFavoriteDeckId);
+  const draftDeckCardIds = [...new Set(draftFeaturedDeck?.cards.map((entry) => entry.cardId) ?? [])]
+    .filter((cardId) => cardsById[cardId]);
 
   useEffect(() => {
     let isCurrent = true;
@@ -170,6 +164,8 @@ function Account() {
         setFavoriteDeckId(profile.favorite_deck_id ?? null);
         setDraftFavoriteCardId(profile.favorite_card_id ?? "");
         setDraftFavoriteDeckId(profile.favorite_deck_id ?? "");
+        setShowcaseCardIds(profile.showcase_card_ids ?? []);
+        setDraftShowcaseCardIds(profile.showcase_card_ids ?? []);
       } catch (error) {
         console.error("Could not load account profile:", error);
       } finally {
@@ -267,6 +263,7 @@ function Account() {
           bannerId: selectedBanner?.id ?? null,
           favoriteCardId: draftFavoriteCardId || null,
           favoriteDeckId: draftFavoriteDeckId || null,
+          showcaseCardIds: draftShowcaseCardIds,
           isPublic: isProfilePublic,
         }),
       });
@@ -280,6 +277,7 @@ function Account() {
       setSavedBanner(selectedBanner);
       setFavoriteCardId(draftFavoriteCardId || null);
       setFavoriteDeckId(draftFavoriteDeckId || null);
+      setShowcaseCardIds(draftShowcaseCardIds);
       setIsEditing(false);
     } catch (error) {
       setSaveError(
@@ -299,6 +297,7 @@ function Account() {
     setSelectedBanner(savedBanner);
     setDraftFavoriteCardId(favoriteCardId ?? "");
     setDraftFavoriteDeckId(favoriteDeckId ?? "");
+    setDraftShowcaseCardIds(showcaseCardIds);
     setIsEditing(false);
   }
 
@@ -325,6 +324,7 @@ function Account() {
           bannerId: savedBanner?.id ?? null,
           favoriteCardId,
           favoriteDeckId,
+          showcaseCardIds,
           isPublic: nextVisibility,
         }),
       });
@@ -578,7 +578,10 @@ function Account() {
                   id="favorite-deck"
                   value={draftFavoriteDeckId}
                   onChange={(event) =>
-                    setDraftFavoriteDeckId(event.target.value)
+                    {
+                      setDraftFavoriteDeckId(event.target.value);
+                      setDraftShowcaseCardIds([]);
+                    }
                   }
                 >
                   <option value="">No favorite deck</option>
@@ -588,6 +591,32 @@ function Account() {
                     </option>
                   ))}
                 </select>
+                <fieldset className="showcase-card-picker" disabled={!draftFeaturedDeck}>
+                  <legend>SHOWCASE CARDS (UP TO 3)</legend>
+                  {!draftFeaturedDeck ? (
+                    <p>Choose a featured deck first.</p>
+                  ) : draftDeckCardIds.length === 0 ? (
+                    <p>This deck has no cards to showcase.</p>
+                  ) : (
+                    draftDeckCardIds.map((cardId) => {
+                      const card = cardsById[cardId];
+                      const selected = draftShowcaseCardIds.includes(cardId);
+                      return (
+                        <label key={cardId}>
+                          <input
+                            type="checkbox"
+                            checked={selected}
+                            disabled={!selected && draftShowcaseCardIds.length >= 3}
+                            onChange={() => setDraftShowcaseCardIds((current) =>
+                              selected ? current.filter((id) => id !== cardId) : [...current, cardId],
+                            )}
+                          />
+                          {card.name}
+                        </label>
+                      );
+                    })
+                  )}
+                </fieldset>
                 {saveError && <p className="account-error">{saveError}</p>}
                 <div className="account-form-actions">
                   <button
@@ -629,7 +658,7 @@ function Account() {
               >
                 {favoriteCard?.imageUrl ? (
                   <div className="favorite-card-content">
-                    <img src={favoriteCard.imageUrl} alt={favoriteCard.name} />
+                    <img src={cardImageUrl(favoriteCard.id)} alt={favoriteCard.name} />
                     <p className="favorite-card-name">{favoriteCard.name}</p>
                   </div>
                 ) : (
@@ -653,7 +682,7 @@ function Account() {
                         card.imageUrl ? (
                           <img
                             key={`${card.id}-${index}`}
-                            src={card.imageUrl}
+                            src={cardImageUrl(card.id)}
                             alt={card.name}
                           />
                         ) : (
@@ -662,6 +691,7 @@ function Account() {
                       )}
                     </div>
                     <p className="favorite-deck-name">{favoriteDeck?.name}</p>
+                    {favoriteDeck && <button className="view-showcase-deck" type="button" onClick={() => navigate(`/decks/${favoriteDeck.id}/view`)}>VIEW DECK</button>}
                   </div>
                 ) : (
                   (favoriteDeck?.name ?? "No favorite deck")

@@ -19,7 +19,9 @@ import { createCosmeticService } from "./services/cosmeticService.js";
 import { createGachaService } from "./services/gachaService.js";
 import { createPublicProfileService } from "./services/publicProfileService.js";
 import { createFriendService } from "./services/friendService.js";
+import { createCommunityDeckService } from "./services/communityDeckService.js";
 import { createGuestAccountCleanup } from "./services/guestAccountCleanup.js";
+import { cardsById } from "../shared/src/cards/index.ts";
 
 const app = express();
 const deckService = createDeckService(supabaseAdmin);
@@ -33,6 +35,7 @@ const publicProfileService = createPublicProfileService(supabaseAdmin, {
 const friendService = createFriendService(supabaseAdmin, {
   isOnline: (userId) => (onlineUserSocketCounts.get(userId) ?? 0) > 0,
 });
+const communityDeckService = createCommunityDeckService(supabaseAdmin, deckService);
 const guestSocketCounts = new Map();
 const guestAccountCleanup = createGuestAccountCleanup(supabaseAdmin, {
   isOnline: (userId) => (guestSocketCounts.get(userId) ?? 0) > 0,
@@ -141,6 +144,27 @@ const io = new Server(server, {
 
 app.get("/api/health", (_req, res) => {
   res.status(200).json({ status: "ok" });
+});
+
+// Union Arena sends Cross-Origin-Resource-Policy: same-site, which prevents
+// its otherwise public artwork from being used in an <img> on this app. Relay
+// only known catalog IDs rather than accepting arbitrary remote URLs.
+app.get("/card-images/:cardId", async (req, res) => {
+  const card = cardsById[req.params.cardId];
+  if (!card?.imageUrl) return res.sendStatus(404);
+  try {
+    const upstream = await fetch(card.imageUrl);
+    if (!upstream.ok) return res.sendStatus(502);
+    const contentType = upstream.headers.get("content-type") ?? "image/png";
+    if (!contentType.startsWith("image/")) return res.sendStatus(502);
+    const body = Buffer.from(await upstream.arrayBuffer());
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    res.send(body);
+  } catch (error) {
+    console.error("Could not relay card image:", error);
+    res.sendStatus(502);
+  }
 });
 
 app.get("/me", requireAuth, (req, res) => {
@@ -338,6 +362,44 @@ app.delete("/friends/:userId", requireAuth, async (req, res) => {
     res.status(204).end();
   } catch (error) {
     sendError(res, error, "Could not remove friend.");
+  }
+});
+
+app.get("/community-decks", requireAuth, async (req, res) => {
+  try {
+    res.json({ decks: await communityDeckService.list(req.query) });
+  } catch (error) {
+    sendError(res, error, "Could not load community decks.");
+  }
+});
+app.get("/community-decks/mine", requireAuth, async (req, res) => {
+  try {
+    res.json({ decks: await communityDeckService.listMine(req.user.id, req.query) });
+  } catch (error) {
+    sendError(res, error, "Could not load your published decks.");
+  }
+});
+app.get("/community-decks/:id", requireAuth, async (req, res) => {
+  try {
+    res.json({ deck: await communityDeckService.get(req.params.id) });
+  } catch (error) {
+    sendError(res, error, "Could not load community deck.");
+  }
+});
+app.post("/community-decks", requireAuth, async (req, res) => {
+  try {
+    const deck = await communityDeckService.publish(req.user.id, req.body?.deckId);
+    res.status(201).json({ deck });
+  } catch (error) {
+    sendError(res, error, "Could not publish deck.");
+  }
+});
+app.delete("/community-decks/:id", requireAuth, async (req, res) => {
+  try {
+    await communityDeckService.unpublish(req.user.id, req.params.id);
+    res.sendStatus(204);
+  } catch (error) {
+    sendError(res, error, "Could not remove published deck.");
   }
 });
 

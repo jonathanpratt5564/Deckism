@@ -15,7 +15,7 @@ import { apiFetch } from "../lib/api";
 import { useDeckHistory } from "../lib/useDeckHistory";
 import DeckEditor from "./DeckEditor";
 
-vi.mock("../lib/api", () => ({ apiFetch: vi.fn() }));
+vi.mock("../lib/api", () => ({ apiFetch: vi.fn(), cardImageUrl: (id: string) => `/card-images/${id}` }));
 // Keep real deck controls, previews, validation, and analytics. Limit the unrelated
 // catalog to a few real cards so history tests do not render the entire library.
 vi.mock("../components/CardBrowser", () => ({
