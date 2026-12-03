@@ -418,7 +418,7 @@ app.get("/users/:userId/profile", requireAuth, async (req, res) => {
 });
 app.get("/leaderboard/ranked", requireAuth, async (_req, res) => {
   try {
-    res.json({ players: await publicProfileService.getRankedLeaderboard() });
+    res.json(await publicProfileService.getRankedLeaderboard(_req.user.id, _req.query));
   } catch (error) {
     sendError(res, error, "Could not load ranked leaderboard.");
   }

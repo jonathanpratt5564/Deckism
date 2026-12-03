@@ -9,6 +9,7 @@
 .deck-editor button { border: 1px solid var(--border); border-radius: 6px; padding: 9px 13px; color: var(--text-1); background: var(--bg-2); cursor: pointer; }
 .deck-editor button:hover:not(:disabled) { border-color: var(--red); }
 .deck-editor button:disabled { opacity: .48; cursor: default; }
+.deck-editor-header > button { justify-self: start; }
 .deck-editor-header > button, .deck-leave-dialog button:first-child { background: var(--red); border-color: var(--red); }
 .deck-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
 .deck-metrics > div { background: var(--bg-1); border: 1px solid var(--border); border-radius: 8px; padding: 16px; display: grid; gap: 8px; }

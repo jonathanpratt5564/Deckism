@@ -215,7 +215,7 @@ test("player search returns public matching players with online status", async (
   assert.deepEqual(calls, [{ pattern: "%card%" }]);
 });
 
-test("ranked leaderboard returns the top 100 public fields without exposing hidden MMR", async () => {
+test("ranked leaderboard pages public fields without exposing hidden MMR", async () => {
   const filters = [];
   const orders = [];
   let selectedColumns = "";
@@ -268,8 +268,8 @@ test("ranked leaderboard returns the top 100 public fields without exposing hidd
     },
   };
 
-  const players =
-    await createPublicProfileService(database).getRankedLeaderboard();
+  const result =
+    await createPublicProfileService(database).getRankedLeaderboard("11111111-1111-1111-1111-111111111111", { limit: 1 });
 
   assert.deepEqual(filters, [
     ["gte", "ranked_games_played", 5],
@@ -279,9 +279,9 @@ test("ranked leaderboard returns the top 100 public fields without exposing hidd
     orders.map(([column]) => column),
     ["ranked_points", "hidden_mmr", "id"],
   );
-  assert.equal(limitCount, 100);
+  assert.equal(limitCount, 1000);
   assert.match(selectedColumns, /hidden_mmr/);
-  assert.deepEqual(players, [
+  assert.deepEqual(result.players, [
     {
       place: 1,
       id: "11111111-1111-1111-1111-111111111111",
@@ -292,7 +292,33 @@ test("ranked leaderboard returns the top 100 public fields without exposing hidd
       tierImageUrl: "https://assets.test/rank/master.svg",
     },
   ]);
-  assert.doesNotMatch(JSON.stringify(players), /hidden_mmr|1234\.5/);
+  assert.equal(result.total, 1);
+  assert.deepEqual(result.viewer?.nearby.map((player) => player.place), [1]);
+  assert.doesNotMatch(JSON.stringify(result), /hidden_mmr|1234\.5/);
+});
+
+test("ranked leaderboard returns a player's position and two neighbors on each side", async () => {
+  const viewerId = "00000000-0000-0000-0000-000000000070";
+  const rows = Array.from({ length: 75 }, (_, index) => ({
+    id: index === 69 ? viewerId : `00000000-0000-0000-0000-${String(index + 1).padStart(12, "0")}`,
+    username: `Player${index + 1}`,
+    ranked_points: 2000 - index * 10,
+    ranked_games_played: 5,
+    hidden_mmr: 1000 - index,
+  }));
+  const query = {
+    gte() { return this; }, gt() { return this; }, order() { return this; },
+    limit: async () => ({ data: rows, error: null }),
+  };
+  const database = {
+    from: () => ({ select: () => query }),
+    storage: { from: () => ({ getPublicUrl: () => ({ data: { publicUrl: "" } }) }) },
+  };
+  const result = await createPublicProfileService(database).getRankedLeaderboard(viewerId, { offset: 25, limit: 5 });
+  assert.deepEqual(result.players.map((player) => player.place), [26, 27, 28, 29, 30]);
+  assert.equal(result.viewer?.place, 70);
+  assert.deepEqual(result.viewer?.nearby.map((player) => player.place), [68, 69, 70, 71, 72]);
+  assert.doesNotMatch(JSON.stringify(result), /hidden_mmr/);
 });
 // A tiny fake database for match history: every query records its filters and
 // returns rows from `tables` that match them.
