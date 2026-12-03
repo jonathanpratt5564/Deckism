@@ -8,14 +8,14 @@
 }
 
 .card-browser .card-controls {
-  margin: 24px 0;
+  margin: 1.25rem 0;
 }
 
 .card-browser .filter-panel {
-  margin-bottom: 24px;
-  padding: 16px;
+  margin-bottom: 1.25rem;
+  padding: 1rem 1.25rem;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--r-lg);
   background: var(--bg-1);
 }
 
@@ -23,10 +23,11 @@
 .card-browser .card-controls label,
 .card-browser .filter-group {
   display: grid;
-  gap: 10px;
+  gap: 0.4rem;
   margin: 0;
-  color: var(--text-1);
-  font-size: 1rem;
+  color: var(--text-2);
+  font: 500 var(--fs-xs)/1.2 var(--font-display);
+  letter-spacing: var(--track-caps);
 }
 
 .card-browser .filter-group {
@@ -35,34 +36,15 @@
 }
 
 .card-browser .filter-group legend {
-  margin-bottom: 4px;
-  color: var(--text-1);
+  margin-bottom: 0.4rem;
+  color: var(--text-2);
 }
 
-/* Shared form controls */
+/* Form controls come from the global base; only sizing here. */
 .card-browser .card-controls select,
 .card-browser .card-controls input,
-.card-browser .card-controls button,
-.card-browser .filter-panel select,
-.card-browser .filter-panel button {
-  min-height: 40px;
-  padding: 8px 12px;
-  color: var(--text-1);
-  background: var(--bg-1);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-.card-browser .card-controls select,
-.card-browser .card-controls button,
-.card-browser .filter-panel select,
-.card-browser .filter-panel button {
-  cursor: pointer;
-}
-
-.card-browser .card-controls select option {
-  color: var(--text-1);
-  background: var(--bg-1);
+.card-browser .filter-panel select {
+  min-height: 2.5rem;
 }
 
 .card-browser .card-controls input[type="search"] {
@@ -78,13 +60,16 @@
 }
 
 .card-browser .filter-panel .filter-pill {
-  min-height: 36px;
-  padding: 6px 12px;
-  border-radius: 999px;
+  min-height: 2.1rem;
+  padding: 0.3rem 0.8rem;
+  font-size: var(--fs-xs);
 }
 
 .card-browser .filter-panel .filter-pill[aria-pressed="true"] {
-  border: 2px solid white;
+  border-color: var(--text-1);
+}
+.card-browser .filter-panel .color-pill[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--bg-1), 0 0 0 4px var(--text-1);
 }
 
 .card-browser .filter-panel .number-filter .filter-pill,
@@ -94,10 +79,11 @@
   min-width: 36px;
   min-height: 36px;
   padding: 0;
-  border-radius: 50%;
+  border-radius: 50%; corner-shape: round;
 }
 
-.card-browser .filter-panel .color-pill {
+.card-browser .filter-panel .color-pill,
+.card-browser .filter-panel .color-pill:hover:not(:disabled) {
   background: var(--pill-color);
   color: #111;
 }
@@ -116,28 +102,27 @@
 /* Card grid */
 .card-browser .cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.9rem;
 }
 
 .card-browser .sort-control {
   display: grid;
-  gap: 10px;
-  color: var(--text-1);
+  gap: 0.4rem;
 }
 
 .card-browser .sort-control-box {
   display: flex;
-  min-height: 40px;
+  min-height: 2.5rem;
   overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  background: var(--bg-0);
 }
 
 .card-browser .sort-control-box select,
 .card-browser .sort-control-box button {
-  min-height: 40px;
+  min-height: 2.5rem;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -149,9 +134,9 @@
 }
 
 .card-browser .sort-control-box button {
-  min-width: 40px;
-  padding: 8px;
-  border-left: 1px solid var(--border);
+  min-width: 2.5rem;
+  padding: 0.5rem;
+  border-left: 1px solid var(--border-strong);
   color: var(--text-1);
   cursor: pointer;
 }
@@ -177,11 +162,11 @@
   left: 6px;
   bottom: 6px;
   padding: 2px 7px;
-  border: 1px solid #d9aa4d;
-  border-radius: 4px;
-  color: #f2bc57;
-  background: rgba(10, 10, 12, 0.85);
-  font-size: 0.7rem;
+  border: 1px solid var(--caution);
+  border-radius: var(--r-sm);
+  color: var(--caution);
+  background: rgba(14, 12, 13, 0.88);
+  font-size: var(--fs-2xs);
   letter-spacing: 0.03em;
   pointer-events: none;
 }

@@ -217,7 +217,7 @@ export default function MatchSummary({ viewerId }: { viewerId?: string }) {
       type="button"
       onClick={() => navigate(backTo)}
     >
-      ‹ BACK TO MATCH HISTORY
+      BACK TO MATCH HISTORY
     </button>
   );
   if (current?.error) {

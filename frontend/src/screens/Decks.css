@@ -1,17 +1,158 @@
-.decks-screen { max-width: 1400px; margin: 0 auto; padding: 40px 24px; }
-.decks-screen a { color: var(--text-1); }
-.decks-screen h1 { margin: 24px 0 12px; font-family: var(--font-display); }
-.decks-screen p { color: var(--text-2); }
-.deck-create-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 28px 0; }
-.deck-create-form input { flex: 1; min-width: 160px; padding: 12px; background: var(--bg-1); color: var(--text-1); border: 1px solid var(--border); border-radius: 6px; }
-.decks-screen button { padding: 12px 18px; background: var(--red); color: white; border: 0; border-radius: 6px; cursor: pointer; }
-.decks-screen button:disabled { opacity: .5; cursor: default; }
-.deck-views { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
-.deck-views button[aria-pressed="false"] { background: var(--bg-1); color: var(--text-1); }
-.decks-screen .deck-favorite { color: var(--text-1); }
-.deck-list > li > button { margin: 0 8px 8px 0; }
-.deck-create-form [role="alert"] { flex-basis: 100%; color: var(--red-hover); }
-.deck-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-.deck-list li { padding: 24px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-1); overflow-wrap: anywhere; }
-.deck-list h2 { margin-bottom: 12px; }
-.deck-edit-link { display: inline-block; padding: 10px 16px; margin: 0 8px 8px 0; background: var(--red); color: white !important; border-radius: 6px; text-decoration: none; }
+.decks-screen {
+  width: min(var(--page-max), 100%);
+  margin: 0 auto;
+  padding: 4.5rem var(--page-pad) 4rem;
+}
+
+.decks-screen h1 {
+  margin-bottom: 0.4rem;
+  font: 700 var(--fs-3xl)/1 var(--font-display);
+  letter-spacing: 0.04em;
+}
+
+.decks-screen > p {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.decks-screen [role="status"] {
+  margin: 0.5rem 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.decks-screen [role="alert"] {
+  color: var(--red-text);
+  font-size: var(--fs-sm);
+}
+
+/* New deck */
+.deck-create-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1.5rem 0 1rem;
+}
+.deck-create-form label {
+  font: 500 var(--fs-xs)/1.2 var(--font-display);
+  letter-spacing: var(--track-caps);
+}
+.deck-create-form input {
+  flex: 1;
+  min-width: 12rem;
+}
+.deck-create-form [role="alert"] {
+  flex-basis: 100%;
+}
+
+/* Active / Favorited / Archived */
+.deck-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0 0 1.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.deck-views button {
+  background: transparent;
+  color: var(--text-2);
+}
+.deck-views button[aria-pressed="true"] {
+  color: var(--text-1);
+}
+
+/* Delete confirmation */
+.decks-screen [role="alertdialog"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--red);
+  border-radius: var(--r-lg);
+  background: var(--red-wash);
+}
+.decks-screen [role="alertdialog"] h2 {
+  flex-basis: 100%;
+  font-size: var(--fs-lg);
+}
+.decks-screen [role="alertdialog"] p {
+  flex-basis: 100%;
+  margin-bottom: 0.35rem;
+  color: var(--text-2);
+}
+
+/* Deck cards */
+.deck-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 1.25rem;
+  list-style: none;
+}
+
+.deck-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 0.4rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-1);
+  overflow-wrap: anywhere;
+}
+
+.deck-list > li > h2 {
+  flex-basis: 100%;
+  font: 600 var(--fs-xl)/1.15 var(--font-display);
+}
+
+.deck-list > li > p {
+  flex-basis: 100%;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.deck-list > li > p:last-of-type {
+  margin-bottom: 0.6rem;
+}
+
+.decks-screen .deck-favorite {
+  color: var(--gold);
+}
+
+.deck-list > li > button {
+  min-height: 2rem;
+  padding: 0.35rem 0.7rem;
+  font-size: var(--fs-xs);
+}
+
+.deck-edit-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0.35rem 1.1rem;
+  border-radius: var(--r-sm);
+  font: 600 var(--fs-sm)/1 var(--font-display);
+  letter-spacing: var(--track-caps);
+  text-decoration: none;
+}
+
+/* Rename form inside a deck card */
+.deck-list .deck-create-form {
+  flex-basis: 100%;
+  margin: 0.25rem 0;
+}
+
+/* Built-in starter deck: marked as fixed with a red edge. */
+.deck-list[aria-label="Built-in decks"] > li {
+  box-shadow: inset 3px 0 0 var(--red);
+}
+
+/* Analytics spans the whole deck card. */
+.deck-list > li > .deck-analytics {
+  flex-basis: 100%;
+  margin-top: 0.5rem;
+}

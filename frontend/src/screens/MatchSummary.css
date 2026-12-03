@@ -2,28 +2,16 @@
 .match-summary {
   width: min(960px, 100%);
 }
-.summary-back {
-  justify-self: start;
-  padding: 0.5rem 0.9rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text-2);
-  background: transparent;
-  font: 0.72rem var(--font-display);
-  letter-spacing: 0.08rem;
-  cursor: pointer;
+.summary-error .summary-back {
+  position: static;
 }
 .summary-share-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .6rem 0; }
-.summary-share-actions button { padding: .4rem .65rem; color: var(--text-1); background: var(--bg-2); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
-.summary-share-actions span { align-self: center; color: var(--text-2); font-size: .75rem; }
-.summary-match-log { margin: 1rem 0; padding: .8rem 1rem; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-2); }
-.summary-match-log h2 { margin: 0 0 .4rem; }
+.summary-share-actions button { min-height: 2rem; padding: 0.35rem 0.75rem; font-size: var(--fs-xs); }
+.summary-share-actions span { align-self: center; color: var(--text-2); font-size: var(--fs-xs); }
+.summary-match-log { margin: 1rem 0; padding: .8rem 1rem; border: 1px solid var(--border); border-radius: var(--r); background: var(--bg-2); }
+.summary-match-log h2 { margin: 0 0 0.5rem; font: 600 var(--fs-sm)/1.2 var(--font-display); letter-spacing: var(--track-caps); }
 .summary-match-log p, .summary-match-log ol { color: var(--text-2); font-size: .82rem; line-height: 1.5; }
 .summary-match-log ol { max-height: 18rem; overflow: auto; }
-.summary-back:hover {
-  border-color: var(--red);
-  color: #fff;
-}
 .summary-loading {
   color: var(--text-2);
   font: 1rem/1 var(--font-display);
@@ -36,7 +24,7 @@
   gap: 0.75rem;
   padding: 2rem 1.25rem;
   border: 1px solid var(--red);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   background: var(--bg-1);
   text-align: center;
 }
@@ -59,24 +47,24 @@
   box-sizing: border-box;
   padding: 1.1rem 1.25rem;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   background: var(--bg-1);
 }
 .summary-kicker {
-  color: var(--red);
-  font: 0.7rem var(--font-display);
-  letter-spacing: 0.2rem;
+  color: var(--text-3);
+  font: 500 var(--fs-xs)/1.2 var(--font-display);
+  letter-spacing: var(--track-caps);
 }
 .summary-outcome h1 {
   margin: 0.25rem 0 0.2rem;
-  font: 700 clamp(1.8rem, 6vw, 2.4rem) var(--font-display);
-  letter-spacing: 0.3rem;
+  font: 700 var(--fs-3xl)/1 var(--font-display);
+  letter-spacing: 0.08em;
 }
 .summary-outcome h1.win {
-  color: #7adf9b;
+  color: var(--win);
 }
 .summary-outcome h1.loss {
-  color: var(--red-hover);
+  color: var(--red-text);
 }
 .summary-ending {
   margin: 0 0 1rem;
@@ -91,16 +79,15 @@
 }
 .summary-facts dt,
 .summary-stats dt {
-  color: var(--text-2);
-  font-size: 0.62rem;
-  letter-spacing: 0.08rem;
+  color: var(--text-3);
+  font: 500 var(--fs-2xs)/1.25 var(--font-display);
+  letter-spacing: var(--track-caps);
 }
 .summary-facts dd,
 .summary-stats dd {
   margin: 0.3rem 0 0;
   color: var(--text-1);
-  font: 1.05rem/1.1 var(--font-display);
-  letter-spacing: 0.04rem;
+  font: 600 var(--fs-lg)/1.1 var(--font-display);
 }
 /* ---------- Players ---------- */
 .summary-players {
@@ -109,10 +96,10 @@
   gap: 1rem;
 }
 .summary-player.win {
-  border-color: rgba(122, 223, 155, 0.4);
+  box-shadow: inset 3px 0 0 var(--win);
 }
 .summary-player.loss {
-  border-color: rgba(225, 29, 42, 0.4);
+  box-shadow: inset 3px 0 0 var(--red);
 }
 .summary-player-header {
   display: flex;
@@ -125,7 +112,7 @@
   height: 48px;
   flex-shrink: 0;
   border: 1px solid var(--border);
-  border-radius: 50%;
+  border-radius: 50%; corner-shape: round;
   object-fit: cover;
   background: var(--bg-2);
 }
@@ -150,6 +137,8 @@
 }
 .summary-profile-link {
   justify-self: start;
+  display: block;
+  min-height: 0;
   max-width: 100%;
   padding: 0;
   border: 0;
@@ -158,12 +147,14 @@
   font: inherit;
   text-align: left;
   text-decoration: underline;
-  text-decoration-color: rgba(255, 255, 255, 0.25);
+  text-decoration-color: var(--border-strong);
   text-underline-offset: 3px;
   cursor: pointer;
 }
-.summary-profile-link:hover {
-  color: #fff;
+.summary-profile-link:hover:not(:disabled) {
+  border: 0;
+  background: none;
+  color: var(--text-1);
   text-decoration-color: var(--red);
 }
 .summary-player-name .match-result {
@@ -175,10 +166,10 @@
   color: var(--text-2);
 }
 .summary-points.up {
-  color: #7adf9b;
+  color: var(--win);
 }
 .summary-points.down {
-  color: var(--red-hover);
+  color: var(--red-text);
 }
 .summary-missing {
   margin: 0;
@@ -192,9 +183,9 @@
 }
 .summary-decks h2 {
   margin: 0;
-  color: var(--text-2);
-  font: 1rem/1 var(--font-display);
-  letter-spacing: 0.12rem;
+  color: var(--text-1);
+  font: 600 var(--fs-sm)/1.2 var(--font-display);
+  letter-spacing: var(--track-caps);
 }
 .summary-deck h3 {
   display: flex;
@@ -207,7 +198,7 @@
 }
 .summary-deck-name {
   color: var(--text-2);
-  font: 0.78rem var(--font-body, inherit);
+  font: 0.78rem var(--font-body);
   letter-spacing: 0.02rem;
 }
 .summary-deck h4 {
@@ -236,9 +227,9 @@
   right: 4px;
   bottom: 4px;
   padding: 0.05rem 0.35rem;
-  border-radius: 4px;
+  border-radius: var(--r-sm);
   color: #fff;
-  background: rgba(10, 10, 12, 0.85);
+  background: rgba(14, 12, 13, 0.88);
   font: 700 0.72rem var(--font-display);
 }
 @media (max-width: 600px) {

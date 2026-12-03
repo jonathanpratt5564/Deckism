@@ -732,15 +732,15 @@ function Account() {
             </div>
             <div>
               <dt>WINS</dt>
-              <dd>{statistics?.wins ?? "â€”"}</dd>
+              <dd>{statistics?.wins ?? "—"}</dd>
             </div>
             <div>
               <dt>LOSSES</dt>
-              <dd>{statistics?.losses ?? "â€”"}</dd>
+              <dd>{statistics?.losses ?? "—"}</dd>
             </div>
             <div>
               <dt>MOST USED DECK</dt>
-              <dd>{statistics ? mostUsedDeck : "â€”"}</dd>
+              <dd>{statistics ? mostUsedDeck : "—"}</dd>
             </div>
           </dl>
         </section>

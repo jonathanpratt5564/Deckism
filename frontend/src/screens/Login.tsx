@@ -125,14 +125,14 @@ function Login() {
                     type="email"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    placeholder="Email"
+                    placeholder="Email" aria-label="Email"
                 />
 
                 <input
                     type="password"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
-                    placeholder="Password"
+                    placeholder="Password" aria-label="Password"
                 />
 
                 <button className="forgot-password-link" type="button" onClick={() => void handlePasswordReset()} disabled={loading || resetRequested}>

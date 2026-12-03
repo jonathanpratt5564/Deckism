@@ -28,14 +28,14 @@ export default function DeckViewer({ source }: { source: "community" | "profile"
   }, [id, source]);
 
   if (loading) return <main className="deck-editor"><p role="status">Loading deck…</p></main>;
-  if (error || !deck) return <main className="deck-editor"><Link to="/community">← Community</Link><p role="alert">{error || "Deck not found."}</p></main>;
+  if (error || !deck) return <main className="deck-editor"><Link className="back-link" to="/community">← Community</Link><p role="alert">{error || "Deck not found."}</p></main>;
   const mainCount = deck.cards.reduce((total, entry) => total + entry.quantity, 0);
   const preview = (cardId: string, quantity?: number) => {
     const card = cardsById[cardId];
     return <CardPreview key={cardId} card={card ?? { id: cardId, name: cardId, color: null, type: "Card" }}>{quantity !== undefined && <output>{quantity} copies</output>}</CardPreview>;
   };
   return <main className="deck-editor deck-viewer">
-    <header className="deck-editor-header"><button type="button" onClick={() => navigate(-1)}>← Back</button><div><p>READ-ONLY DECK{deck.author ? ` · ${deck.author}` : ""}</p><h1>{deck.name}</h1></div></header>
+    <header className="deck-editor-header"><button className="back-link" type="button" onClick={() => navigate(-1)}>← Back</button><div><p>READ-ONLY DECK{deck.author ? ` · ${deck.author}` : ""}</p><h1>{deck.name}</h1></div></header>
     <section className="deck-metrics" aria-label="Deck metrics"><div><span>Main deck</span><strong>{mainCount}</strong></div><div><span>Unique cards</span><strong>{deck.cards.length}</strong></div><div><span>AP cards</span><strong>{deck.apCardIds.length}</strong></div></section>
     <section className="deck-card-section"><h2>Cards in this deck</h2><ul className="deck-card-list">{deck.cards.map((entry) => preview(entry.cardId, entry.quantity))}</ul></section>
     {deck.apCardIds.length > 0 && <section className="deck-card-section deck-ap-section"><h2>AP cards</h2><ul className="deck-ap-list">{deck.apCardIds.map((cardId) => preview(cardId))}</ul></section>}

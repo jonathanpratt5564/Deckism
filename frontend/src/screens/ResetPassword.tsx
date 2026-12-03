@@ -59,8 +59,8 @@ function ResetPassword() {
         </>
       ) : hasRecoverySession ? (
         <form onSubmit={submit} noValidate>
-          <input type="password" autoComplete="new-password" placeholder="New password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} />
-          <input type="password" autoComplete="new-password" placeholder="Confirm new password" minLength={8} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
+          <input type="password" autoComplete="new-password" placeholder="New password" aria-label="New password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} />
+          <input type="password" autoComplete="new-password" placeholder="Confirm new password" aria-label="Confirm new password" minLength={8} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
           {error && <p className="error">{error}</p>}
           {success && <p className="success">{success}</p>}
           <button className="login-btn" type="submit" disabled={saving}>{saving ? "Updating..." : "Change password"}</button>

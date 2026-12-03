@@ -54,7 +54,6 @@ function Leaderboard() {
       <section className="ranked-leaderboard-card" aria-labelledby="ranked-leaderboard-title">
         <header className="ranked-leaderboard-heading">
           <div>
-            <span className="ranked-leaderboard-kicker">RANKED LADDER</span>
             <h1 id="ranked-leaderboard-title">RANKED LEADERBOARD</h1>
           </div>
           <button className="ranked-leaderboard-back" type="button" onClick={() => navigate(-1)}>

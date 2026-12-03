@@ -191,7 +191,7 @@ function DeckEditor() {
   if (loadError || !deck) {
     return (
       <main className="deck-editor">
-        <Link to="/decks">← Your decks</Link>
+        <Link className="back-link" to="/decks">← Your decks</Link>
         <p role="alert">{loadError || "Deck not found."}</p>
         <button type="button" onClick={() => navigate("/decks")}>
           Back to decks
@@ -203,7 +203,7 @@ function DeckEditor() {
   return (
     <main className="deck-editor">
       <header className="deck-editor-header">
-        <Link to="/decks">← Your decks</Link>
+        <Link className="back-link" to="/decks">← Your decks</Link>
         <div>
           <p>Deck editor · Slot {deck.slot}</p>
           <h1>{deck.name}</h1>

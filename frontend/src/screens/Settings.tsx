@@ -99,7 +99,6 @@ function Settings() {
     <main className="settings-screen">
       <div className="settings-content">
         <header className="settings-heading">
-          <p>ACCOUNT</p>
           <h1>SETTINGS</h1>
           <span>Manage your sign-in details, sound and gameplay.</span>
         </header>

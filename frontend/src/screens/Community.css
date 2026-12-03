@@ -7,47 +7,44 @@
 .community-search {
   box-sizing: border-box;
   width: 100%;
-  padding: 2rem;
+  padding: 1.5rem;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   background: var(--bg-1);
 }
-.community-search h1,
+.community-search h1 {
+  margin: 0;
+  font: 700 var(--fs-2xl)/1.1 var(--font-display);
+  letter-spacing: 0.04em;
+}
 .player-results h2 {
-  margin: 0 0 1.25rem;
-  color: var(--text-2);
-  font-family: var(--font-display);
-  letter-spacing: 0.08rem;
+  margin: 0 0 0.9rem;
+  color: var(--text-1);
+  font: 600 var(--fs-sm)/1.2 var(--font-display);
+  letter-spacing: var(--track-caps);
 }
 .community-search label {
   display: block;
   margin-bottom: 0.4rem;
   color: var(--text-2);
-  font: 0.75rem/1 var(--font-display);
-  letter-spacing: 0.08rem;
+  font: 500 var(--fs-xs)/1.2 var(--font-display);
+  letter-spacing: var(--track-caps);
 }
 .community-search input {
-  box-sizing: border-box;
   width: 100%;
-  padding: 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: rgba(10, 12, 16, 0.7);
-  color: var(--text-1);
 }
 .community-decks-section {
   margin-top: 1.25rem;
-  padding: 1.5rem 2rem;
+  padding: 1.5rem;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   background: var(--bg-1);
 }
 .community-decks-section h2 {
   margin: 0;
-  color: var(--text-2);
-  font-family: var(--font-display);
-  font-size: 1.15rem;
-  letter-spacing: 0.08rem;
+  color: var(--text-1);
+  font: 600 var(--fs-sm)/1.2 var(--font-display);
+  letter-spacing: var(--track-caps);
 }
 .community-decks-section p {
   margin: 0.75rem 0 0;
@@ -59,11 +56,11 @@
   color: var(--text-muted);
 }
 .community-deck-list { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: .65rem; }
-.community-deck-list li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .85rem; border: 1px solid var(--border); border-radius: 8px; }
+.community-deck-list li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .85rem; border: 1px solid var(--border); border-radius: var(--r); }
 .community-deck-list strong, .community-deck-list span, .community-deck-list small { display: block; }
 .community-deck-list span, .community-deck-list small { color: var(--text-muted); margin-top: .2rem; }
-.community-deck-view { padding: 0; border: 0; color: inherit; background: transparent; text-align: left; cursor: pointer; }
-.community-deck-view:hover strong { color: var(--red-hover); }
+.community-deck-view { justify-content: flex-start; padding: 0; border: 0; color: inherit; background: transparent; text-align: left; cursor: pointer; }
+.community-deck-view { min-height: 0; } .community-deck-view:hover:not(:disabled) { border: 0; background: transparent; } .community-deck-view:hover strong { color: var(--red-text); }
 .community-show-more { margin-top: .25rem; }
 .friends-panel {
   display: flex;
@@ -72,7 +69,7 @@
   min-height: 24rem;
   padding: 1.5rem;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   background: var(--bg-1);
 }
 .friends-content {
@@ -81,17 +78,16 @@
 .friends-heading {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: 0.75rem;
   padding-bottom: 1rem;
   border-bottom: 1px solid var(--border);
 }
 .friends-heading h2 {
   margin: 0;
-  color: var(--text-2);
-  font-family: var(--font-display);
-  font-size: 1.15rem;
-  letter-spacing: 0.08rem;
+  color: var(--text-1);
+  font: 600 var(--fs-sm)/1.2 var(--font-display);
+  letter-spacing: var(--track-caps);
 }
 .friends-empty-state {
   display: grid;
@@ -115,8 +111,8 @@
 .request-section h3 {
   margin: 0 0 0.75rem;
   color: var(--text-2);
-  font: 0.78rem/1 var(--font-display);
-  letter-spacing: 0.08rem;
+  font: 500 var(--fs-xs)/1.2 var(--font-display);
+  letter-spacing: var(--track-caps);
 }
 .request-section p {
   margin: 0;
@@ -140,7 +136,7 @@
   gap: 0.65rem;
   padding: 0.5rem;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   color: var(--text-2);
 }
 .request-actions {
@@ -159,11 +155,11 @@
   width: 2.2rem;
   height: 2.2rem;
 }
-.community-error { color: var(--red); font-size: 0.9rem; }
+.community-error { color: var(--red-text); font-size: var(--fs-sm); }
 .friend-list {
   display: grid;
-  gap: 0.5rem;
-  margin: 1.25rem 0;
+  gap: 0.4rem;
+  margin: 1rem 0;
   padding: 0;
   list-style: none;
 }
@@ -172,30 +168,35 @@
   grid-template-columns: 2rem minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.65rem;
-  padding: 0.5rem;
+  padding: 0.45rem 0.5rem;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text-2);
+  border-radius: var(--r-sm);
+  background: var(--bg-2);
+  color: var(--text-1);
+}
+.friend-list li > span:not(.player-result-avatar) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .friend-list img {
   width: 2rem;
   height: 2rem;
-  border-radius: 50%;
+  border-radius: 50%; corner-shape: round;
   object-fit: cover;
 }
 .remove-friend-button {
   width: 2.2rem;
   height: 2.2rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-1);
+  min-height: 0;
+  padding: 0;
+  background: transparent;
   color: var(--text-2);
-  font: 1.5rem/1 var(--font-display);
-  cursor: pointer;
+  font: 1.4rem/1 var(--font-display);
 }
-.remove-friend-button:hover {
-  border-color: var(--red);
-  color: var(--red);
+.remove-friend-button:hover:not(:disabled) {
+  color: var(--red-text);
 }
 .community-overlay {
   position: fixed;
@@ -204,15 +205,20 @@
   display: grid;
   place-items: center;
   padding: 1rem;
-  background: rgba(0, 0, 0, 0.65);
+  background: rgba(0, 0, 0, 0.7);
 }
 .community-dialog {
   width: min(100%, 26rem);
   padding: 1.5rem;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--r-lg);
   background: var(--bg-1);
   color: var(--text-2);
+  box-shadow: var(--shadow-pop);
+}
+.community-dialog h2 {
+  color: var(--text-1);
+  font-size: var(--fs-lg);
 }
 .community-dialog h2,
 .community-dialog p {
@@ -229,49 +235,27 @@
   margin-top: 1.5rem;
 }
 .community-dialog-actions button {
-  padding: 0.65rem 0.85rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-0);
-  color: var(--text-2);
-  font-family: var(--font-display);
-  cursor: pointer;
-}
-.community-dialog-actions .danger {
-  border-color: var(--red);
-  background: rgba(225, 29, 42, 0.12);
-  color: var(--red);
+  background: transparent;
 }
 .request-list img {
   width: 2rem;
   height: 2rem;
-  border-radius: 50%;
+  border-radius: 50%; corner-shape: round;
   object-fit: cover;
 }
 .friend-requests-toggle {
   width: 100%;
   margin-top: auto;
-  padding: 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: rgba(225, 29, 42, 0.12);
-  color: var(--text-2);
-  font: 0.72rem/1 var(--font-display);
-  letter-spacing: 0.07rem;
-  cursor: pointer;
-}
-.friend-requests-toggle:hover {
-  border-color: var(--red);
-  background: var(--red);
-  color: #fff;
+  font-size: var(--fs-xs);
+  letter-spacing: var(--track-caps);
 }
 .player-results {
   min-height: 14rem;
   margin-top: 1rem;
   padding: 1rem;
   border: 1px solid var(--border);
-  border-radius: 10px;
-  background: rgba(10, 12, 16, 0.45);
+  border-radius: var(--r);
+  background: var(--bg-0);
 }
 .player-results h2 {
   font-size: 1rem;
@@ -291,7 +275,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.5rem;
 }
-.player-profile-button {
+.player-profile-button { justify-content: stretch;
   display: grid;
   grid-template-columns: 2rem 1fr auto;
   align-items: center;
@@ -299,49 +283,44 @@
   width: 100%;
   padding: 0.6rem;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--bg-1);
   color: var(--text-2);
   cursor: pointer;
   text-align: left;
 }
-.player-profile-button:hover {
-  border-color: var(--red);
-}
 .friend-request-button {
-  width: 2.8rem;
-  height: 2.8rem;
+  width: 2.6rem;
+  height: 2.6rem;
+  min-height: 0;
   align-self: center;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-1);
+  padding: 0;
   color: var(--text-2);
-  font: 1.7rem/1 var(--font-display);
-  cursor: pointer;
+  font: 1.5rem/1 var(--font-display);
 }
-.friend-request-button:not(.requested):hover {
-  border-color: #66dc83;
-  color: #66dc83;
+.friend-request-button:not(.requested):hover:not(:disabled) {
+  border-color: var(--win);
+  color: var(--win);
 }
 .friend-request-button.requested {
   border-color: var(--red);
-  background: rgba(225, 29, 42, 0.12);
-  color: var(--red);
+  background: var(--red-wash);
+  color: var(--red-text);
 }
 .friend-request-button.requested:hover {
-  background: rgba(225, 29, 42, 0.22);
+  background: var(--red-wash-strong);
 }
 .player-result-list img {
   width: 2rem;
   height: 2rem;
-  border-radius: 50%;
+  border-radius: 50%; corner-shape: round;
   object-fit: cover;
 }
 .player-result-avatar {
   width: 2rem;
   height: 2rem;
   border: 1px solid var(--border);
-  border-radius: 50%;
+  border-radius: 50%; corner-shape: round;
   background: var(--bg-0);
 }
 .online,
@@ -351,13 +330,13 @@
   letter-spacing: 0.06rem;
 }
 .online {
-  color: #66dc83;
+  color: var(--win);
 }
 .offline {
   color: var(--text-muted);
 }
 .private {
-  color: var(--red);
+  color: var(--red-text);
 }
 
 .community-heading {
@@ -372,18 +351,10 @@
   margin: 0;
 }
 .recent-opponents-button {
-  padding: 0.55rem 0.9rem;
-  border: 1px solid var(--red);
-  border-radius: 6px;
-  color: #fff;
-  background: rgba(225, 29, 42, 0.12);
-  font: 0.72rem var(--font-display);
-  letter-spacing: 0.08rem;
-  cursor: pointer;
-}
-.recent-opponents-button:hover,
-.recent-opponents-button[aria-expanded="true"] {
-  background: var(--red);
+  min-height: 2rem;
+  padding: 0.4rem 0.8rem;
+  font-size: var(--fs-xs);
+  letter-spacing: var(--track-caps);
 }
 .recent-opponents {
   min-height: 0;
@@ -409,10 +380,10 @@
   letter-spacing: 0.06rem;
 }
 .recent-opponent-result.win {
-  color: #7adf9b;
+  color: var(--win);
 }
 .recent-opponent-result.loss {
-  color: var(--red);
+  color: var(--red-text);
 }
 @media (max-width: 760px) {
   .community-layout {

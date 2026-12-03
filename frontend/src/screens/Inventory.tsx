@@ -16,7 +16,7 @@ function Inventory() {
           type="button"
           onClick={() => navigate("/account")}
         >
-          ‹ PROFILE
+          PROFILE
         </button>
       </div>
     </main>

@@ -212,7 +212,7 @@ function Decks() {
 
   return (
     <main className="decks-screen">
-      <Link to="/">← Home</Link>
+      <Link className="back-link" to="/">← Home</Link>
       <h1>Your decks</h1>
       <p>Create a named draft. Your decks are saved to your account.</p>
       {!loading && !loadError && (
@@ -253,6 +253,7 @@ function Decks() {
           disabled={saving}
         />
         <button
+          className="btn-primary"
           type="submit"
           disabled={loading || !!loadError || busy || atCapacity}
         >
@@ -286,7 +287,7 @@ function Decks() {
             Delete “{deleteTarget.name}”? This permanently removes the saved
             deck.
           </p>
-          <button disabled={busy} onClick={() => void deleteDeck()}>
+          <button className="btn-danger" disabled={busy} onClick={() => void deleteDeck()}>
             Confirm delete
           </button>
           <button
@@ -390,6 +391,7 @@ function Decks() {
                 Publish
               </button>
               <button
+                className="btn-danger"
                 disabled={busy || deleteTarget !== null}
                 onClick={() => {
                   setDeleteTarget(deck);

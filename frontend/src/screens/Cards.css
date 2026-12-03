@@ -1,15 +1,10 @@
-
 .cards-screen {
-  max-width: 1400px;
+  width: min(1400px, 100%);
   margin: 0 auto;
-  padding: 40px 24px;
-}
-
-.cards-screen a {
-  color: var(--text-1);
+  padding: 4.5rem var(--page-pad) 4rem;
 }
 
 .cards-screen h1 {
-  margin: 24px 0;
-  font-family: var(--font-display);
+  font: 700 var(--fs-3xl)/1 var(--font-display);
+  letter-spacing: 0.04em;
 }
