@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { apiFetch } from "../lib/api";
+import GameSettingsPanel from "../components/GameSettingsPanel";
 import "./Settings.css";
 
 function Settings() {
@@ -100,9 +101,10 @@ function Settings() {
         <header className="settings-heading">
           <p>ACCOUNT</p>
           <h1>SETTINGS</h1>
-          <span>Manage your sign-in details.</span>
+          <span>Manage your sign-in details, sound and gameplay.</span>
         </header>
 
+        <GameSettingsPanel />
         <section className="settings-card" aria-labelledby="email-settings-title">
           <div className="settings-card-heading">
             <h2 id="email-settings-title">EMAIL ADDRESS</h2>

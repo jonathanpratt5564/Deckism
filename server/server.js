@@ -21,6 +21,7 @@ import { createPublicProfileService } from "./services/publicProfileService.js";
 import { createFriendService } from "./services/friendService.js";
 import { createCommunityDeckService } from "./services/communityDeckService.js";
 import { createGuestAccountCleanup } from "./services/guestAccountCleanup.js";
+import { createUserSettingsService } from "./services/userSettingsService.js";
 import { cardsById } from "../shared/src/cards/index.ts";
 
 const app = express();
@@ -32,6 +33,7 @@ const onlineUserSocketCounts = new Map();
 const publicProfileService = createPublicProfileService(supabaseAdmin, {
   isOnline: (userId) => (onlineUserSocketCounts.get(userId) ?? 0) > 0,
 });
+const userSettingsService = createUserSettingsService(supabaseAdmin);
 const friendService = createFriendService(supabaseAdmin, {
   isOnline: (userId) => (onlineUserSocketCounts.get(userId) ?? 0) > 0,
 });
@@ -448,6 +450,24 @@ app.patch("/profile", requireAuth, async (req, res) => {
     });
   }
 });
+  	
+  	//Sound, gameplay and tutorial preferences saved to the account.
+  	app.get("/settings/preferences", requireAuth, async (req, res) => {
+  	  try {
+  	    res.setHeader("Cache-Control", "no-store");
+  	    res.json(await userSettingsService.getSettings(req.user.id));
+  	  } catch (error) {
+  	    sendError(res, error, "Could not load settings.");
+  	  }
+  	});
+  	
+  	app.patch("/settings/preferences", requireAuth, async (req, res) => {
+  	  try {
+  	    res.json(await userSettingsService.updateSettings(req.user.id, req.body ?? {}));
+  	  } catch (error) {
+	    sendError(res, error, "Could not save settings.");
+    }
+    });
 
 app.get("/profile/match-history", requireAuth, async (req, res) => {
   try {

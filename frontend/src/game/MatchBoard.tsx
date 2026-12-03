@@ -1,5 +1,5 @@
 // One interaction surface for practice, casual, ranked and private matches.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cardsById } from "../../../shared/src/cards/index";
 import { cardImageUrl } from "../lib/api";
 import type { LegalGameActions, MatchAction } from "../../../shared/src/match";
@@ -13,6 +13,10 @@ import type {
 } from "./matchView";
 import { EffectPrompt } from "./EffectPrompt";
 import { apAvailable, type Line } from "./localEngine";
+import { confirmationFor, shouldAutoAdvance, type ConfirmationText } from "./matchPreferences";
+import { useGameSettings } from "../lib/gameSettings";
+import { soundManager, sfxForAction } from "../lib/sound";
+import TutorialGuide from "../components/TutorialGuide";
 import "../screens/Match.css";
 
 interface Highlights {
@@ -465,6 +469,10 @@ export function MatchBoard({
   readOnly = false,
 }: MatchBoardProps) {
   const [confirmConcede, setConfirmConcede] = useState(false);
+  const { settings } = useGameSettings();
+  const [pendingConfirm, setPendingConfirm] = useState<(ConfirmationText & { action: MatchAction }) | null>(null);
+  const [showTutorial, setShowTutorial] = useState(false);
+  const autoAdvancedFor = useRef("");
   const [resultDismissed, setResultDismissed] = useState(false);
   const [showRankChangeAnimation, setShowRankChangeAnimation] = useState(false);
   const displayedBalance = currentBalance ?? reward?.balance ?? null;
@@ -589,7 +597,15 @@ export function MatchBoard({
     setSelected(null);
     setAbilitySource(null);
     setPicked([]);
+    soundManager.playSfx(sfxForAction(action));
     onAction(action);
+  };
+  // Ask first when this action's confirmation prompt is on in Settings.
+  const requestAction = (action: MatchAction) => {
+    if (!canAct) return;
+    const confirmation = confirmationFor(action, settings, view.phase);
+    if (confirmation) setPendingConfirm({ ...confirmation, action });
+    else dispatch(action);
   };
   function toggleTarget(id: string) {
     if (!canAct || !prompt?.targetInstanceIds?.includes(id)) return;
@@ -619,7 +635,7 @@ export function MatchBoard({
     }
     if (!ordinaryActions || localPrompt) return;
     if (selectedHand && play?.raidTargetIds.includes(slot.instanceId)) {
-      dispatch({
+      requestAction({
         type: "playCard",
         instanceId: selectedHand.instanceId,
         raidTargetId: slot.instanceId,
@@ -627,7 +643,7 @@ export function MatchBoard({
       return;
     }
     if (attack?.snipeTargetIds.includes(slot.instanceId)) {
-      dispatch({
+      requestAction({
         type: "attack",
         instanceId: attack.instanceId,
         targetInstanceId: slot.instanceId,
@@ -646,7 +662,7 @@ export function MatchBoard({
     if (selectedMover && selected)
       dispatch({ type: "moveToFront", instanceId: selected });
     else if (selectedHand)
-      dispatch({ type: "playCard", instanceId: selectedHand.instanceId, line });
+      requestAction({ type: "playCard", instanceId: selectedHand.instanceId, line });
   }
   function submit(choice: MatchChoice) {
     if (prompt) dispatch({ type: "resolveEffect", choice });
@@ -685,6 +701,39 @@ export function MatchBoard({
     ["draw", "move", "main", "attack", "end"].some((phase) =>
       view.phase.startsWith(phase),
     );
+  // Automatic phase change: once per phase, move on when nothing is left to do.
+  const phaseKey = `${view.turn}:${view.phase}`;
+  const autoAdvance =
+    !readOnly &&
+    shouldAutoAdvance({
+      enabled: settings.autoPhase,
+      canAdvance,
+      legal,
+      busy: Boolean(selected || pendingConfirm || waitingForEffect),
+    });
+  useEffect(() => {
+    if (!autoAdvance || autoAdvancedFor.current === phaseKey) return;
+    const timer = window.setTimeout(() => {
+      autoAdvancedFor.current = phaseKey;
+      dispatch({ type: "advancePhase" });
+    }, 700);
+    return () => window.clearTimeout(timer);
+    // dispatch is recreated every render; the phase key decides when to run.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoAdvance, phaseKey]);
+  // Background music plays during a live match.
+  useEffect(() => {
+    if (readOnly || completed) return;
+    soundManager.startMusic();
+    return () => soundManager.stopMusic();
+  }, [readOnly, completed]);
+  // Victory and defeat jingles.
+  const outcome = result?.outcome;
+  useEffect(() => {
+    if (readOnly || !completed) return;
+    if (outcome === "victory") soundManager.playSfx("victory");
+    else if (outcome === "defeat") soundManager.playSfx("defeat");
+  }, [readOnly, completed, outcome]);
   return (
     <div className="match">
       <div className="topbar">
@@ -696,6 +745,13 @@ export function MatchBoard({
           </span>
         </div>
         <div className="tb-right">
+          <button
+            type="button"
+            className="badge tb-help"
+            onClick={() => setShowTutorial(true)}
+          >
+            How to play
+          </button>
           <span className="badge">Sidelines {view.sidelines}</span>
           <span className="badge">Discards {view.discards}</span>
           {status && (
@@ -844,7 +900,7 @@ export function MatchBoard({
                   <button
                     className="mbtn primary"
                     onClick={() =>
-                      dispatch({
+                      requestAction({
                         type: "playCard",
                         instanceId: selectedHand.instanceId,
                       })
@@ -858,7 +914,7 @@ export function MatchBoard({
                     className="mbtn"
                     key={id}
                     onClick={() =>
-                      dispatch({
+                      requestAction({
                         type: "playCard",
                         instanceId: play.instanceId,
                         raidTargetId: id,
@@ -892,7 +948,7 @@ export function MatchBoard({
                     <button
                       className="mbtn"
                       onClick={() =>
-                        dispatch({
+                        requestAction({
                           type: "attack",
                           instanceId: attack.instanceId,
                         })
@@ -906,7 +962,7 @@ export function MatchBoard({
                         className="mbtn"
                         key={id}
                         onClick={() =>
-                          dispatch({
+                          requestAction({
                             type: "attack",
                             instanceId: attack.instanceId,
                             targetInstanceId: id,
@@ -1011,7 +1067,7 @@ export function MatchBoard({
               <button
                 className="mbtn primary"
                 disabled={!canAdvance}
-                onClick={() => dispatch({ type: "advancePhase" })}
+                onClick={() => requestAction({ type: "advancePhase" })}
               >
                 {view.phase.startsWith("end")
                   ? "End turn"
@@ -1030,6 +1086,44 @@ export function MatchBoard({
           )}
         </aside>
       </div>
+      {pendingConfirm && !completed && (
+        <div
+          className="match-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label={pendingConfirm.title}
+        >
+          <div className="match-dialog">
+            <div className="panel-title">{pendingConfirm.title}</div>
+            <p className="prompt-msg">{pendingConfirm.message}</p>
+            <div className="prompt-actions">
+              <button className="mbtn" onClick={() => setPendingConfirm(null)}>
+                Cancel
+              </button>
+              <button
+                className="mbtn primary"
+                onClick={() => {
+                  const { action } = pendingConfirm;
+                  setPendingConfirm(null);
+                  dispatch(action);
+                }}
+              >
+                {pendingConfirm.confirmLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {showTutorial && (
+        <div
+          className="match-overlay tutorial-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="How to play"
+        >
+          <TutorialGuide embedded onClose={() => setShowTutorial(false)} />
+        </div>
+      )}
       {confirmConcede && !completed && (
         <div
           className="match-overlay"

@@ -27,6 +27,8 @@ import MatchSummary from "./screens/MatchSummary";
 import Replay from "./screens/Replay";
 import { matchIdFromCode } from "./lib/matchShare";
 import ResetPassword from "./screens/ResetPassword";
+import Tutorial from "./screens/Tutorial";
+import SettingsProvider from "./components/SettingsProvider";
 
 function SharedMatchRedirect() {
   const { code = "" } = useParams();
@@ -87,6 +89,7 @@ function App() {
     return <Login />;
   }
   return (
+    <SettingsProvider key={session.user.id}>
     <Routes>
       <Route path="/" element={<Home onLogout={() => signOut()} />} />
       <Route path="/lobbies" element={<Lobbies />} />
@@ -122,9 +125,11 @@ function App() {
         element={<MatchSummary viewerId={session.user.id} />}
       />
       <Route path="/settings" element={<Settings />} />
+      <Route path="/tutorial" element={<Tutorial />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="*" element={<Navigate to="/" />} />
     </Routes>
+    </SettingsProvider>
   );
 }
 
