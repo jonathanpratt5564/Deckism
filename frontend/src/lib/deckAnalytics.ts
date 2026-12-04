@@ -21,6 +21,7 @@ export type DeckAnalytics = {
   bp: { min: number; max: number; average: number; characters: number } | null;
   energyGenerators: number; // copies that generate energy
   totalEnergyGeneration: number; // energy all of those copies generate together
+  averageEnergyGeneration: number | null; // energy each generator makes on average
   unknownCards: number; // cards Deckism doesn't have data for
 };
 const TYPE_ORDER = ["Character", "Event", "Field", "AP"];
@@ -173,6 +174,7 @@ export function analyzeDeck(
           },
     energyGenerators,
     totalEnergyGeneration,
+    averageEnergyGeneration: average(totalEnergyGeneration, energyGenerators),
     unknownCards,
   };
 }

@@ -141,7 +141,12 @@ export default function DeckAnalytics({
                   <dt>ENERGY GENERATORS</dt>
                   <dd>
                     {stats.energyGenerators}
-                    <small>+{stats.totalEnergyGeneration} energy total</small>
+                    {stats.averageEnergyGeneration !== null && (
+                      <small>
+                        avg +{formatNumber(stats.averageEnergyGeneration)}{" "}
+                        energy each
+                      </small>
+                    )}
                   </dd>
                 </div>
               </dl>
