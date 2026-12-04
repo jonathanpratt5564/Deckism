@@ -2,6 +2,7 @@
 // - Plays Yuji and completes all three search choices in the GUI.
 // - Offers the raid move and waits for an authoritative reply after choosing either Yes or No.
 // - Uses the same click-and-highlight interactions in casual, ranked, and private matches.
+// - Shows deck AP art on face-up cards, including rested cards, and keeps unrevealed AP slots blank.
 // - Clicks a glowing slot and runs Yuji's search using authoritative replies.
 // - Uses effective costs and full-line legality rather than printed base stats.
 // - Highlights only the energy line when the front line is full.
@@ -134,6 +135,24 @@ function onlineFixture(
 }
 
 describe("casual match uses the practice board", () => {
+    it("shows deck art only on revealed AP cards", async () => {
+        const { match, service } = onlineFixture((game) => {
+            game.player2.ap[0].faceUp = true;
+            game.player2.ap[0].active = true;
+            game.player2.ap[1].faceUp = true;
+            game.player2.ap[1].active = false;
+            game.player2.ap[2].faceUp = false;
+            game.player2.ap[2].active = false;
+        });
+        const panel = (await screen.findByText("Opponent", { selector: ".nm" })).closest(".pinfo")!;
+        const slots = panel.querySelectorAll(".apcard");
+        expect(slots[0].querySelector("img")).toHaveAttribute("src", expect.stringContaining("/card-images/JJK-1-AP01"));
+        expect(slots[1]).toHaveClass("rested");
+        expect(slots[1].querySelector("img")).toHaveAttribute("src", expect.stringContaining("/card-images/JJK-1-AP01"));
+        expect(slots[2]).toBeEmptyDOMElement();
+        expect(service.getPlayerGameView(match, "one").opponent.ap[2]).not.toHaveProperty("cardId");
+    });
+
     it.each(["Yes", "No"])("offers the raid move and waits for the server after choosing %s", async (answer) => {
         const fixture = onlineFixture((game) => {
             const base = game.player1.hand.find((card) => card.card.id === "JJK-1-037")!;

@@ -1,9 +1,6 @@
 export type SlotView = import("../../../shared/src/match").MatchCardView;
 
-export interface ApCard {
-  faceUp: boolean;
-  active: boolean;
-}
+export type ApCard = import("../../../shared/src/match").MatchApCardView;
 export interface PublicCard {
   instanceId: string;
   cardId: string;

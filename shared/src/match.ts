@@ -111,7 +111,7 @@ export interface MatchGameView {
     hand: MatchCardView[];
     deckCount: number;
     lifeCount: number;
-    ap: { faceUp: boolean; active: boolean }[];
+    ap: MatchApCardView[];
     frontLine: MatchCardView[];
     energyLine: MatchCardView[];
     energyActive: number;
@@ -124,7 +124,7 @@ export interface MatchGameView {
     handCount: number;
     deckCount: number;
     lifeCount: number;
-    ap: { faceUp: boolean; active: boolean }[];
+    ap: MatchApCardView[];
     frontLine: MatchCardView[];
     energyLine: MatchCardView[];
     energyActive: number;
@@ -164,6 +164,12 @@ export interface MatchActionReply {
 }
 
 // Public match metadata and the server-generated match history.
+export interface MatchApCardView {
+  faceUp: boolean;
+  active: boolean;
+  cardId?: string; // Revealed AP card art
+}
+
 export interface MatchPlayerSummary {
   id: string;
   username: string;

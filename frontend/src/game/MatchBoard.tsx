@@ -267,7 +267,9 @@ function Profile({
           return (
             <div key={i} className="apslot">
               <div className={cls + (back ? " has-back" : "")} style={back}>
-                {a.faceUp ? "AP" : ""}
+                {a.faceUp && (a.cardId ? (
+                  <CardArt key={a.cardId} cardId={a.cardId} className="apcard-art" />
+                ) : "AP")}
               </div>
             </div>
           );

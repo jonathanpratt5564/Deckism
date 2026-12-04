@@ -155,6 +155,14 @@ function formatPublicEvent(event) {
   }
 }
 
+function toApView(cards) {
+  return cards.map(({ card, faceUp, active }) => ({
+    faceUp,
+    active,
+    ...(faceUp && { cardId: card.id }),
+  }));
+}
+
 function replaySnapshot(match) {
   const game = match.gameState;
   if (!game) return null;
@@ -168,7 +176,7 @@ function replaySnapshot(match) {
       energyLine: player.energyLine.map((card) => ({ instanceId: card.instanceId, cardId: card.card.id, bp: card.bp, gen: card.energyGeneration, active: card.active, apCost: card.apCost, energyRequired: card.energyRequired, keywords: card.effectiveKeywords, cannotAttack: card.cannotAttack })),
       energyActive: player.energyLine.filter((card) => card.active).reduce((sum, card) => sum + card.energyGeneration, 0),
       energyTotal: player.energyLine.reduce((sum, card) => sum + card.energyGeneration, 0),
-      ap: player.ap.map(({ faceUp, active }) => ({ faceUp, active })),
+      ap: toApView(player.ap),
       sideline: player.sideline.map((card) => ({ instanceId: card.instanceId, cardId: card.card.id })),
       sidelineCount: player.sideline.length, removalCount: player.removal.length,
     };
@@ -292,9 +300,6 @@ export class MatchService {
         player.enginePlayerId === "player1" ? "player2" : "player1"
       ];
     const opponent = match.players.find((entry) => entry.id !== player.id);
-    //Only send public AP status for the opponent; their hand contents stay private.
-    const toApView = (cards) =>
-      cards.map(({ faceUp, active }) => ({ faceUp, active }));
     const toBoardView = (cards) =>
       cards.map(
         ({
