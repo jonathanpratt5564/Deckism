@@ -2,6 +2,7 @@ import { jjkBlueSukunaStarterDeck } from "../../shared/src/starterDecks/jjkBlueS
 import { getLegalGameActions } from "../../engine/src/legalActions.ts";
 import { calculateMatchReward } from "./matchRewards.ts";
 import { randomUUID } from "node:crypto";
+import { getPlayableDeckErrors } from "../../shared/src/savedDeck.ts";
 
 const MAX_PLAYERS = 2;
 const DISCONNECT_GRACE_MS = 20 * 1000;
@@ -189,6 +190,8 @@ export class MatchService {
       loadPlayerDeck = null,
       loadRankedRating = null,
       onSearchFailed = null,
+      loadReadyDeck = null,
+      onReadyChanged = null,
     } = {},
   ) {
     this.matches = new Map();
@@ -199,6 +202,9 @@ export class MatchService {
     this.queuedUser = new Map();
     this.startingUsers = new Set();
     this.pendingSearch = new Map();
+    this.userReadyCheck = new Map();
+    this.loadReadyDeck = loadReadyDeck;
+    this.onReadyChanged = onReadyChanged;
     this.loadPlayerDeck = loadPlayerDeck;
     this.loadRankedRating = loadRankedRating;
     this.onSearchFailed = onSearchFailed;
@@ -632,6 +638,9 @@ export class MatchService {
     matchType = "private",
     tournamentCode = null,
   ) {
+    if (players.some((player) => this.userReadyCheck.has(player.id))) {
+      throw new Error("A player is in a pre-match ready check.");
+    }
     if (players.some((player) => this.startingUsers.has(player.id))) {
       throw new Error("A match is already starting for a player.");
     }
@@ -645,7 +654,7 @@ export class MatchService {
   }
 
   // tournamentCode links each bracket match back to its lobby when the match ends.
-  createMatchForPlayers(players, matchType = "private", tournamentCode = null) {
+  createMatchForPlayers(players, matchType = "private", tournamentCode = null, matchId = randomUUID()) {
     if (
       players.length !== MAX_PLAYERS ||
       new Set(players.map(({ id }) => id)).size !== MAX_PLAYERS
@@ -654,6 +663,10 @@ export class MatchService {
     }
 
     for (const player of players) {
+      const readyCheck = this.userReadyCheck.get(player.id);
+      if (readyCheck && readyCheck.id !== matchId) {
+        throw new Error("A player is in a pre-match ready check.");
+      }
       if (this.userMatch.has(player.id)) {
         throw new Error("A player is already in a match.");
       }
@@ -670,7 +683,7 @@ export class MatchService {
     const logger = createLogger();
     logger.append(1, "Match created.");
     const match = {
-      id: randomUUID(),
+      id: matchId,
       status: "ready",
       matchType,
       tournamentCode,
@@ -747,16 +760,162 @@ export class MatchService {
     return { view: this.getMatchState(match), entry };
   }
 
+  readyCheckState(check) {
+    return {
+      id: check.id,
+      mode: check.mode,
+      revision: check.revision,
+      cancelled: check.cancelled,
+      players: check.players.map((player) => ({
+        id: player.id,
+        username: player.username,
+        deck: deckSnapshot(player.deck),
+        ready: player.ready,
+        connected: player.socketIds.size > 0,
+      })),
+    };
+  }
+
+  publishReadyCheck(check) {
+    const state = this.readyCheckState(check);
+    this.onReadyChanged?.(state, check.players.flatMap((player) => [...player.socketIds]));
+    return state;
+  }
+
+  createReadyCheck(entries, mode) {
+    const check = {
+      id: randomUUID(), mode, revision: 0,
+      players: entries.map(({ userId, username, socketId, deck }) => ({
+        id: userId, username, socketIds: new Set([socketId]), deck, ready: false,
+      })),
+    };
+    for (const player of check.players) this.userReadyCheck.set(player.id, check);
+    return this.publishReadyCheck(check);
+  }
+
+  readyParticipant(id, userId) {
+    const check = this.userReadyCheck.get(userId);
+    if (!check || check.id !== id) throw new Error("This ready check is no longer available.");
+    return { check, player: check.players.find((entry) => entry.id === userId) };
+  }
+
+  joinReadyCheck(id, userId, socketId) {
+    const { check, player } = this.readyParticipant(id, userId);
+    const reconnecting = player.socketIds.size === 0;
+    clearTimeout(player.readyDisconnectTimer);
+    player.socketIds.add(socketId);
+    return reconnecting ? this.publishReadyCheck(check) : this.readyCheckState(check);
+  }
+
+  resetReadyCheck(check) {
+    check.revision++;
+    for (const player of check.players) player.ready = false;
+  }
+
+  replaceReadyDeck(check, player, deck) {
+    const key = (value) => JSON.stringify([deckSnapshot(value), value?.isDraft, value?.isArchived]);
+    if (key(player.deck) === key(deck)) return false;
+    player.deck = structuredClone(deck);
+    this.resetReadyCheck(check);
+    this.publishReadyCheck(check);
+    return true;
+  }
+
+  async selectReadyDeck(id, userId, deckId) {
+    const { check, player } = this.readyParticipant(id, userId);
+    if (typeof deckId !== "string" || !deckId) throw new Error("Select a deck first.");
+    if (check.selecting) throw new Error("A deck selection is already updating.");
+    check.selecting = true;
+    try {
+      const deck = await this.loadReadyDeck(userId, deckId);
+      this.readyParticipant(id, userId);
+      this.replaceReadyDeck(check, player, deck);
+      return this.readyCheckState(check);
+    } finally {
+      check.selecting = false;
+    }
+  }
+
+  async setReady(id, userId, ready, revision) {
+    const { check, player } = this.readyParticipant(id, userId);
+    if (typeof ready !== "boolean") throw new Error("Choose a ready status.");
+    if (!ready) {
+      player.confirmation = null;
+      player.ready = false;
+      return { preMatch: this.publishReadyCheck(check) };
+    }
+    if (check.selecting || check.revision !== revision) throw new Error("Deck selections changed. Review both decks and try again.");
+    if (!player.deck) throw new Error("Select a complete deck before confirming.");
+
+    const confirmation = {};
+    player.confirmation = confirmation;
+    const deck = this.loadReadyDeck
+      ? await this.loadReadyDeck(userId, player.deck.id)
+      : player.deck;
+    this.readyParticipant(id, userId);
+    if (player.confirmation !== confirmation || check.selecting || check.revision !== revision) {
+      throw new Error("The ready check changed. Review both decks and try again.");
+    }
+    if (this.replaceReadyDeck(check, player, deck)) {
+      const errors = getPlayableDeckErrors(deck);
+      throw new Error(errors.length ? errors.join(" ") : "Your deck was updated. Review it and confirm again.");
+    }
+    const errors = getPlayableDeckErrors(deck);
+    if (errors.length) throw new Error(errors.join(" "));
+    if (check.players.some((entry) => entry.socketIds.size === 0)) throw new Error("Wait for your opponent to reconnect.");
+    player.ready = true;
+    if (check.players.some((entry) => !entry.ready)) return { preMatch: this.publishReadyCheck(check) };
+
+    try {
+      const match = this.createMatchForPlayers(check.players, check.mode, null, check.id);
+      this.removeReadyCheck(check);
+      return { match };
+    } catch (error) {
+      this.resetReadyCheck(check);
+      this.publishReadyCheck(check);
+      throw error;
+    }
+  }
+
+  removeReadyCheck(check) {
+    for (const player of check.players) {
+      clearTimeout(player.readyDisconnectTimer);
+      this.userReadyCheck.delete(player.id);
+    }
+  }
+
+  cancelReadyCheck(id, userId, message = "A player left the ready check.") {
+    const { check } = this.readyParticipant(id, userId);
+    check.cancelled = message;
+    this.removeReadyCheck(check);
+    this.publishReadyCheck(check);
+  }
+
+  leaveReadySocket(socketId, userId) {
+    const check = this.userReadyCheck.get(userId);
+    const player = check?.players.find((entry) => entry.id === userId);
+    if (!player?.socketIds.delete(socketId) || player.socketIds.size > 0) return;
+    this.resetReadyCheck(check);
+    this.publishReadyCheck(check);
+    player.readyDisconnectTimer = setTimeout(() => {
+      this.cancelReadyCheck(check.id, userId, "A player disconnected from the ready check.");
+    }, this.disconnectGraceMs);
+    player.readyDisconnectTimer.unref?.();
+  }
+
   async findPublicMatch(socketId, userId, username, mode = "casual") {
     if (!Object.hasOwn(this.publicQueues, mode))
       throw new Error("Choose casual or ranked matchmaking.");
     if (this.startingUsers.has(userId))
       throw new Error("Your match is already starting.");
+    const readyCheck = this.userReadyCheck.get(userId);
+    if (readyCheck) return { queued: false, preMatch: this.joinReadyCheck(readyCheck.id, userId, socketId) };
     const search = {};
     this.pendingSearch.set(socketId, search);
     let rating = DEFAULT_RANKED_RATING;
+    let deck;
     try {
-      if (this.loadPlayerDeck) await this.loadPlayerDeck(userId);
+      if (this.loadPlayerDeck) deck = structuredClone(await this.loadPlayerDeck(userId));
       // Snapshot the server-owned rating when this ranked search begins.
       if (mode === "ranked" && this.loadRankedRating) {
         rating = Number(await this.loadRankedRating(userId));
@@ -771,6 +930,7 @@ export class MatchService {
     if (search.cancelled) return { queued: false, cancelled: true };
     if (
       this.startingUsers.has(userId) ||
+      this.userReadyCheck.has(userId) ||
       this.userMatch.has(userId) ||
       this.socketMatch.has(socketId)
     ) {
@@ -795,6 +955,7 @@ export class MatchService {
       mode,
       enqueuedAt: Date.now(),
       rating,
+      deck,
     };
     const opponentIndex =
       mode === "ranked"
@@ -808,24 +969,7 @@ export class MatchService {
 
     const [opponent] = queue.splice(opponentIndex, 1);
     this.queuedUser.delete(opponent.userId);
-    try {
-      const match = await this.startMatchForPlayers(
-        [
-          {
-            id: opponent.userId,
-            username: opponent.username,
-            socketIds: [opponent.socketId],
-          },
-          { id: userId, username, socketIds: [socketId] },
-        ],
-        mode,
-      );
-      return { queued: false, match };
-    } catch (error) {
-      // The waiting player must also leave the search state if a stale deck fails.
-      this.onSearchFailed?.(opponent.socketId, error.message);
-      throw error;
-    }
+    return { queued: false, preMatch: this.createReadyCheck([opponent, entry], mode) };
   }
 
   rankedRange(entry, now = Date.now()) {
@@ -890,14 +1034,7 @@ export class MatchService {
             this.queuedUser.delete(entry.userId);
         }
         try {
-          await this.startMatchForPlayers(
-            [first, second].map((entry) => ({
-              id: entry.userId,
-              username: entry.username,
-              socketIds: [entry.socketId],
-            })),
-            "ranked",
-          );
+          this.createReadyCheck([first, second], "ranked");
         } catch (error) {
           for (const entry of [first, second])
             this.onSearchFailed?.(entry.socketId, error.message);

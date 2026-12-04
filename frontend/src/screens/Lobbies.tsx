@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { socket, type LobbyReply, type MatchReply, type ServerMatchState } from "../lib/socket";
 import { useLocation, useNavigate } from "react-router-dom";
 import "./Lobbies.css"
+import type { PreMatchState } from "../../../shared/src/match";
 
 function Lobbies() {
     const navigate = useNavigate();
@@ -55,6 +56,9 @@ function Lobbies() {
     useEffect(() => {
         if (!socketConnected) return;
         let cancelled = false;
+        socket.emit("match:readyGet", {}, (reply: MatchReply) => {
+            if (!cancelled && reply.preMatch) navigate(`/pre-match/${reply.preMatch.id}`, { replace: true });
+        });
         socket.emit("match:reconnect", {}, (reply: MatchReply) => {
             if (!cancelled && reply.ok && reply.match && reply.match.status !== "completed") {
                 setActiveMatch(reply.match);
@@ -63,7 +67,7 @@ function Lobbies() {
         return () => {
             cancelled = true;
         };
-    }, [socketConnected]);
+    }, [socketConnected, navigate]);
 
     function forfeitActiveMatch() {
         if (!confirmForfeit) {
@@ -78,14 +82,14 @@ function Lobbies() {
     }
 
     useEffect(() => {
-        if (!queuing) return;
-
         const onMatchUpdated = (match: ServerMatchState) => {
+            if (!queuedRef.current) return;
             queuedRef.current = false;
             setqueuing(null);
             navigate(`/match/${match.id}`);
         };
         const onDisconnect = () => {
+            if (!queuedRef.current) return;
             queuedRef.current = false;
             setqueuing(null);
             setMatchErr("Connection lost. You were dequeued.");
@@ -96,15 +100,23 @@ function Lobbies() {
             setqueuing(null);
             setMatchErr(error);
         };
+        const onReadyUpdated = (preMatch: PreMatchState) => {
+            if (preMatch.cancelled) return;
+            queuedRef.current = false;
+            setqueuing(null);
+            navigate(`/pre-match/${preMatch.id}`, { replace: true });
+        };
         socket.on("match:searchFailed", onSearchFailed);
+        socket.on("match:readyUpdated", onReadyUpdated);
         socket.on("match:updated", onMatchUpdated);
         socket.on("disconnect", onDisconnect);
         return () => {
             socket.off("match:searchFailed", onSearchFailed);
+            socket.off("match:readyUpdated", onReadyUpdated);
             socket.off("match:updated", onMatchUpdated);
             socket.off("disconnect", onDisconnect);
         };
-    }, [queuing, navigate]);
+    }, [navigate]);
 
     function findMatch(mode: "casual" | "ranked") {
         setMatchErr("");
@@ -129,6 +141,10 @@ function Lobbies() {
                 queuedRef.current = false;
                 setqueuing(null);
                 navigate(`/match/${res.match.id}`);
+            }
+            if (res.preMatch && queuedRef.current) {
+                setqueuing(null);
+                navigate(`/pre-match/${res.preMatch.id}`, { replace: true });
             }
             if (!res.queued) queuedRef.current = false;
         });

@@ -611,6 +611,10 @@ const matchService = new MatchService(
   {
     createGameState: createInitialGame,
     loadPlayerDeck: (userId) => gameDeckService.loadPlayerDeck(userId),
+    loadReadyDeck: (userId, deckId) => gameDeckService.inspectDeck(userId, deckId),
+    onReadyChanged: (preMatch, socketIds) => {
+      for (const socketId of socketIds) io.to(socketId).emit("match:readyUpdated", preMatch);
+    },
     // Hidden MMR is used for matchmaking; displayed rank points are not the match rating.
     loadRankedRating: async (userId) => {
       const { data, error } = await supabaseAdmin
@@ -658,6 +662,7 @@ app.put("/game-deck", requireAuth, async (req, res) => {
   try {
     if (
       matchService.userMatch.has(req.user.id) ||
+      matchService.userReadyCheck.has(req.user.id) ||
       matchService.queuedUser.has(req.user.id) ||
       matchService.startingUsers.has(req.user.id)
     ) {
@@ -751,6 +756,7 @@ io.on("connection", (socket) => {
         lobby.members.some(
           (player) =>
             matchService.userMatch.has(player.id) ||
+            matchService.userReadyCheck.has(player.id) ||
             matchService.queuedUser.has(player.id),
         )
       ) {
@@ -774,6 +780,7 @@ io.on("connection", (socket) => {
         current.members.some(
           (player) =>
             matchService.userMatch.has(player.id) ||
+            matchService.userReadyCheck.has(player.id) ||
             matchService.queuedUser.has(player.id) ||
             matchService.startingUsers.has(player.id),
         )
@@ -838,7 +845,7 @@ io.on("connection", (socket) => {
     }
   });
 
-  //For public queue. Returns queued=true or the match created with the next player
+  // Public searches either join the queue or return the pair's ready check.
   socket.on("match:find", async (mode, callback) => {
     try {
       if (mode !== "casual" && mode !== "ranked") {
@@ -866,6 +873,47 @@ io.on("connection", (socket) => {
       socket.user.id,
     );
     reply(callback, { ok: true, cancelled });
+  });
+
+  socket.on("match:readyGet", (request, callback) => {
+    try {
+      const id = request?.id ?? matchService.userReadyCheck.get(socket.user.id)?.id;
+      if (id && matchService.userMatch.get(socket.user.id) === id) {
+        const match = matchService.reconnectMatch(socket.id, socket.user.id, socket.user.username, id);
+        return reply(callback, { ok: true, match });
+      }
+      const preMatch = matchService.joinReadyCheck(id, socket.user.id, socket.id);
+      reply(callback, { ok: true, preMatch });
+    } catch (error) {
+      reply(callback, { ok: false, error: error.message });
+    }
+  });
+
+  socket.on("match:readySelect", async (request, callback) => {
+    try {
+      const preMatch = await matchService.selectReadyDeck(request?.id, socket.user.id, request?.deckId);
+      reply(callback, { ok: true, preMatch });
+    } catch (error) {
+      reply(callback, { ok: false, error: error.message });
+    }
+  });
+
+  socket.on("match:readySet", async (request, callback) => {
+    try {
+      const result = await matchService.setReady(request?.id, socket.user.id, request?.ready, request?.revision);
+      reply(callback, { ok: true, ...result });
+    } catch (error) {
+      reply(callback, { ok: false, error: error.message });
+    }
+  });
+
+  socket.on("match:readyLeave", (request, callback) => {
+    try {
+      matchService.cancelReadyCheck(request?.id, socket.user.id);
+      reply(callback, { ok: true });
+    } catch (error) {
+      reply(callback, { ok: false, error: error.message });
+    }
   });
 
   //Private queue/only a host can start a match for a full two-player lobby.
@@ -1001,6 +1049,7 @@ io.on("connection", (socket) => {
   socket.on("disconnect", () => {
     lobbyService.leaveLobby(socket.id);
     matchService.leaveSocket(socket.id);
+    matchService.leaveReadySocket(socket.id, socket.user.id);
     matchService.leaveRematchSocket(socket.id);
     const remainingConnections = Math.max(
       0,

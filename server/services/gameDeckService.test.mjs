@@ -14,15 +14,14 @@ function setup() {
     return structuredClone(deck);
   }) };
   const selection = createGameDeckService(deckService);
-  const onSearchFailed = vi.fn();
   const matches = new MatchService(null, undefined, {
     createGameState: createInitialGame,
     loadPlayerDeck: (user) => selection.loadPlayerDeck(user),
-    onSearchFailed,
+    loadReadyDeck: (user, deckId) => selection.inspectDeck(user, deckId),
   });
   const players = ["one", "two"].map((id) => ({ id, username: id, socketIds: [`${id}-socket`] }));
   const selectBoth = () => Promise.all(players.map((player) => selection.select(player.id, `${player.id}-deck`)));
-  return { decks, deckService, selection, matches, players, selectBoth, onSearchFailed };
+  return { decks, deckService, selection, matches, players, selectBoth };
 }
 
 describe("saved decks for authoritative gameplay", () => {
@@ -78,13 +77,13 @@ describe("saved decks for authoritative gameplay", () => {
     expect(match.players.every((player) => !("deck" in player))).toBe(true);
   });
 
-  it("notifies the waiting player and releases both players if a queued deck becomes invalid", async () => {
-    const { decks, matches, selectBoth, onSearchFailed } = setup();
+  it("requires a fresh valid deck at confirmation if a queued deck becomes invalid", async () => {
+    const { decks, matches, selectBoth } = setup();
     await selectBoth();
     expect(await matches.findPublicMatch("one-socket", "one", "one", "casual")).toEqual({ queued: true });
     decks.get("one").isDraft = true;
-    await expect(matches.findPublicMatch("two-socket", "two", "two", "casual")).rejects.toThrow("Draft decks");
-    expect(onSearchFailed).toHaveBeenCalledWith("one-socket", expect.stringContaining("Draft decks"));
+    const { preMatch } = await matches.findPublicMatch("two-socket", "two", "two", "casual");
+    await expect(matches.setReady(preMatch.id, "one", true, preMatch.revision)).rejects.toThrow("Draft decks");
     expect(matches.queuedUser.size).toBe(0);
     expect(matches.matches.size).toBe(0);
   });

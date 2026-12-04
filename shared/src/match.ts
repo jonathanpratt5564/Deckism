@@ -1,4 +1,19 @@
 import type { MatchLogEntry } from "./matchLog";
+import type { Deck } from "./deck";
+
+export interface PreMatchState {
+  id: string;
+  mode: "casual" | "ranked";
+  revision: number;
+  cancelled?: string;
+  players: {
+    id: string;
+    username: string;
+    deck: Deck | null;
+    ready: boolean;
+    connected: boolean;
+  }[];
+}
 
 export type MatchAction =
   | { type: "resolveEffect"; choice: import("./effectTypes").EffectChoice }

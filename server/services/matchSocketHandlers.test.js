@@ -34,9 +34,9 @@ test("casual and ranked matchmaking stay in separate queues", async () => {
     "ranked",
   );
   assert.equal(rankedResult.queued, false);
-  assert.equal(rankedResult.match.matchType, "ranked");
+  assert.equal(rankedResult.preMatch.mode, "ranked");
   assert.deepEqual(
-    rankedResult.match.players.map((player) => player.id),
+    rankedResult.preMatch.players.map((player) => player.id),
     ["ranked-player", "ranked-player-2"],
   );
 
@@ -47,9 +47,9 @@ test("casual and ranked matchmaking stay in separate queues", async () => {
     "casual",
   );
   assert.equal(casualResult.queued, false);
-  assert.equal(casualResult.match.matchType, "casual");
+  assert.equal(casualResult.preMatch.mode, "casual");
   assert.deepEqual(
-    casualResult.match.players.map((player) => player.id),
+    casualResult.preMatch.players.map((player) => player.id),
     ["casual-player", "casual-player-2"],
   );
 });
@@ -67,9 +67,9 @@ test("searching in another mode moves the player to that mode's queue", async ()
   );
 
   assert.equal(movedPlayer.queued, false);
-  assert.equal(movedPlayer.match.matchType, "ranked");
+  assert.equal(movedPlayer.preMatch.mode, "ranked");
   assert.deepEqual(
-    movedPlayer.match.players.map((player) => player.id),
+    movedPlayer.preMatch.players.map((player) => player.id),
     ["player-2", "player-1"],
   );
   assert.deepEqual(matchService.publicQueues.casual, []);

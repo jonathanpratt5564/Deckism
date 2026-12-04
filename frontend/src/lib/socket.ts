@@ -1,6 +1,6 @@
 import { io } from "socket.io-client";
 import { supabase } from "./supabase";
-import type { MatchActionReply, MatchActionRequest, MatchGameUpdate, MatchGameView, MatchPlayerSummary, PublicMatchState } from "../../../shared/src/match";
+import type { MatchActionReply, MatchActionRequest, MatchGameUpdate, MatchGameView, MatchPlayerSummary, PreMatchState, PublicMatchState } from "../../../shared/src/match";
 
 export type { MatchActionReply, MatchActionRequest, MatchGameUpdate, MatchGameView, MatchPlayerSummary, PublicMatchState };
 
@@ -29,6 +29,7 @@ export type MatchReply = {
   opponentRequestedRematch?: boolean;
   rematchRequested?: boolean;
   match?: ServerMatchState;
+  preMatch?: PreMatchState;
   gameView?: MatchGameView;
 };
 

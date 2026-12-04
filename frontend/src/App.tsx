@@ -19,6 +19,7 @@ import Store from "./screens/Store";
 import Settings from "./screens/Settings";
 import Registration from "./screens/Registration";
 import Match from "./screens/Match";
+import PreMatch from "./screens/PreMatch";
 import Lobby from "./screens/Lobby";
 import Gacha from "./screens/Gacha";
 import Inventory from "./screens/Inventory";
@@ -94,6 +95,7 @@ function App() {
       <Route path="/" element={<Home onLogout={() => signOut()} />} />
       <Route path="/lobbies" element={<Lobbies />} />
       <Route path="/lobby/:code" element={<Lobby />} />
+      <Route path="/pre-match/:id" element={<PreMatch viewerId={session.user.id} />} />
       <Route path="/decks" element={<Decks key={session.user.id} />} />
       <Route
         path="/decks/:id/edit"
