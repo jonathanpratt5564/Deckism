@@ -7,8 +7,8 @@ import { getPlayableDeckErrors } from "../../shared/src/savedDeck.ts";
 const MAX_PLAYERS = 2;
 // A disconnected player gets 60 seconds to reconnect, then the regular
 // 60-second timeout before auto-conceding (120 seconds total).
-const DISCONNECT_GRACE_MS = 60 * 1000;
-const PLAY_TIMER_MS = 60 * 1000;
+const DISCONNECT_GRACE_MS = 30 * 1000;
+const PLAY_TIMER_MS = 30 * 1000;
 const MAX_DISCONNECT_COUNT = 5;
 // Ranked searches begin near a player's hidden MMR and widen their window over time.
 const RANKED_INITIAL_RANGE = 100;
@@ -1390,12 +1390,15 @@ export class MatchService {
       throw new Error("Completed match is missing a participant.");
 
     const finalReplaySnapshot = replaySnapshot(match);
-    const finalReplayEntries = match.logEntries.slice(1).map((entry, index, entries) => ({
-      ...entry,
-      snapshot: index === entries.length - 1
-        ? finalReplaySnapshot
-        : match.replaySnapshots?.[index + 1] ?? finalReplaySnapshot,
-    }));
+    const finalReplayEntries = match.logEntries
+      .slice(1)
+      .map((entry, index, entries) => ({
+        ...entry,
+        snapshot:
+          index === entries.length - 1
+            ? finalReplaySnapshot
+            : (match.replaySnapshots?.[index + 1] ?? finalReplaySnapshot),
+      }));
 
     await this.saveMatchResult({
       id: match.id,
