@@ -1,4 +1,12 @@
-// From the repository root: npm --prefix frontend test -- tests/frontend/components/DeckSelector.test.tsx
+// npm --prefix frontend test -- tests/frontend/components/DeckSelector.test.tsx
+// - Omits an archived selection and offers it again after restoration and refresh.
+// - Labels and disables drafts and invalid decks.
+// - Confirms only a deck ID with the server before enabling play.
+// - Does not restore a previously selected deck that is now invalid.
+// - Keeps play disabled and displays server-side selection errors.
+// - Offers the starter when the account has zero saved decks or is at the ten-deck limit.
+// - Restores a selected starter deck.
+
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -84,7 +92,7 @@ describe("gameplay deck selection", () => {
       .mockResolvedValueOnce(response({ selectedDeckId: null }))
       .mockResolvedValueOnce(response({ selectedDeckId: jjkBlueSukunaStarterDeck.id }));
     const onReady = mount();
-    expect(await screen.findByRole("option", { name: "Blue JJK Starter Deck", exact: true })).toBeEnabled();
+    expect(await screen.findByRole("option", { name: "Blue JJK Starter Deck" })).toBeEnabled();
     await userEvent.setup().selectOptions(screen.getByRole("combobox"), jjkBlueSukunaStarterDeck.id);
     expect(request).toHaveBeenLastCalledWith("/game-deck", expect.objectContaining({
       body: JSON.stringify({ deckId: jjkBlueSukunaStarterDeck.id }),

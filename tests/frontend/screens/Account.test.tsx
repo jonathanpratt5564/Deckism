@@ -1,3 +1,11 @@
+// npm --prefix frontend test -- tests/frontend/screens/Account.test.tsx
+// - Loads the saved profile name, avatar, and banner.
+// - Lets a user select an owned avatar while editing their profile.
+// - Lists saved decks as selectable statistic views.
+// - Toggles the temporary profile-visibility preview.
+// - Shows saved match history and expands it on request.
+// - Saves profile text while preserving Inventory-selected cosmetics after a reload.
+
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";

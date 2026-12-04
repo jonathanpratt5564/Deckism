@@ -1,3 +1,9 @@
+// npm --prefix frontend test -- tests/frontend/screens/Community.test.tsx
+// - Loads saved friends and accepts an incoming request.
+// - Sends and cancels a persisted friend request.
+// - Denies requests and removes saved friends only after confirmation.
+// - Lists published decks, opens a deck view, and unpublishes its own post.
+
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";

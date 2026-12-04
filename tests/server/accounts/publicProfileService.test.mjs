@@ -1,3 +1,17 @@
+// npm test -- tests/server/accounts/publicProfileService.test.mjs
+// - Public profiles expose only the allowed profile fields.
+// - Private profiles hide presence but remain viewable from an existing link.
+// - Player search returns public matching players with online status.
+// - Ranked leaderboard pages public fields without exposing hidden MMR.
+// - Ranked leaderboard returns a player's position and two neighbors on each side.
+// - Match history includes the opponent, how it ended, your deck, and ranked points.
+// - Match history skips the extra lookups when there are no matches.
+// - A match summary shows both players, their decks and stats, the length, and the turns.
+// - Anyone can open a match from a public player's history, but not a match between two private players.
+// - A missing or malformed match ID gives a not-found error.
+// - Matches saved before the summary details existed still load, with those details empty.
+// - Another player's match history is hidden when their profile is private, and never shows their deck names.
+
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createPublicProfileService } from "../../../server/services/publicProfileService.js";

@@ -1,4 +1,20 @@
-// From the repository root: npm --prefix frontend test -- tests/frontend/screens/Decks.test.tsx
+// npm --prefix frontend test -- tests/frontend/screens/Decks.test.tsx
+// - Moves a favorited deck through archive, restoration, and unfavorite.
+// - Retains previous settings when favoriting, unfavoriting, archiving, or restoring fails.
+// - Filters returned account data when active, favorite, and archived decks coexist.
+// - Disables creation at capacity while still allowing renaming.
+// - Duplicates a saved deck into the returned slot.
+// - Does not remove a deck or send a request before confirmation, and supports cancellation.
+// - Deletes only after confirmation and frees capacity.
+// - Preserves saved decks after a duplicate or delete failure.
+// - Renames a deck using the saved response.
+// - Keeps the original name after rename failure and supports cancelling.
+// - Creates a named deck and loads the saved deck when returning.
+// - Preserves the entered name when saving fails.
+// - Retries loading after a failure.
+// - Labels drafts, complete decks, and invalid decks and keeps drafts editable.
+// - Shows the built-in starter without consuming a saved-deck slot.
+
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -28,14 +44,14 @@ describe("Decks", () => {
     const chooseView = (name: string) => user.click(within(screen.getByRole("group", { name: "Deck views" }))
       .getByRole("button", { name }));
 
-    await user.click(await screen.findByRole("button", { name: "Favorite", exact: true }));
+    await user.click(await screen.findByRole("button", { name: "Favorite" }));
     expect(await screen.findByRole("status")).toHaveTextContent("added to favorites");
     expect(within(screen.getByRole("list", { name: "Saved decks" })).getByText("Favorited")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenLastCalledWith(`/decks/${deck.id}/settings`, expect.objectContaining({
       method: "PATCH", body: JSON.stringify({ isFavorite: true }),
     }));
     await chooseView("Favorited");
-    await user.click(screen.getByRole("button", { name: "Archive", exact: true }));
+    await user.click(screen.getByRole("button", { name: "Archive" }));
     expect(await screen.findByText("No favorited saved decks.")).toBeInTheDocument();
     await chooseView("Active");
     expect(screen.getByText("No active saved decks.")).toBeInTheDocument();
@@ -64,10 +80,10 @@ describe("Decks", () => {
       .mockRejectedValueOnce(new Error("Settings save failed"));
     mount();
     const user = userEvent.setup();
-    if (isArchived) await user.click(screen.getByRole("button", { name: "Archived", exact: true }));
-    await user.click(await screen.findByRole("button", { name: action, exact: true }));
+    if (isArchived) await user.click(screen.getByRole("button", { name: "Archived" }));
+    await user.click(await screen.findByRole("button", { name: action }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Settings save failed");
-    expect(screen.getByRole("button", { name: action, exact: true })).toBeEnabled();
+    expect(screen.getByRole("button", { name: action })).toBeEnabled();
     const list = within(screen.getByRole("list", { name: "Saved decks" }));
     expect(list.getByRole("heading", { name: deck.name })).toBeInTheDocument();
     expect(Boolean(list.queryByText("Favorited"))).toBe(isFavorite);
@@ -86,9 +102,9 @@ describe("Decks", () => {
     const names = () => within(screen.getByRole("list", { name: "Saved decks" }))
       .getAllByRole("heading").map((heading) => heading.textContent);
     expect(names()).toEqual([deck.name, "Favorite deck"]);
-    await user.click(screen.getByRole("button", { name: "Favorited", exact: true }));
+    await user.click(screen.getByRole("button", { name: "Favorited" }));
     expect(names()).toEqual(["Favorite deck"]);
-    await user.click(screen.getByRole("button", { name: "Archived", exact: true }));
+    await user.click(screen.getByRole("button", { name: "Archived" }));
     expect(names()).toEqual(["Archived favorite", "Archived only"]);
   });
 

@@ -1,3 +1,11 @@
+// npm test -- tests/server/matches/matchRewards.test.mjs
+// - Caps rewards per round and per match at 20/200 for ranked, 10/100 for casual, and 1/10 for tournament and
+//   private.
+// - Awards round-three victories 60 points in ranked, 30 in casual, and 3 in tournament and private.
+// - Floors defeat rewards at 75 percent of the victory reward in ranked, casual, tournament, and private games.
+// - Awards no points to either player for round-one concessions in ranked, casual, tournament, and private
+//   games.
+
 import { describe, expect, it } from "vitest";
 import { calculateMatchReward } from "../../../server/services/matchRewards.ts";
 

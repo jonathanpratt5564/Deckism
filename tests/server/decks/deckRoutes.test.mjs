@@ -1,4 +1,16 @@
-// From the repository root: npx vitest run --config tests/vitest.config.mts tests/server/decks/deckRoutes.test.mjs
+// npm test -- tests/server/decks/deckRoutes.test.mjs
+// - Requires authentication for listing, creating, renaming, updating settings, saving, duplicating, and
+//   deleting decks.
+// - Saves settings for the authenticated owner and returns the persisted deck.
+// - Allows the browser preflight and authenticated PUT used to save a deck.
+// - Does not allow preflights from other origins.
+// - Returns the saved list and capacity without caching.
+// - Routes create, rename, and duplicate requests to the authenticated owner's operations and returns the
+//   expected status and payload.
+// - Passes confirmation and returns 204 only after successful deletion.
+// - Preserves expected HTTP 400, 404, and 409 responses.
+// - Hides internal database error details.
+
 import express from "express";
 import { once } from "node:events";
 import { beforeAll, afterAll, beforeEach, describe, it, expect, vi } from "vitest";

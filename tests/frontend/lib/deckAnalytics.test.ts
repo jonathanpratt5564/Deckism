@@ -1,3 +1,12 @@
+// npm --prefix frontend test -- tests/frontend/lib/deckAnalytics.test.ts
+// - Counts every copy in the card type and color distributions, with percentages.
+// - Shows every energy and AP cost in range, including empty ones.
+// - Counts triggers by type, with cards without a trigger grouped together.
+// - Works out average costs, the BP spread, and energy generation.
+// - Includes unrecognized cards only in the card-type breakdown and ignores empty or invalid quantities.
+// - Returns empty results for an empty deck.
+// - Uses the real card list by default.
+
 import { describe, expect, it } from "vitest";
 import type { Card } from "../../../shared/src/card";
 import { analyzeDeck, NO_TRIGGER_LABEL, UNKNOWN_LABEL } from "../../../frontend/src/lib/deckAnalytics";

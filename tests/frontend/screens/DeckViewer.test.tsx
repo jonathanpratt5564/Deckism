@@ -1,3 +1,6 @@
+// npm --prefix frontend test -- tests/frontend/screens/DeckViewer.test.tsx
+// - Renders a community deck's cards and quantities without edit controls.
+
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";

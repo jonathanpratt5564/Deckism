@@ -1,3 +1,9 @@
+// npm --prefix frontend test -- tests/frontend/components/DeckAnalytics.test.tsx
+// - Starts closed and opens to show each chart with counts and percentages.
+// - Updates right away when the deck changes.
+// - Shows a message instead of empty charts when the deck has no cards.
+// - Tells the page when it opens and closes.
+
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";

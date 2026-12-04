@@ -1,5 +1,17 @@
-//Basic test for now made by codex to see if sysmtes worked propetly
-//Later on jon can replace this
+// npm run test:socket
+// - Separates casual and ranked queues, and moves a player to the new queue when they change modes.
+// - Checks tournament and private lobby codes, tournament capacity, random pairing, byes, elimination, and
+//   bracket advancement after a match result.
+// - Checks starting hands, first-player choice, both mulligans, and life setup. Opponent views hide hands
+//   and life card identities.
+// - Reuses the authoritative response for duplicate concurrent requests without advancing the game version
+//   twice.
+// - Rejects unsupported, wrong-phase, and stale requests without committing.
+// - Rejects replaying a card already played and moving a card outside the energy line.
+// - Commits a legal play and move through authenticated sockets, including AP spend, energy changes, hand and
+//   deck counts, and both clients' board updates.
+// - Checks phase advancement, turn handoff, draw counts, next-round state, and synchronized game versions.
+
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test } from "node:test";

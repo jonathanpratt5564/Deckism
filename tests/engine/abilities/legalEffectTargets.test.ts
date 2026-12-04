@@ -1,4 +1,8 @@
-// From the repository root: frontend\node_modules\.bin\vitest.cmd run --root . --config frontend\vite.config.ts engine\src\tests\legalEffectTargets.test.ts
+// npm test -- tests/engine/abilities/legalEffectTargets.test.ts
+// - Returns only eligible targets for the UI to highlight.
+// - Rejects an invalid target without changing card locations.
+// - Resolves a selected legal target and moves it to the opponent's hand.
+
 import { describe, expect, it } from 'vitest'
 
 import type { Card, CardInstance, CardType } from '../../../shared/src/card.js'

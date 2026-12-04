@@ -1,5 +1,8 @@
-// From the repository root: npm run test:decks
-// Server only: npx vitest run --config tests/vitest.config.mts tests/server/decks/deckSettings.test.mjs
+// npm test -- tests/server/decks/deckSettings.test.mjs
+// - Persists independent settings across sessions and leaves version history for content changes.
+// - Rejects non-owners and invalid combined updates without partially writing.
+// - Rechecks a previously selected deck at game start and allows a valid deck after restoration.
+
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { jjkBlueSukunaStarterDeck } from "../../../shared/src/starterDecks/jjkBlueSukunaStarterDeck.ts";
 import { createDeckService } from "../../../server/services/deckService.js";

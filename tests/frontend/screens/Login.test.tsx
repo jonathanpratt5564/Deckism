@@ -1,3 +1,12 @@
+// npm --prefix frontend test -- tests/frontend/screens/Login.test.tsx
+// - Rejects an invalid email without attempting password sign-in.
+// - Checks account settings after the password succeeds.
+// - Sends a Supabase email link only after a correct password when 2FA is enabled.
+// - Keeps Google login on the provider flow without sending a second email link.
+// - Does not send a verification link after an incorrect password.
+// - Lets a locked-out user request a password reset.
+// - Allows another verification request after an expired link error.
+
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";

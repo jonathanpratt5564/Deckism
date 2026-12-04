@@ -1,3 +1,12 @@
+// npm --prefix frontend test -- tests/frontend/screens/Cards.test.tsx
+// - Exercises the same catalog behavior in the card viewer and deck builder.
+// - Searches card names without case sensitivity or surrounding whitespace.
+// - Searches card IDs, ability text, trigger text, and traits.
+// - Sorts by name, cost, and BP in both directions.
+// - Shows the full catalog, applies and clears filters for type, cost, AP, energy generation, BP, rarity,
+//   color, and trigger.
+// - Shows an empty state for searches with no matches.
+
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router-dom";
@@ -102,7 +111,7 @@ describe.each(["viewer", "deck builder"])("%s search, sort, and filters", (surfa
         const user = userEvent.setup();
         expect(visibleNames()).toHaveLength(cards.length);
         await user.click(screen.getByRole("button", { name: "Show filters" }));
-        const pill = within(screen.getByRole("group", { name: label, exact: true })).getAllByRole("button")[0];
+        const pill = within(screen.getByRole("group", { name: label })).getAllByRole("button")[0];
         const selected = (pill.getAttribute("aria-label") ?? pill.textContent ?? "").toLowerCase();
         await user.click(pill);
         expect(pill).toHaveAttribute("aria-pressed", "true");

@@ -1,3 +1,26 @@
+// npm test -- tests/server/matches/matchService.test.mjs
+// - Records public events in order.
+// - Shows revealed public cards with identifiers.
+// - Shows readable resolved effect text.
+// - Does not expose hidden card details for draw events.
+// - Starts at 100 MMR and widens by 100 every five seconds.
+// - Pairs only when both players' ranges cover the rating gap.
+// - Chooses the closest eligible rating instead of the first queued player.
+// - Advances a connected player's remaining phases when their turn timer expires.
+// - Auto-concedes after disconnect grace plus the turn timeout.
+// - Skips the reconnect grace period after the disconnect limit is reached.
+// - Only sends private candidates to the designated chooser.
+// - Rejects invalid choices without committing and resumes a valid choice once.
+// - Completes the match and releases its players after lethal combat.
+// - Persists the decks used by each player with a completed match.
+// - Saves the start time, turn count, a copy of both decks, and each player's stats for the match summary.
+// - Copies each player's deck when the match is created, so later edits don't change the summary.
+// - Adds round-based schmeckles to both balances once when a match completes.
+// - Broadcasts ranked points and rewards to both players when a ranked match is forfeited.
+// - Captures initial replay state and keeps replay access limited to match participants.
+// - Records UUID-safe history and releases both players when either player concedes a starter-deck match.
+// - Records a normally completed starter match without saving built-in IDs as UUIDs.
+
 import { jjkBlueSukunaStarterDeck } from "../../../shared/src/starterDecks/jjkBlueSukunaStarterDeck.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

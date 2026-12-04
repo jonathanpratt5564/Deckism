@@ -1,3 +1,9 @@
+// npm --prefix frontend test -- tests/frontend/components/GameSettingsPanel.test.tsx
+// - Each slider changes only its own channel.
+// - Mutes and unmutes one channel at a time.
+// - Turns confirmation prompts and automatic phase change on and off.
+// - Always keeps the concede confirmation on.
+
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";

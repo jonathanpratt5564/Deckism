@@ -1,3 +1,51 @@
+// npm test -- tests/engine/abilities/abilityResolver.test.ts
+// - Offers one move choice for a raid life trigger before its on-play draw.
+// - Checks Nanami's raid-only sideline ability before clearing raid state for raided and non-raided characters.
+// - Resumes both acceptance and refusal of the raid move before checking front-line entry abilities.
+// - Suppresses the raid move when the target is already on the front line or the front line is full.
+// - Keeps ungated abilities on a raid card available during a normal play.
+// - Gates printed raid-box abilities on every registered card with raid.
+// - Resumes a cloned draw/discard resolution without drawing or paying twice.
+// - Keeps the pending prompt after an invalid response.
+// - Enforces opponent-controlled discard through the action processor.
+// - Does not offer or partially pay an unaffordable optional exact cost.
+// - Pays a main cost once and tracks once-per-turn usage.
+// - Recomputes continuous effects without stacking and never mutates card keywords.
+// - Expires turn buffs at end of turn and attack restrictions at the controller's next start.
+// - Consumes freeze on exactly one activation attempt.
+// - Resolves nested selected targets, groups, and saved selections.
+// - Orders modes, pauses for the opponent, and continues later modes.
+// - Looks privately, picks once, and arranges all remaining cards on bottom.
+// - Supports a top/bottom split with the first card nearest the top.
+// - Records caused history and queues when-sidelined abilities.
+// - Lets the controller order simultaneous abilities without sharing the order choice with steps.
+// - Runs shared life triggers and cleans up the revealed card.
+// - Plays an event through the server action path and cleans up after its choice.
+// - Implements raid stacking and on-play abilities through the action path.
+// - Evaluates values from counts and conditions.
+// - All current card definitions use supported ability data.
+// - Lets the defender block and resolves Impact through life triggers.
+// - Honors Nullify Impact and Double Block.
+// - Waits for each life trigger before applying the next damage.
+// - Sidelines zero-BP characters and resolves their abilities.
+// - Resolves end-of-main delayed abilities before advancing.
+// - Plays a field to the energy line and allows its main ability.
+// - Runs a raid life trigger and its on-play steps without losing the source.
+// - Interprets every registered card using legal automatic responses.
+// - Adds granted Impact after a continuous Impact value.
+// - Does not reactivate a continuous plays-active card on refresh.
+// - Handles an impossible selection group without leaving the game stuck.
+// - Keeps selections addressable by their saved name.
+// - Allows the opponent to decide top or bottom after a target is selected.
+// - Resumes a requested phase transition automatically after its final choice.
+// - Resolves Snipe as a battle against the chosen character without a blocking choice.
+// - Preserves the identities of underlying raid cards when the stack leaves the area.
+// - Looking at zero cards does not inspect the entire deck.
+// - Does not repeat a search when fewer than five cards remain.
+// - Rejects Sukuna's Finger before paying AP when neither payment is possible.
+// - Does not offer an unpaid Yuji option when only life can be paid.
+// - Requires the active-Yuji payment when no life can be paid.
+
 import { describe, expect, it } from "vitest";
 import type { Ability, Step } from "../../../shared/src/abilityTypes";
 import type { Card, CardInstance } from "../../../shared/src/card";

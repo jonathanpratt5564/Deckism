@@ -1,3 +1,15 @@
+// npm test -- tests/server/decks/deckPersistence.test.mjs
+// - Creates a named draft and loads it through a fresh service instance.
+// - Duplicates persisted contents independently and assigns a new ID and slot.
+// - Enforces capacity for create and duplicate, then reuses a deleted slot.
+// - Requires explicit confirmation and rejects another account's operations.
+// - Keeps default copy names within 50 characters and accepts an explicit name.
+// - Database constraints prevent out-of-range and occupied slots.
+// - RLS hides other users' decks and prevents inserting for another owner.
+// - Persists completion, preserves it on duplication, and rejects invalid complete updates.
+// - Does not let authenticated clients insert unvalidated complete decks directly.
+// - Reopens an incomplete saved draft and continues editing the same deck.
+
 import { beforeAll, beforeEach, afterAll, describe, it, expect } from "vitest";
 import { createDeckService } from "../../../server/services/deckService.js";
 import { createDeckTestDatabase, ownerId, otherId } from "../helpers/deckTestDatabase.mjs";

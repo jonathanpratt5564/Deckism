@@ -1,3 +1,11 @@
+// npm --prefix frontend test -- tests/frontend/components/TutorialGuide.test.tsx
+// - Opens on the labeled board diagram and explains every area.
+// - Moves between sections with Next, Back and the section tabs.
+// - Lists the controls and every phase in play order.
+// - Searches the glossary by term or definition and links to the official rules in a new tab.
+// - Can be skipped.
+// - Matches every word of a search, ignoring case and spaces.
+
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";

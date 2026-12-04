@@ -1,4 +1,15 @@
-// From the repository root: frontend\node_modules\.bin\vitest.cmd run --root . --config frontend\vite.config.ts engine\src\tests\enginePhases.test.ts
+// npm test -- tests/engine/gameplay/enginePhases.test.ts
+// - Enters the first player move phase when a character can move.
+// - Skips the second player move phase when no character can move.
+// - Allows a Step character in the front line to enter the move phase.
+// - Enters attack when an active front-line character can attack.
+// - Skips attack when no active character is available.
+// - Switches active players after each turn and advances the round after player two.
+// - Does not discard when hand has 8 or fewer cards.
+// - Discards excess cards to the removal area until the hand has eight cards.
+// - Discards specified cards first to removal down to 8.
+// - Prompts the player to discard to removal when advancing from end phase with > 8 cards.
+
 import { describe, expect, it } from 'vitest'
 
 import type { Card, CardInstance } from '../../../shared/src/card.js'

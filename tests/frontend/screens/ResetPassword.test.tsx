@@ -1,3 +1,8 @@
+// npm --prefix frontend test -- tests/frontend/screens/ResetPassword.test.tsx
+// - Requires matching passwords before updating the account.
+// - Updates the password using a valid recovery session.
+// - Does not allow a reset when the recovery link has expired.
+
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";

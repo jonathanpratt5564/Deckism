@@ -1,0 +1,16 @@
+{
+  "extends": "../../frontend/tsconfig.app.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "typeRoots": ["../../frontend/node_modules/@types", "../../frontend/node_modules"],
+    "paths": {
+      "@testing-library/jest-dom/vitest": ["../../frontend/node_modules/@testing-library/jest-dom/types/vitest.d.ts"],
+      "@testing-library/*": ["../../frontend/node_modules/@testing-library/*"],
+      "react": ["../../frontend/node_modules/@types/react"],
+      "react/*": ["../../frontend/node_modules/@types/react/*"],
+      "react-router-dom": ["../../frontend/node_modules/react-router-dom"],
+      "vitest": ["../../frontend/node_modules/vitest/dist/index.d.ts"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx"]
+}

@@ -1,3 +1,7 @@
+// npm --prefix frontend test -- tests/frontend/lib/matchShare.test.ts
+// - Round trips a UUID through a short pasteable code.
+// - Rejects malformed codes and summarizes a match log.
+
 import { describe, expect, it } from "vitest";
 import { matchIdFromCode, matchShareCode, matchSummaryText } from "../../../frontend/src/lib/matchShare";
 

@@ -1,3 +1,18 @@
+// npm --prefix frontend test -- tests/frontend/screens/DeckEditor.test.tsx
+// - Loads the saved deck and displays its quantities and metrics.
+// - Updates card quantities and counts when cards are added and removed.
+// - Shows deck analytics that update as cards are added.
+// - Saves the edited main and AP cards and shows success feedback.
+// - Shows a save error and keeps the edits available for retry.
+// - Shows a useful error when the saved deck cannot be loaded.
+// - Blocks navigation with unsaved edits and allows continuing to edit.
+// - Discards unsaved edits and navigates to the requested page.
+// - Saves successfully before completing a blocked navigation.
+// - Warns on Special, Color, and Final trigger counts, permits draft edits, and clears resolved warnings.
+// - Blocks incomplete complete-deck saves and includes draft status in unsaved changes.
+// - Saves a valid deck as complete.
+// - Displays an error for an invalid saved complete deck and allows recovery as draft.
+
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";

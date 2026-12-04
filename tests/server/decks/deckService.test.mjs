@@ -1,3 +1,25 @@
+// npm test -- tests/server/decks/deckService.test.mjs
+// - Duplicates only the saved contents and lets the database allocate identity and slot.
+// - Does not insert when the source is missing or cannot be loaded.
+// - Rejects deletion confirmation when missing, empty, false, or the string 'true'.
+// - Scopes confirmed deletion to the owner and requested deck.
+// - Propagates rename and deletion failures.
+// - Reports the database capacity rejection as a conflict.
+// - Renames only the requested owned deck without changing its cards.
+// - Returns not found for missing or unowned decks.
+// - Rejects invalid rename names and IDs before writing.
+// - Creates a trimmed, empty draft owned by the authenticated account.
+// - Rejects null input, missing names, whitespace-only names, non-string names, and names over 50 characters
+//   before writing.
+// - Loads decks using the authenticated owner and maps persisted card contents.
+// - Propagates database failures instead of reporting a successful save or empty list.
+// - Rejects incomplete non-drafts without touching the database.
+// - Rejects draft status values of 'false', 'true', 0, and null.
+// - Rejects complete 50-card decks exceeding Special, Color, or Final trigger limits while allowing the same
+//   drafts.
+// - Persists valid complete decks with server-validated contents.
+// - Cannot duplicate a corrupted complete deck as complete.
+
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { jjkBlueSukunaStarterDeck } from "../../../shared/src/starterDecks/jjkBlueSukunaStarterDeck.ts";
 import { cards, cardsById } from "../../../shared/src/cards/index.ts";

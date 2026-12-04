@@ -1,4 +1,14 @@
-// Run every registered card through each supported timing and legal choice path.
+// npm test -- tests/engine/abilities/registeredAbilities.test.ts
+// - Exercises every non-AP card's registered timings, including life triggers, playable main abilities,
+//   sideline abilities, and cards with no timing.
+// - Runs each card from either player's seat with regular and low deck counts, accepting and skipping optional
+//   effects.
+// - Resumes bottom ordering, grouped and bounded target choices, and option prompts until the queue is empty,
+//   with fewer than 100 responses.
+// - Preserves the original prompt across cloning and retains unique card instance IDs after resolution.
+// - Verifies continuous effects remain stable on repeated refreshes before and after switching the active
+//   player.
+
 import { describe, expect, it } from "vitest";
 import { cards, cardsById } from "../../../shared/src/cards/index";
 import type { Card, CardInstance } from "../../../shared/src/card";

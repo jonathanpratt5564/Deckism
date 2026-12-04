@@ -1,4 +1,14 @@
-// From the repository root: frontend\node_modules\.bin\vitest.cmd run --root . --config frontend\vite.config.ts engine\src\tests\matchLog.test.ts
+// npm test -- tests/engine/gameplay/matchLog.test.ts
+// - Formats card identifiers as 'cardId (Character Name)'.
+// - Formats multiple card identifiers.
+// - Logs actions in strict sequential order.
+// - Logs revealed cards with card ID and name for identification.
+// - Logs card effect text with its timing.
+// - Reflects only public information with no hidden details on card draw.
+// - Logs public plays, moves, attacks, and damage.
+// - Returns structured entries for socket/gui consumers.
+// - Logs structured public events through one consolidated API.
+
 import { describe, expect, it } from 'vitest'
 
 import { formatCard, formatCards, MatchLogger } from '../../../shared/src/matchLog.js'

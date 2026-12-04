@@ -1,3 +1,9 @@
+// npm --prefix frontend test -- tests/frontend/screens/Home.test.tsx
+// - Offers the tutorial on first login and starts it.
+// - Saves the skip so the offer isn't shown again.
+// - Doesn't offer it again once seen, but it can still be opened from Home.
+// - Waits for saved settings before offering.
+
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";

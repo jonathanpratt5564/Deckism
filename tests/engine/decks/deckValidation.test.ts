@@ -1,3 +1,15 @@
+// npm test -- tests/engine/decks/deckValidation.test.ts
+// - Accepts the 50-card starter and three AP cards.
+// - Rejects decks of 49 and 51 main cards.
+// - Aggregates duplicate entries for the four-copy limit.
+// - Counts Special, Color, and Final triggers across different cards and duplicate entries.
+// - Does not restrict other triggers or mixed colors.
+// - Rejects mixed source titles and allows different sets of the same title.
+// - Counts printings of the same card number together.
+// - Applies the current restricted-card copy limits.
+// - Rejects unknown cards, invalid quantities, and misplaced AP cards.
+// - Requires three known AP cards, allowing repeated APs.
+
 import { afterEach, describe, expect, it } from "vitest";
 import { cards, cardsById } from "../../../shared/src/cards";
 import { createDeckInstances, getTriggerCounts, validateDeck } from "../../../shared/src/deck";

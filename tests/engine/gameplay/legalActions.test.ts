@@ -1,3 +1,10 @@
+// npm test -- tests/engine/gameplay/legalActions.test.ts
+// - Every advertised play and main ability is accepted by the action processor.
+// - Uses modified energy requirements and rejects unaffordable cards.
+// - Still exposes valid raid targets when both lines are full.
+// - Does not expose ordinary actions to the inactive player or during a pending choice.
+// - Every advertised move and attack is accepted.
+
 import { describe, expect, it } from "vitest";
 import { createPracticeGame } from "../../../frontend/src/game/practiceGame";
 import { getLegalGameActions } from "../../../engine/src/legalActions";

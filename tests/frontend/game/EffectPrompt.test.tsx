@@ -1,3 +1,11 @@
+// npm --prefix frontend test -- tests/frontend/game/EffectPrompt.test.tsx
+// - Submits modes in the user's chosen order.
+// - Submits an explicit empty selection when skipping an optional target.
+// - Reorders bottom-only cards without offering top placement.
+// - Shows the whole looked-at group but only enables eligible picks.
+// - Shows a Continue action for a search with no legal picks.
+// - Uses board-controlled selections when submitting a target choice.
+
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";

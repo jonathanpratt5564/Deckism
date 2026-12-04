@@ -1,3 +1,8 @@
+// npm test -- tests/server/accounts/accountService.test.mjs
+// - Validates and saves a trimmed email as confirmed.
+// - Removes match history before deleting the auth user.
+// - Does not delete the auth user if match history cleanup fails.
+
 import { describe, expect, it, vi } from "vitest";
 import { createAccountService } from "../../../server/services/accountService.js";
 

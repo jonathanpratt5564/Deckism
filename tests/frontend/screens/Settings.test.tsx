@@ -1,3 +1,10 @@
+// npm --prefix frontend test -- tests/frontend/screens/Settings.test.tsx
+// - Saves an email change through the account API.
+// - Requires matching passwords, then updates and clears both password fields.
+// - Deletes only after the user types the confirmation word.
+// - Saves the email verification setting for password-based accounts.
+// - Prevents enabling email verification while signed in with Google.
+
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";

@@ -1,6 +1,38 @@
-// From the repository root: npm run test:deck-history
-// Server only: npx vitest run --config tests/vitest.config.mts tests/server/decks/deckHistory.test.mjs
-// Uses isolated in-memory PostgreSQL; no Supabase credentials or live account required.
+// npm test -- tests/server/decks/deckHistory.test.mjs
+// - Starts a new deck with no previous versions.
+// - Archives exact previous contents and timestamps, newest first, on each changed save.
+// - Archives main-card removals, AP removals and duplicates, and quantity changes as independent snapshots.
+// - Archives renames and complete/draft transitions.
+// - Does not add history or change the timestamp on identical saves or trimmed identical renames.
+// - Preserves the deck and history after rejecting unknown cards, zero, negative, or fractional quantities,
+//   excess copies, missing arrays, invalid or excess AP cards, invalid completion, and nonboolean draft status.
+// - Restores all saved fields and preserves deck identity, creation date, slot, and the replaced version.
+// - Can restore the replaced deck again, including duplicate AP cards and complete status.
+// - Rejects restore confirmation when missing, null, empty, false, the string 'true', or the number 1.
+// - Rejects missing versions/decks and versions belonging to a different deck of the same owner.
+// - Rejects empty IDs, arbitrary strings, an SQL-like string, and a malformed UUID before querying decks or
+//   versions.
+// - Hides history and rejects restoration by another account, even with known IDs.
+// - Retains saved versions and restored current contents across fresh service/account sessions.
+// - Retains current contents and usable history after exporting and reopening the actual database.
+// - Restores at full deck capacity without allocating a new slot or consuming another deck.
+// - Uses deterministic ID ordering for versions with the same archive timestamp.
+// - Lists only the requested deck's history even when the account owns several decks with versions.
+// - Does not copy source history when duplicating a deck and cascades history on deletion.
+// - Rolls back both the changed deck and archive if the save transaction fails.
+// - Rolls back restoration if archiving the replaced deck fails.
+// - Handles a restore to identical contents without generating a duplicate history entry.
+// - Enforces history RLS and prevents authenticated clients from forging/deleting history or calling restore
+//   RPC.
+// - Requires authentication for history listing and version restoration.
+// - Serves owner-scoped history without caching and restores through the HTTP endpoint.
+// - Returns 400/404 through HTTP for unconfirmed, missing, and cross-account restore/history requests.
+// - Hides internal history-list and restore failures in HTTP responses.
+// - Treats an empty/null history query result as no previous versions.
+// - Propagates archive read failures after verifying ownership.
+// - Passes only trusted owner/deck/version parameters to the atomic restore RPC.
+// - Reports restore database errors and null results.
+
 import express from "express";
 import { PGlite } from "@electric-sql/pglite";
 import { once } from "node:events";

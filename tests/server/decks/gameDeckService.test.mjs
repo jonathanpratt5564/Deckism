@@ -1,3 +1,14 @@
+// npm test -- tests/server/decks/gameDeckService.test.mjs
+// - Requires a selection and never trusts an opponent's deck ID.
+// - Rejects draft and invalid decks during selection and queue entry.
+// - Reloads decks for private, casual, ranked, and tournament play and rejects a deck changed to draft.
+// - Rejects selected decks that subsequently become invalid or are deleted.
+// - Uses each owner's saved cards without exposing deck contents in public match metadata.
+// - Requires a fresh valid deck at confirmation if a queued deck becomes invalid.
+// - Revalidates a previously played deck when confirming a rematch ready check.
+// - Does not queue a cancelled search after asynchronous validation finishes.
+// - Lets every player select the built-in starter without a saved deck and validates it at match start.
+
 import { describe, expect, it, vi } from "vitest";
 import { createGameDeckService } from "../../../server/services/gameDeckService.js";
 import { createInitialGame } from "../../../server/services/gameSetupService.js";

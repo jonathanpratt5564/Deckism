@@ -1,4 +1,15 @@
-// Exercise the actual screen instead of only calling resolver helpers.
+// npm --prefix frontend test -- tests/frontend/screens/Match.test.tsx
+// - Plays Yuji and completes all three search choices in the GUI.
+// - Offers the raid move and waits for an authoritative reply after choosing either Yes or No.
+// - Uses the same click-and-highlight interactions in casual, ranked, and private matches.
+// - Clicks a glowing slot and runs Yuji's search using authoritative replies.
+// - Uses effective costs and full-line legality rather than printed base stats.
+// - Highlights only the energy line when the front line is full.
+// - Selects a movable energy character before clicking a glowing front slot.
+// - Allows board targeting when the chooser is not the active player.
+// - Shows rematch controls after completion, waits for the opponent, and opens the rematch ready check after
+//   acceptance.
+
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -140,7 +151,7 @@ describe("casual match uses the practice board", () => {
         expect(prompt.getByText("Move to the front line?")).toBeInTheDocument();
         const raider = fixture.match.gameState.player1.energyLine.find((card: any) => card.card.id === "JJK-1-040")!;
         expect(raider.active).toBe(true);
-        await user.click(prompt.getByRole("button", { name: answer, exact: true }));
+        await user.click(prompt.getByRole("button", { name: answer }));
         expect(raider.location).toBe(fixture.match.gameState.player1.energyLine);
         await fixture.acknowledge();
         const game = fixture.match.gameState;
@@ -183,7 +194,7 @@ describe("casual match uses the practice board", () => {
             "drop",
         );
         expect(
-            screen.queryByRole("button", { name: "Play to front line", exact: true }),
+            screen.queryByRole("button", { name: "Play to front line" }),
         ).not.toBeInTheDocument();
         await user.click(slot);
         expect(fixture.requests).toHaveLength(1);

@@ -1,19 +1,14 @@
-/*
- * Run from the repository root:
- * npx vitest run --config tests/vitest.config.mts tests/server/matches/preMatch.test.mjs
- *
- * Tests:
- * - Pairing publishes both selected deck snapshots and initial readiness to both sockets.
- * - Spectators cannot join, confirm, or select another player's deck.
- * - Valid confirmations and cancellations publish synchronized readiness.
- * - Draft and invalid decks are rejected with explanations.
- * - Deck changes reset both statuses, publish the new contents, and reject stale confirmations.
- * - One confirmation cannot start a match, while two start one game with the confirmed snapshots.
- * - A disconnect resets readiness, and reconnecting restores the same ready check.
- * - An in-flight confirmation cannot commit after the player cancels it.
- * - Two ranked players paired by the periodic queue pass enter a ready check.
- * - An accepted private rematch opens a fresh ready check and allows a different deck.
- */
+// npm test -- tests/server/matches/preMatch.test.mjs
+// - Publishes both selected decks and initial readiness to both sockets, restricts ready checks to
+//   participants, and rejects an opponent's deck ID.
+// - Broadcasts confirmation and cancellation without starting a one-sided match.
+// - Rejects draft and invalid decks with explanations and leaves the player unready.
+// - Resets readiness on a deck change and starts once with the confirmed decks.
+// - Resets readiness on disconnect and restores access on reconnect.
+// - Does not let an in-flight confirmation override cancellation.
+// - Opens a ready check when ranked search windows expand enough to pair.
+// - Allows changing decks before starting an accepted private rematch.
+
 import { describe, expect, it, vi } from "vitest";
 import { MatchService } from "../../../server/services/matchService.js";
 import { createInitialGame } from "../../../server/services/gameSetupService.js";

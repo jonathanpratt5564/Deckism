@@ -1,3 +1,7 @@
+// npm --prefix frontend test -- tests/frontend/screens/Leaderboard.test.tsx
+// - Loads and displays players with their placement, tier icon, and points.
+// - Loads another page when Show More is clicked.
+
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";

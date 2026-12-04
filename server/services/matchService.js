@@ -181,8 +181,8 @@ export class MatchService {
     onMatchChanged,
     disconnectGraceMs = DISCONNECT_GRACE_MS,
     {
-      createGameState = null,
-      processGameAction = null,
+      createGameState = /** @type {typeof import("./gameSetupService.js").createInitialGame | null} */ (null),
+      processGameAction = /** @type {typeof import("../../engine/src/actionProcessor.ts").processGameAction | null} */ (null),
       playTimerMs,
       maxDisconnectCount,
       awardMatchPoints = null,

@@ -1,16 +1,12 @@
-/*
- * Run from the repository root:
- * npm --prefix frontend test -- tests/frontend/screens/PreMatch.test.tsx
- *
- * Tests:
- * - Both selected decks and initial ready statuses render.
- * - Either deck can be inspected with card images, main deck quantities, and grouped AP quantities.
- * - Ready and cancel-ready send the player's intent, and server updates redraw both statuses.
- * - Selecting a deck sends its ID, and incoming deck changes update an open inspection.
- * - Invalid-deck explanations are visible and the player stays unready.
- * - A ready update stays on the screen. A match-start event opens the match.
- * - Both players' visible equipped cosmetics appear on their own player panels.
- */
+// npm --prefix frontend test -- tests/frontend/screens/PreMatch.test.tsx
+// - Shows both selected decks and readiness, and inspects main-card images and quantities plus grouped
+//   duplicate AP cards.
+// - Shows the cosmetics equipped by each player.
+// - Sends ready and cancel-ready requests, reflects both players' statuses, and waits for a match event before
+//   navigating.
+// - Sends the selected deck ID, refreshes the open inspection, and shows an invalid-deck explanation without
+//   marking the player ready.
+
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";

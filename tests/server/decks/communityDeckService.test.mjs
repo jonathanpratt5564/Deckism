@@ -1,3 +1,11 @@
+// npm test -- tests/server/decks/communityDeckService.test.mjs
+// - Publishes a complete saved-deck snapshot owned by the requester.
+// - Does not publish drafts or invalid saved decks.
+// - Lists newest first with a bounded page.
+// - Returns one published deck and rejects a missing deck.
+// - Reports duplicate publications as a conflict.
+// - Only unpublishes the requester’s own post.
+
 import { describe, expect, it, vi } from "vitest";
 import { jjkBlueSukunaStarterDeck } from "../../../shared/src/starterDecks/jjkBlueSukunaStarterDeck.ts";
 import { createCommunityDeckService } from "../../../server/services/communityDeckService.js";

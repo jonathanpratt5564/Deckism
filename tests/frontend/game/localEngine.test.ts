@@ -1,3 +1,13 @@
+// npm --prefix frontend test -- tests/frontend/game/localEngine.test.ts
+// - Uses a real 50-card deck with distinct instances and a mixed top five.
+// - Completes Yuji's search, bottom ordering and hand payment without repeating the search.
+// - Allows skipping the Finger and does not ask for a hand payment.
+// - Shows all non-matching cards and finishes when a search misses.
+// - Does not commit an illegal search response or spend AP twice.
+// - Supports events and opponent-controlled turns through the same action processor.
+// - Offers attack and blocking decisions in practice.
+// - Returns phase errors instead of silently swallowing them.
+
 import { describe, expect, it } from "vitest";
 import {
     createPracticeMatch,

@@ -1,3 +1,9 @@
+// npm --prefix frontend test -- tests/frontend/screens/Registration.test.tsx
+// - Rejects empty form fields.
+// - Rejects invalid email addresses.
+// - Rejects invalid usernames and mismatched passwords.
+// - Creates an account with the username metadata.
+
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";

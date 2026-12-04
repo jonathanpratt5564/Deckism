@@ -1,3 +1,7 @@
+// npm --prefix frontend test -- tests/frontend/screens/Replay.test.tsx
+// - Loads a saved replay and stops at both ends of the timeline.
+// - Provides replay access controls and a log summary.
+
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";

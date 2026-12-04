@@ -1,3 +1,8 @@
+// npm test -- tests/server/accounts/userSettingsService.test.mjs
+// - Defaults two-factor authentication off and ignores malformed saved values.
+// - Accepts a boolean 2FA change and rejects unknown or mistyped settings.
+// - Merges and persists changes without dropping existing preferences.
+
 import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_USER_SETTINGS,

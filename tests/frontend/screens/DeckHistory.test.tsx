@@ -1,6 +1,55 @@
-// From the repository root: npm run test:deck-history
-// GUI only: npm --prefix frontend test -- tests/frontend/screens/DeckHistory.test.tsx
-// Uses jsdom and mocked API responses; the companion server suite checks real persistence.
+// npm --prefix frontend test -- tests/frontend/screens/DeckHistory.test.tsx
+// - Starts empty with both actions disabled, and empty undo/redo are harmless.
+// - Undoes and redoes every edit in order across both stack boundaries.
+// - Clears the entire redo branch after a new edit.
+// - Does not record identical edits or destroy redo on a no-op.
+// - Treats main cards, AP order/duplicates, and draft status as one atomic edit.
+// - Reset clears both stacks, including when replacing contents with an identical snapshot.
+// - Keeps independent editor sessions isolated.
+// - Retains a long edit history without losing or reversing the order of intermediate states.
+// - Does not mutate frozen prior snapshots through repeated undo/redo.
+// - Shows saved dates/times and selects the newest version by default.
+// - Shows full contents, added/removed cards, quantity differences, duplicate AP totals, and name changes.
+// - Switches selected versions, handles empty contents, and compares newly added cards to zero.
+// - Reports unchanged card quantities and differences in completion status.
+// - Aggregates duplicate main-card entries and falls back to IDs for unknown historical cards.
+// - Shows a useful empty-history state without a restore action.
+// - Handles history load failures from Error objects and non-Error rejections.
+// - Shows a loading state and aborts an outstanding history request when closed/unmounted.
+// - Prompts without issuing a restore request, warns about unsaved edits, and cancels without changing
+//   anything.
+// - Restores the selected version only after confirmation and reports the returned saved deck.
+// - Disables confirmation, selection, cancel and close while restoring and prevents duplicate requests.
+// - Retains the selected version and allows retry after Error objects and non-Error restore failures.
+// - Initially disables unavailable undo/redo without making extra API requests.
+// - Undoes/redoes quantity edits and immediately updates counts, totals, analytics, validation, and dirty
+//   status.
+// - Undoes/redoes new additions and complete removals, preserving card order and quantities.
+// - Undoes removal of the last copy and restores the card.
+// - Undoes/redoes AP additions and removals including duplicate AP cards.
+// - Undoes/redoes draft status and clears redo after a different edit.
+// - Immediately revalidates complete-deck status when an edit is undone and redone.
+// - Immediately updates Special, Color, and Final trigger counts and warnings on undo and redo.
+// - Undoes removal of the final AP card and restores empty-state visibility correctly.
+// - Clears a rejected completion error when undo returns the editor to its saved draft.
+// - Does not add history for a blocked main-card addition at the copy limit.
+// - Does not add history for additions at the 50-card or 3-AP limits.
+// - Preserves undo/redo through saves and makes undoing saved contents an unsaved edit.
+// - Preserves the pending redo branch when saving after undo.
+// - Keeps edits and undo available after a failed save, and undo clears stale save errors.
+// - Disables edit and undo/redo controls during an in-flight save.
+// - Compares history against saved deck contents and preserves unsaved edits and both stacks when the user
+//   cancels.
+// - Confirmed restoration updates the entire GUI, clears session stacks, and leaves no unsaved changes.
+// - Loads fresh history after restore, including the version the server archived.
+// - Failed restoration keeps the current deck and unsaved edits, and closing history restores undo/redo.
+// - Lets the user save and leave from the unsaved dialog while history is open.
+// - Prevents save/discard during an outstanding restore if navigation is attempted.
+// - Blocks leaving after undoing a saved change, and allows leaving after redoing to the saved state.
+// - Warns before browser unload only while undo/redo has left unsaved changes.
+// - Reloads the current deck and persistent history on a new GUI session without carrying session undo/redo.
+// - Does not carry old history or undo/redo to another deck route.
+
 import { act, cleanup, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
