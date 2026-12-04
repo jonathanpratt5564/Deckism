@@ -3,6 +3,12 @@ import { supabase } from "./supabase";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
+// Card art providers may prohibit browser hotlinking. The API relays only
+// catalogued card images so the app can display them reliably.
+export function cardImageUrl(cardId: string): string {
+  return `${API_URL}/card-images/${encodeURIComponent(cardId)}`;
+}
+
 export async function apiFetch(
   path: string,
   options: RequestInit = {}

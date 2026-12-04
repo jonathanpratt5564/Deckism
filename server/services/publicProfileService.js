@@ -35,8 +35,14 @@ export function createPublicProfileService(
   }
 
   return {
-    async getRankedLeaderboard() {
-      // Keep the leaderboard ordering and eligibility aligned with the Top 100 badge.
+    async getRankedLeaderboard(userId, input = {}) {
+      const offset = Number(input.offset ?? 0);
+      const limit = Number(input.limit ?? 25);
+      if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+        throw httpError("offset must be at least 0 and limit must be between 1 and 100.", 400);
+      }
+      // Load the ranked population once so a player's exact position and nearby
+      // rows use the same tie-breakers as every paged result.
       const { data: players, error } = await database
         .from("profiles")
         .select("id, username, ranked_points, ranked_games_played, hidden_mmr")
@@ -45,11 +51,11 @@ export function createPublicProfileService(
         .order("ranked_points", { ascending: false })
         .order("hidden_mmr", { ascending: false })
         .order("id", { ascending: true })
-        .limit(100);
+        .limit(1000);
       if (error)
         throw new Error(`Could not load ranked leaderboard: ${error.message}`);
 
-      return (players ?? []).map((player, index) => {
+      const ranked = (players ?? []).map((player, index) => {
         const rank = getRankTier(player.ranked_points ?? 0);
         const { data: image } = database.storage
           .from("rank")
@@ -64,6 +70,12 @@ export function createPublicProfileService(
           tierImageUrl: image?.publicUrl ?? "",
         };
       });
+      const viewerIndex = ranked.findIndex((player) => player.id === userId);
+      const viewer = viewerIndex === -1 ? null : {
+        ...ranked[viewerIndex],
+        nearby: ranked.slice(Math.max(0, viewerIndex - 2), viewerIndex + 3),
+      };
+      return { players: ranked.slice(offset, offset + limit), total: ranked.length, viewer };
     },
 
     async searchPlayers(query) {
@@ -130,6 +142,7 @@ export function createPublicProfileService(
             "is_public",
             "favorite_card_id",
             "favorite_deck_id",
+            "showcase_card_ids",
             ...EQUIPPED_SLOTS.map(([, column]) => column),
           ].join(", "),
         )
@@ -193,6 +206,7 @@ export function createPublicProfileService(
           statistics: null,
           favoriteCardId: null,
           favoriteDeck: null,
+          showcaseCardIds: [],
           avatar: equipped.avatar,
           banner: null,
           board: null,
@@ -217,13 +231,13 @@ export function createPublicProfileService(
       if (profile.favorite_deck_id) {
         const { data, error } = await database
           .from("decks")
-          .select("id, name, cards")
+          .select("id, name, cards, ap_card_ids")
           .eq("id", profile.favorite_deck_id)
           .eq("user_id", profile.id)
           .maybeSingle();
         if (error)
           throw new Error(`Could not load featured deck: ${error.message}`);
-        favoriteDeck = data ?? null;
+        favoriteDeck = data ? { id: data.id, name: data.name, cards: data.cards, apCardIds: data.ap_card_ids ?? [] } : null;
       }
 
       return {
@@ -255,6 +269,7 @@ export function createPublicProfileService(
         },
         favoriteCardId: profile.favorite_card_id ?? null,
         favoriteDeck,
+        showcaseCardIds: profile.showcase_card_ids ?? [],
         ...equipped,
       };
     },

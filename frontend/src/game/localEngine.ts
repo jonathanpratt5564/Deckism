@@ -50,7 +50,11 @@ function project(view: MatchView, game: GameState): MatchView {
             lifeCount: player.life.length,
             frontLine: player.frontLine.map(slot),
             energyLine: player.energyLine.map(slot),
-            ap: player.ap.map((card) => ({ faceUp: card.faceUp, active: card.active })),
+            ap: player.ap.map(({ card, faceUp, active }) => ({
+                faceUp,
+                active,
+                ...(faceUp && { cardId: card.id }),
+            })),
             sideline: player.sideline.map((card) => ({ instanceId: card.instanceId, cardId: card.card.id})),
             sidelineCount: player.sideline.length,
             energyTotal: player.energyLine.reduce((n, card) => n + card.energyGeneration, 0),

@@ -2,9 +2,10 @@ import { validateDeck, getCardCopyLimit } from "../../shared/src/deck.ts";
 import { MAX_DECKS } from "../../shared/src/deckLimits.ts";
 import { cardsById } from "../../shared/src/cards/index.ts";
 
-const columns = "id, name, cards, ap_card_ids, created_at, slot, is_draft";
+const columns = "id, name, cards, ap_card_ids, created_at, slot, is_draft, is_favorite, is_archived";
 function toDeck(row) {
   return { id: row.id, name: row.name, cards: row.cards,
+    isFavorite: row.is_favorite ?? false, isArchived: row.is_archived ?? false,
     isDraft: row.is_draft ?? true, apCardIds: row.ap_card_ids, createdAt: row.created_at, slot: row.slot };
 }
 
@@ -48,6 +49,14 @@ export function createDeckService(database) {
       throw Object.assign(new Error(`Deck capacity reached (${MAX_DECKS} decks maximum).`), { status: 409 });
     }
     if (error) throw new Error(`Could not create deck: ${error.message}`);
+    return toDeck(data);
+  }
+
+  async function updateDeck(userId, deckId, fields, errorMessage) {
+    const { data, error } = await database.from("decks").update(fields)
+      .eq("user_id", userId).eq("id", deckId).select(columns).maybeSingle();
+    if (error) throw new Error(`${errorMessage}: ${error.message}`);
+    if (!data) throw notFound();
     return toDeck(data);
   }
 
@@ -99,11 +108,21 @@ export function createDeckService(database) {
     async renameDeck(userId, deckId, input) {
       const name = validateName(input);
       validateId(deckId);
-      const { data, error } = await database.from("decks").update({ name })
-        .eq("user_id", userId).eq("id", deckId).select(columns).maybeSingle();
-      if (error) throw new Error(`Could not rename deck: ${error.message}`);
-      if (!data) throw notFound();
-      return toDeck(data);
+      return updateDeck(userId, deckId, { name }, "Could not rename deck");
+    },
+    async updateDeckSettings(userId, deckId, input) {
+      validateId(deckId);
+      const { isFavorite, isArchived } = input ?? {};
+      if ((isFavorite === undefined && isArchived === undefined) ||
+          (isFavorite !== undefined && typeof isFavorite !== "boolean") ||
+          (isArchived !== undefined && typeof isArchived !== "boolean")) {
+        throw Object.assign(new Error("Provide isFavorite or isArchived as a boolean."), { status: 400 });
+      }
+      const fields = {
+        ...(isFavorite !== undefined ? { is_favorite: isFavorite } : {}),
+        ...(isArchived !== undefined ? { is_archived: isArchived } : {}),
+      };
+      return updateDeck(userId, deckId, fields, "Could not save deck settings");
     },
     async updateDeckContents(userId, deckId, input) {
       validateId(deckId);
@@ -141,12 +160,8 @@ export function createDeckService(database) {
       }
       const isDraft = input.isDraft ?? true;
       assertCompleteDeck(input, isDraft);
-      const { data, error } = await database.from("decks")
-        .update({ cards: input.cards, ap_card_ids: input.apCardIds, is_draft: isDraft })
-        .eq("user_id", userId).eq("id", deckId).select(columns).maybeSingle();
-      if (error) throw new Error(`Could not save deck: ${error.message}`);
-      if (!data) throw notFound();
-      return toDeck(data);
+      return updateDeck(userId, deckId,
+        { cards: input.cards, ap_card_ids: input.apCardIds, is_draft: isDraft }, "Could not save deck");
     },
     async duplicateDeck(userId, deckId, input = {}) {
       validateId(deckId);

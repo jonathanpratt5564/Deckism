@@ -7,7 +7,7 @@
 .player-profile-message {
   padding: 2rem;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   text-align: center;
   background: var(--bg-1);
 }
@@ -23,7 +23,7 @@
   color: var(--text-2);
 }
 .account-avatar { position: relative; }
-.player-status-dot { position: absolute; top: 0.25rem; right: 0.25rem; width: 0.8rem; height: 0.8rem; border: 2px solid var(--bg-1); border-radius: 50%; }
-.player-status-dot.online { background: #66dc83; box-shadow: 0 0 0.55rem #66dc83, 0 0 1rem rgba(102, 220, 131, 0.7); }
+.player-status-dot { position: absolute; top: 0.25rem; right: 0.25rem; width: 0.8rem; height: 0.8rem; border: 2px solid var(--bg-1); border-radius: 50%; corner-shape: round; }
+.player-status-dot.online { background: var(--win); box-shadow: 0 0 0.55rem var(--win), 0 0 1rem rgba(102, 220, 131, 0.7); }
 .player-status-dot.offline { background: #dc4e55; }
 .player-private-note { color: var(--text-muted); font-size: 0.85rem; }

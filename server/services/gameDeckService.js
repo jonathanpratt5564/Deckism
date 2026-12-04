@@ -4,16 +4,20 @@ import { getPlayableDeckErrors } from "../../shared/src/savedDeck.ts";
 // Keep only IDs in the selection; always reload owned contents before starting play.
 export function createGameDeckService(deckService) {
   const selections = new Map();
-  async function loadDeck(userId, deckId) {
+  async function inspectDeck(userId, deckId) {
     if (!deckId) throw Object.assign(new Error("Select a complete deck before playing."), { status: 400 });
-    const deck = deckId === jjkBlueSukunaStarterDeck.id
+    return deckId === jjkBlueSukunaStarterDeck.id
       ? structuredClone(jjkBlueSukunaStarterDeck)
       : await deckService.getDeck(userId, deckId);
+  }
+  async function loadDeck(userId, deckId) {
+    const deck = await inspectDeck(userId, deckId);
     const errors = getPlayableDeckErrors(deck);
     if (errors.length) throw Object.assign(new Error(`Deck ${deck.name} cannot be played: ${errors.join(" ")}`), { status: 400 });
     return deck;
   }
   return {
+    inspectDeck,
     selectedId(userId) { return selections.get(userId) ?? null; },
     async select(userId, deckId) {
       const deck = await loadDeck(userId, deckId);

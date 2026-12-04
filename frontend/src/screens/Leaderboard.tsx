@@ -12,19 +12,22 @@ type RankedPlayer = {
   tierName: string;
   tierImageUrl: string;
 };
+const LEADERBOARD_PAGE_SIZE = 5;
 
 function Leaderboard() {
   const navigate = useNavigate();
   const [players, setPlayers] = useState<RankedPlayer[]>([]);
+  const [viewer, setViewer] = useState<(RankedPlayer & { nearby: RankedPlayer[] }) | null>(null);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let isCurrent = true;
-    apiFetch("/leaderboard/ranked")
-      .then((response) => response.json() as Promise<{ players?: RankedPlayer[] }>)
+    apiFetch(`/leaderboard/ranked?offset=0&limit=${LEADERBOARD_PAGE_SIZE}`)
+      .then((response) => response.json() as Promise<{ players?: RankedPlayer[]; total?: number; viewer?: (RankedPlayer & { nearby: RankedPlayer[] }) | null }>)
       .then((result) => {
-        if (isCurrent) setPlayers(result.players ?? []);
+        if (isCurrent) { setPlayers(result.players ?? []); setTotal(result.total ?? 0); setViewer(result.viewer ?? null); }
       })
       .catch((loadError: unknown) => {
         if (isCurrent) {
@@ -37,13 +40,21 @@ function Leaderboard() {
     return () => { isCurrent = false; };
   }, []);
 
+  async function showMore() {
+    try {
+      const response = await apiFetch(`/leaderboard/ranked?offset=${players.length}&limit=${LEADERBOARD_PAGE_SIZE}`);
+      const result = await response.json() as { players?: RankedPlayer[]; total?: number };
+      setPlayers((current) => [...current, ...(result.players ?? [])]);
+      setTotal(result.total ?? total);
+    } catch (loadError) { setError(loadError instanceof Error ? loadError.message : "Could not load more players."); }
+  }
+
   return (
     <main className="ranked-leaderboard-screen">
       <section className="ranked-leaderboard-card" aria-labelledby="ranked-leaderboard-title">
         <header className="ranked-leaderboard-heading">
           <div>
-            <span className="ranked-leaderboard-kicker">RANKED LADDER</span>
-            <h1 id="ranked-leaderboard-title">TOP 100 PLAYERS</h1>
+            <h1 id="ranked-leaderboard-title">RANKED LEADERBOARD</h1>
           </div>
           <button className="ranked-leaderboard-back" type="button" onClick={() => navigate(-1)}>
             BACK
@@ -84,6 +95,13 @@ function Leaderboard() {
             </table>
           </div>
         )}
+        {!loading && !error && viewer && (
+          <section className="ranked-viewer" aria-label="Your ranked position">
+            <h2>YOUR RANK</h2><p>#{viewer.place} · {viewer.tierName} · {viewer.rankedPoints.toLocaleString()} RP</p>
+            <div>{viewer.nearby.map((player) => <span key={player.id} className={player.id === viewer.id ? "current" : ""}>#{player.place} {player.username} · {player.rankedPoints.toLocaleString()} RP</span>)}</div>
+          </section>
+        )}
+        {!loading && !error && players.length < total && <button className="ranked-show-more" type="button" onClick={() => void showMore()}>SHOW MORE</button>}
       </section>
     </main>
   );

@@ -1,48 +1,67 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { MatchBoard } from "../game/MatchBoard";
-import type { MatchView } from "../game/matchView";
-import { fetchMatchReplay } from "../lib/matchSummary";
-import "./Match.css";
+import type { MatchView, MatchViewReplay } from "../game/matchView";
+import { apiFetch } from "../lib/api";
+import { matchShareCode, matchSummaryText } from "../lib/matchShare";
+import "./Replay.css";
+
+type ReplayData = MatchViewReplay;
+
+function visibleSnapshot(snapshot: ReplayData["initial"], viewer: string): MatchView {
+  const reverse = viewer === "opponent";
+  return { ...snapshot, yourTurn: false, you: reverse ? snapshot.opponent : snapshot.you, opponent: reverse ? snapshot.you : snapshot.opponent, log: [], abilitiesUsed: [] };
+}
 
 export default function Replay() {
   const { matchId = "" } = useParams();
   const navigate = useNavigate();
-  const [replay, setReplay] = useState<Awaited<ReturnType<typeof fetchMatchReplay>> | null>(null);
+  const [data, setData] = useState<ReplayData | null>(null);
   const [error, setError] = useState("");
-  const [index, setIndex] = useState(-1);
+  const [index, setIndex] = useState(0);
+  const [viewer, setViewer] = useState("you");
+  const [shareStatus, setShareStatus] = useState("");
+
   useEffect(() => {
     let current = true;
-    fetchMatchReplay(matchId).then((value) => { if (current) setReplay(value); })
-      .catch((reason: unknown) => { if (current) setError(reason instanceof Error ? reason.message : "Could not load replay."); });
+    setData(null); setIndex(0); setError("");
+    apiFetch(`/matches/${encodeURIComponent(matchId)}/replay`).then(async (response) => {
+      if (!response.ok) throw new Error("Replay unavailable.");
+      const replay = await response.json() as ReplayData;
+      if (current) {
+        setData({ ...replay, logEntries: replay.logEntries ?? (replay as unknown as { entries?: ReplayData["logEntries"] }).entries ?? [] });
+        setIndex(0);
+      }
+    }).catch((reason: unknown) => { if (current) setError(reason instanceof Error ? reason.message : "Could not load replay."); });
     return () => { current = false; };
   }, [matchId]);
 
-  const timeline = useMemo(() => {
-    if (!replay) return [];
-    const entries = replay.logEntries;
-    const groups: { turn: number; indexes: number[] }[] = [];
-    entries.forEach((entry, i) => {
-      let group = groups[groups.length - 1];
-      if (!group || group.turn !== entry.turn) groups.push(group = { turn: entry.turn, indexes: [] });
-      group.indexes.push(i);
-    });
-    return groups;
-  }, [replay]);
+  const entries = data?.logEntries ?? [];
+  const snapshot = useMemo(() => index === 0 ? data?.initial : entries[index - 1]?.snapshot, [data, entries, index]);
+  const log = useMemo(() => entries.slice(0, index).map((entry) => entry.message ?? entry.text), [entries, index]);
+  const summary = matchSummaryText(entries.map((entry) => entry.message ?? entry.text));
+  const view = snapshot ? { ...visibleSnapshot(snapshot, viewer), log } : null;
+  const copy = async (text: string, success: string) => {
+    try { await navigator.clipboard.writeText(text); setShareStatus(success); }
+    catch { setShareStatus("Copy is unavailable in this browser."); }
+  };
 
-  if (!replay) return <main className="match replay-loading"><p>{error || "Loading replay..."}</p><button className="mbtn" onClick={() => navigate(-1)}>Exit Replay</button></main>;
-  const view = (index < 0 ? replay.initial : replay.logEntries[index].snapshot) as MatchView;
-  const log = replay.logEntries.map((entry) => entry.message);
-  const selectedView = { ...view, log };
+  if (error) return <main className="replay-screen"><p role="alert">{error}</p><button onClick={() => navigate(-1)}>Back</button></main>;
+  if (!data || !view) return <main className="replay-screen"><p>Loading replay...</p></main>;
+  const players = [data.initial.you.name, data.initial.opponent.name];
+  const shareCode = matchShareCode(matchId);
+  const boardView = { ...view, you: { ...view.you, hand: [] }, opponent: { ...view.opponent, hand: [] } };
   return <main className="replay-screen">
-    <MatchBoard key={matchId} view={selectedView} legal={{ plays: [], moves: [], abilities: [], attacks: [] }} canAct={false} completed replay onConcede={() => navigate(-1)} onAction={() => undefined} onReplayLogSelect={(logIndex) => setIndex(logIndex - 1)} />
-    <nav className="replay-timeline" aria-label="Replay timeline">
-      <button type="button" className={index < 0 ? "active replay-start" : "replay-start"} onClick={() => setIndex(-1)} aria-label="Beginning of match">●</button>
-      <span className="replay-turn-label">Start</span>
-      {timeline.map((group) => <div className="replay-turn-group" key={group.turn} aria-label={`Turn ${group.turn}`}>
-        <span>TURN {group.turn}</span>
-        {group.indexes.map((i) => <button key={i} type="button" className={index === i ? "active" : ""} aria-label={`Turn ${group.turn}, action ${i + 1}`} aria-pressed={index === i} onClick={() => setIndex(i)} title={replay.logEntries[i].text} />)}
-      </div>)}
-    </nav>
+    <header className="replay-header"><div><h1>Match Replay</h1><p>{players.join(" vs ")}</p></div><div className="replay-share"><button onClick={() => void copy(`${location.origin}/replay/${matchId}`, "Replay link copied.")}>Copy replay link</button><button onClick={() => void copy(shareCode, "Replay code copied.")}>Copy replay code</button></div></header>
+    <div className="replay-toolbar">
+      <label>View as <select value={viewer} onChange={(event) => setViewer(event.target.value)}><option value="you">{players[0]}</option><option value="opponent">{players[1]}</option></select></label>
+      <div className="replay-navigation">
+        <button aria-label="Beginning" onClick={() => setIndex(0)} disabled={index === 0}>|&lt;</button><button aria-label="Previous action" onClick={() => setIndex((current) => Math.max(0, current - 1))} disabled={index === 0}>&lt;</button><span>Action {index} of {entries.length}</span><button aria-label="Next action" onClick={() => setIndex((current) => Math.min(entries.length, current + 1))} disabled={index === entries.length}>&gt;</button><button aria-label="End" onClick={() => setIndex(entries.length)} disabled={index === entries.length}>&gt;|</button>
+      </div><button onClick={() => navigate(`/matches/${matchId}`)}>Match summary</button>
+    </div>
+    <p className="replay-summary"><strong>Match summary:</strong> {summary}</p>
+    <MatchBoard key={matchId} view={boardView} legal={{ plays: [], moves: [], abilities: [], attacks: [] }} canAct={false} onAction={() => {}} onConcede={() => {}} completed readOnly summary={summary} />
+    <div className="replay-code" aria-label="Replay code">Replay code: <code>{shareCode}</code> · {shareStatus}</div>
+    <ol className="replay-log" aria-label="Replay timeline">{entries.map((entry, i) => <li key={i} aria-current={index === i + 1 ? "step" : undefined}><button onClick={() => setIndex(i + 1)}>Turn {entry.turn}: {(entry.message ?? entry.text).replace(/^Turn\s+\d+\s*-\s*/, "")}</button></li>)}</ol>
   </main>;
 }

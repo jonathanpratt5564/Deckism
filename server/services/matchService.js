@@ -2,9 +2,12 @@ import { jjkBlueSukunaStarterDeck } from "../../shared/src/starterDecks/jjkBlueS
 import { getLegalGameActions } from "../../engine/src/legalActions.ts";
 import { calculateMatchReward } from "./matchRewards.ts";
 import { randomUUID } from "node:crypto";
+import { getPlayableDeckErrors } from "../../shared/src/savedDeck.ts";
 
 const MAX_PLAYERS = 2;
-const DISCONNECT_GRACE_MS = 20 * 1000;
+// A disconnected player gets 60 seconds to reconnect, then the regular
+// 60-second timeout before auto-conceding (120 seconds total).
+const DISCONNECT_GRACE_MS = 60 * 1000;
 const PLAY_TIMER_MS = 60 * 1000;
 const MAX_DISCONNECT_COUNT = 5;
 // Ranked searches begin near a player's hidden MMR and widen their window over time.
@@ -152,6 +155,14 @@ function formatPublicEvent(event) {
   }
 }
 
+function toApView(cards) {
+  return cards.map(({ card, faceUp, active }) => ({
+    faceUp,
+    active,
+    ...(faceUp && { cardId: card.id }),
+  }));
+}
+
 function replaySnapshot(match) {
   const game = match.gameState;
   if (!game) return null;
@@ -165,7 +176,7 @@ function replaySnapshot(match) {
       energyLine: player.energyLine.map((card) => ({ instanceId: card.instanceId, cardId: card.card.id, bp: card.bp, gen: card.energyGeneration, active: card.active, apCost: card.apCost, energyRequired: card.energyRequired, keywords: card.effectiveKeywords, cannotAttack: card.cannotAttack })),
       energyActive: player.energyLine.filter((card) => card.active).reduce((sum, card) => sum + card.energyGeneration, 0),
       energyTotal: player.energyLine.reduce((sum, card) => sum + card.energyGeneration, 0),
-      ap: player.ap.map(({ faceUp, active }) => ({ faceUp, active })),
+      ap: toApView(player.ap),
       sideline: player.sideline.map((card) => ({ instanceId: card.instanceId, cardId: card.card.id })),
       sidelineCount: player.sideline.length, removalCount: player.removal.length,
     };
@@ -178,8 +189,8 @@ export class MatchService {
     onMatchChanged,
     disconnectGraceMs = DISCONNECT_GRACE_MS,
     {
-      createGameState = null,
-      processGameAction = null,
+      createGameState = /** @type {typeof import("./gameSetupService.js").createInitialGame | null} */ (null),
+      processGameAction = /** @type {typeof import("../../engine/src/actionProcessor.ts").processGameAction | null} */ (null),
       playTimerMs,
       maxDisconnectCount,
       awardMatchPoints = null,
@@ -189,6 +200,8 @@ export class MatchService {
       loadPlayerDeck = null,
       loadRankedRating = null,
       onSearchFailed = null,
+      loadReadyDeck = null,
+      onReadyChanged = null,
     } = {},
   ) {
     this.matches = new Map();
@@ -199,6 +212,9 @@ export class MatchService {
     this.queuedUser = new Map();
     this.startingUsers = new Set();
     this.pendingSearch = new Map();
+    this.userReadyCheck = new Map();
+    this.loadReadyDeck = loadReadyDeck;
+    this.onReadyChanged = onReadyChanged;
     this.loadPlayerDeck = loadPlayerDeck;
     this.loadRankedRating = loadRankedRating;
     this.onSearchFailed = onSearchFailed;
@@ -242,6 +258,7 @@ export class MatchService {
         connected:
           player.socketIds.size > 0 ||
           Boolean(match.rematchSocketIds?.get(player.id)?.size),
+        disconnectDeadlineAt: player.disconnectDeadlineAt ?? null,
         disconnectCount: player.disconnectCount ?? 0,
         noGracePeriod: this.isDisconnectTimerDisabled(player),
       })),
@@ -283,9 +300,6 @@ export class MatchService {
         player.enginePlayerId === "player1" ? "player2" : "player1"
       ];
     const opponent = match.players.find((entry) => entry.id !== player.id);
-    //Only send public AP status for the opponent; their hand contents stay private.
-    const toApView = (cards) =>
-      cards.map(({ faceUp, active }) => ({ faceUp, active }));
     const toBoardView = (cards) =>
       cards.map(
         ({
@@ -339,6 +353,8 @@ export class MatchService {
       phase: match.gameState.gamePhase,
       turn: match.gameState.turn,
       yourTurn: match.gameState.activePlayer === player.enginePlayerId,
+      turnDeadlineAt: match.playDeadlineAt ?? null,
+      opponentDisconnectDeadlineAt: opponent?.disconnectDeadlineAt ?? null,
       canChooseFirstPlayer:
         match.gameState.gamePhase === "decideFirstPlayer" &&
         match.gameState.activePlayer === player.enginePlayerId,
@@ -525,6 +541,12 @@ export class MatchService {
         );
         const loser = match.players.find((entry) => entry !== winner);
 
+        match.result = {
+          winnerId: winner.id,
+          loserId: loser.id,
+          reason: "life",
+        };
+
         await calculateAndStoreMatchRewards(
           match,
           winner,
@@ -535,11 +557,6 @@ export class MatchService {
         await this.updateRankedProgress(match, winner, loser);
 
         match.status = "completed";
-        match.result = {
-          winnerId: winner.id,
-          loserId: loser.id,
-          reason: "life",
-        };
         this.appendLog(match, `${winner.username} won the match.`);
         match.replaySnapshots.push(replaySnapshot(match));
         if (this.saveMatchResult) await this.persistMatchResult(match);
@@ -632,6 +649,9 @@ export class MatchService {
     matchType = "private",
     tournamentCode = null,
   ) {
+    if (players.some((player) => this.userReadyCheck.has(player.id))) {
+      throw new Error("A player is in a pre-match ready check.");
+    }
     if (players.some((player) => this.startingUsers.has(player.id))) {
       throw new Error("A match is already starting for a player.");
     }
@@ -645,7 +665,7 @@ export class MatchService {
   }
 
   // tournamentCode links each bracket match back to its lobby when the match ends.
-  createMatchForPlayers(players, matchType = "private", tournamentCode = null) {
+  createMatchForPlayers(players, matchType = "private", tournamentCode = null, matchId = randomUUID()) {
     if (
       players.length !== MAX_PLAYERS ||
       new Set(players.map(({ id }) => id)).size !== MAX_PLAYERS
@@ -654,6 +674,10 @@ export class MatchService {
     }
 
     for (const player of players) {
+      const readyCheck = this.userReadyCheck.get(player.id);
+      if (readyCheck && readyCheck.id !== matchId) {
+        throw new Error("A player is in a pre-match ready check.");
+      }
       if (this.userMatch.has(player.id)) {
         throw new Error("A player is already in a match.");
       }
@@ -670,7 +694,7 @@ export class MatchService {
     const logger = createLogger();
     logger.append(1, "Match created.");
     const match = {
-      id: randomUUID(),
+      id: matchId,
       status: "ready",
       matchType,
       tournamentCode,
@@ -747,16 +771,168 @@ export class MatchService {
     return { view: this.getMatchState(match), entry };
   }
 
+  readyCheckState(check) {
+    return {
+      id: check.id,
+      mode: check.mode,
+      revision: check.revision,
+      cancelled: check.cancelled,
+      players: check.players.map((player) => ({
+        id: player.id,
+        username: player.username,
+        deck: deckSnapshot(player.deck),
+        ready: player.ready,
+        connected: player.socketIds.size > 0,
+      })),
+    };
+  }
+
+  publishReadyCheck(check) {
+    const state = this.readyCheckState(check);
+    this.onReadyChanged?.(state, check.players.flatMap((player) => [...player.socketIds]));
+    return state;
+  }
+
+  createReadyCheck(entries, mode) {
+    if (entries.some(({ userId }) =>
+      this.userMatch.has(userId) || this.userReadyCheck.has(userId) ||
+      this.startingUsers.has(userId) || this.queuedUser.has(userId)
+    )) {
+      throw new Error("Both players must be available to enter the ready check.");
+    }
+    const check = {
+      id: randomUUID(), mode, revision: 0,
+      players: entries.map(({ userId, username, socketId, socketIds = [socketId], deck }) => ({
+        id: userId, username, socketIds: new Set(socketIds), deck, ready: false,
+      })),
+    };
+    for (const player of check.players) this.userReadyCheck.set(player.id, check);
+    return this.publishReadyCheck(check);
+  }
+
+  readyParticipant(id, userId) {
+    const check = this.userReadyCheck.get(userId);
+    if (!check || check.id !== id) throw new Error("This ready check is no longer available.");
+    return { check, player: check.players.find((entry) => entry.id === userId) };
+  }
+
+  joinReadyCheck(id, userId, socketId) {
+    const { check, player } = this.readyParticipant(id, userId);
+    const reconnecting = player.socketIds.size === 0;
+    clearTimeout(player.readyDisconnectTimer);
+    player.socketIds.add(socketId);
+    return reconnecting ? this.publishReadyCheck(check) : this.readyCheckState(check);
+  }
+
+  resetReadyCheck(check) {
+    check.revision++;
+    for (const player of check.players) player.ready = false;
+  }
+
+  replaceReadyDeck(check, player, deck) {
+    const key = (value) => JSON.stringify([deckSnapshot(value), value?.isDraft !== false, Boolean(value?.isArchived)]);
+    if (key(player.deck) === key(deck)) return false;
+    player.deck = structuredClone(deck);
+    this.resetReadyCheck(check);
+    this.publishReadyCheck(check);
+    return true;
+  }
+
+  async selectReadyDeck(id, userId, deckId) {
+    const { check, player } = this.readyParticipant(id, userId);
+    if (typeof deckId !== "string" || !deckId) throw new Error("Select a deck first.");
+    if (check.selecting) throw new Error("A deck selection is already updating.");
+    check.selecting = true;
+    try {
+      const deck = await this.loadReadyDeck(userId, deckId);
+      this.readyParticipant(id, userId);
+      this.replaceReadyDeck(check, player, deck);
+      return this.readyCheckState(check);
+    } finally {
+      check.selecting = false;
+    }
+  }
+
+  async setReady(id, userId, ready, revision) {
+    const { check, player } = this.readyParticipant(id, userId);
+    if (typeof ready !== "boolean") throw new Error("Choose a ready status.");
+    if (!ready) {
+      player.confirmation = null;
+      player.ready = false;
+      return { preMatch: this.publishReadyCheck(check) };
+    }
+    if (check.selecting || check.revision !== revision) throw new Error("Deck selections changed. Review both decks and try again.");
+    if (!player.deck) throw new Error("Select a complete deck before confirming.");
+
+    const confirmation = {};
+    player.confirmation = confirmation;
+    const deck = this.loadReadyDeck
+      ? await this.loadReadyDeck(userId, player.deck.id)
+      : player.deck;
+    this.readyParticipant(id, userId);
+    if (player.confirmation !== confirmation || check.selecting || check.revision !== revision) {
+      throw new Error("The ready check changed. Review both decks and try again.");
+    }
+    if (this.replaceReadyDeck(check, player, deck)) {
+      const errors = getPlayableDeckErrors(deck);
+      throw new Error(errors.length ? errors.join(" ") : "Your deck was updated. Review it and confirm again.");
+    }
+    const errors = getPlayableDeckErrors(deck);
+    if (errors.length) throw new Error(errors.join(" "));
+    if (check.players.some((entry) => entry.socketIds.size === 0)) throw new Error("Wait for your opponent to reconnect.");
+    player.ready = true;
+    if (check.players.some((entry) => !entry.ready)) return { preMatch: this.publishReadyCheck(check) };
+
+    try {
+      const match = this.createMatchForPlayers(check.players, check.mode, null, check.id);
+      this.removeReadyCheck(check);
+      return { match };
+    } catch (error) {
+      this.resetReadyCheck(check);
+      this.publishReadyCheck(check);
+      throw error;
+    }
+  }
+
+  removeReadyCheck(check) {
+    for (const player of check.players) {
+      clearTimeout(player.readyDisconnectTimer);
+      this.userReadyCheck.delete(player.id);
+    }
+  }
+
+  cancelReadyCheck(id, userId, message = "A player left the ready check.") {
+    const { check } = this.readyParticipant(id, userId);
+    check.cancelled = message;
+    this.removeReadyCheck(check);
+    this.publishReadyCheck(check);
+  }
+
+  leaveReadySocket(socketId, userId) {
+    const check = this.userReadyCheck.get(userId);
+    const player = check?.players.find((entry) => entry.id === userId);
+    if (!player?.socketIds.delete(socketId) || player.socketIds.size > 0) return;
+    this.resetReadyCheck(check);
+    this.publishReadyCheck(check);
+    player.readyDisconnectTimer = setTimeout(() => {
+      this.cancelReadyCheck(check.id, userId, "A player disconnected from the ready check.");
+    }, this.disconnectGraceMs);
+    player.readyDisconnectTimer.unref?.();
+  }
+
   async findPublicMatch(socketId, userId, username, mode = "casual") {
     if (!Object.hasOwn(this.publicQueues, mode))
       throw new Error("Choose casual or ranked matchmaking.");
     if (this.startingUsers.has(userId))
       throw new Error("Your match is already starting.");
+    const readyCheck = this.userReadyCheck.get(userId);
+    if (readyCheck) return { queued: false, preMatch: this.joinReadyCheck(readyCheck.id, userId, socketId) };
     const search = {};
     this.pendingSearch.set(socketId, search);
     let rating = DEFAULT_RANKED_RATING;
+    let deck;
     try {
-      if (this.loadPlayerDeck) await this.loadPlayerDeck(userId);
+      if (this.loadPlayerDeck) deck = structuredClone(await this.loadPlayerDeck(userId));
       // Snapshot the server-owned rating when this ranked search begins.
       if (mode === "ranked" && this.loadRankedRating) {
         rating = Number(await this.loadRankedRating(userId));
@@ -771,6 +947,7 @@ export class MatchService {
     if (search.cancelled) return { queued: false, cancelled: true };
     if (
       this.startingUsers.has(userId) ||
+      this.userReadyCheck.has(userId) ||
       this.userMatch.has(userId) ||
       this.socketMatch.has(socketId)
     ) {
@@ -795,6 +972,7 @@ export class MatchService {
       mode,
       enqueuedAt: Date.now(),
       rating,
+      deck,
     };
     const opponentIndex =
       mode === "ranked"
@@ -809,20 +987,8 @@ export class MatchService {
     const [opponent] = queue.splice(opponentIndex, 1);
     this.queuedUser.delete(opponent.userId);
     try {
-      const match = await this.startMatchForPlayers(
-        [
-          {
-            id: opponent.userId,
-            username: opponent.username,
-            socketIds: [opponent.socketId],
-          },
-          { id: userId, username, socketIds: [socketId] },
-        ],
-        mode,
-      );
-      return { queued: false, match };
+      return { queued: false, preMatch: this.createReadyCheck([opponent, entry], mode) };
     } catch (error) {
-      // The waiting player must also leave the search state if a stale deck fails.
       this.onSearchFailed?.(opponent.socketId, error.message);
       throw error;
     }
@@ -890,14 +1056,7 @@ export class MatchService {
             this.queuedUser.delete(entry.userId);
         }
         try {
-          await this.startMatchForPlayers(
-            [first, second].map((entry) => ({
-              id: entry.userId,
-              username: entry.username,
-              socketIds: [entry.socketId],
-            })),
-            "ranked",
-          );
+          this.createReadyCheck([first, second], "ranked");
         } catch (error) {
           for (const entry of [first, second])
             this.onSearchFailed?.(entry.socketId, error.message);
@@ -955,6 +1114,11 @@ export class MatchService {
       throw new Error("You are not a participant in this match.");
 
     const winner = match.players.find((player) => player.id !== userId);
+    match.result = {
+      winnerId: winner?.id ?? null,
+      loserId: userId,
+      reason,
+    };
     await calculateAndStoreMatchRewards(
       match,
       winner,
@@ -968,11 +1132,6 @@ export class MatchService {
       match.players.map((player) => [player.id, new Set(player.socketIds)]),
     );
     match.rematchRequests = new Set();
-    match.result = {
-      winnerId: winner?.id ?? null,
-      loserId: userId,
-      reason,
-    };
     this.appendLog(
       match,
       reason === "disconnect_timeout"
@@ -1019,19 +1178,8 @@ export class MatchService {
         "A connected player session is required to request a rematch.",
       );
 
-    if (match.rematchMatchId) {
-      const rematch = this.matches.get(match.rematchMatchId);
-      if (rematch) {
-        return {
-          started: true,
-          previousMatchId: match.id,
-          match: this.getMatchState(rematch),
-          socketIds: [...(match.rematchSocketIds?.values() ?? [])].flatMap(
-            (ids) => [...ids],
-          ),
-        };
-      }
-    }
+    const existing = this.joinRematchReadyCheck(matchId, userId, socketId);
+    if (existing) return { started: true, previousMatchId: match.id, preMatch: existing, socketIds: [socketId] };
 
     match.rematchSocketIds ??= new Map();
     const playerSockets = match.rematchSocketIds.get(userId) ?? new Set();
@@ -1051,22 +1199,29 @@ export class MatchService {
     }
 
     const rematchPlayers = match.players.map((entry) => ({
-      id: entry.id,
+      userId: entry.id,
       username: entry.username,
       socketIds: [...(match.rematchSocketIds.get(entry.id) ?? [])],
+      deck: entry.deckSnapshot ? { ...structuredClone(entry.deckSnapshot), isDraft: false } : null,
     }));
-    const rematchState = await this.startMatchForPlayers(
-      rematchPlayers,
-      match.matchType,
-    );
-    match.rematchMatchId = rematchState.id;
+    const preMatch = this.createReadyCheck(rematchPlayers, match.matchType);
+    match.rematchMatchId = preMatch.id;
+    match.rematchRequests.clear();
 
     return {
       started: true,
       previousMatchId: match.id,
-      match: rematchState,
+      preMatch,
       socketIds: rematchPlayers.flatMap((entry) => entry.socketIds),
     };
+  }
+
+  joinRematchReadyCheck(matchId, userId, socketId) {
+    const id = this.matches.get(matchId)?.rematchMatchId;
+    if (id && this.userReadyCheck.get(userId)?.id === id) {
+      return this.joinReadyCheck(id, userId, socketId);
+    }
+    return null;
   }
 
   hasOpponentRequestedRematch(matchId, userId) {
@@ -1092,6 +1247,14 @@ export class MatchService {
     if (!winner || !loser)
       throw new Error("Completed match is missing a participant.");
 
+    const finalReplaySnapshot = replaySnapshot(match);
+    const finalReplayEntries = match.logEntries.slice(1).map((entry, index, entries) => ({
+      ...entry,
+      snapshot: index === entries.length - 1
+        ? finalReplaySnapshot
+        : match.replaySnapshots?.[index + 1] ?? finalReplaySnapshot,
+    }));
+
     await this.saveMatchResult({
       id: match.id,
       matchType: match.matchType,
@@ -1109,14 +1272,16 @@ export class MatchService {
       loserDeck: loser.deckSnapshot ?? null,
       winnerStats: finalPlayerStats(match, winner),
       loserStats: finalPlayerStats(match, loser),
-      replay: { entries: match.logEntries.slice(1).map((entry, index) => ({ ...entry, snapshot: match.replaySnapshots?.[index + 1] ?? replaySnapshot(match) })), initial: match.replaySnapshots?.[0] ?? replaySnapshot(match) },
+      replay: { entries: finalReplayEntries, initial: match.replaySnapshots?.[0] ?? finalReplaySnapshot },
     });
   }
 
   async getReplay(matchId, viewerId) {
     const live = this.matches.get(matchId);
     if (live?.status === "completed" && live.players.some((player) => player.id === viewerId)) {
-      return { id: live.id, logEntries: live.logEntries.slice(1).map((entry, index) => ({ ...entry, snapshot: live.replaySnapshots?.[index + 1] ?? replaySnapshot(live) })), initial: live.replaySnapshots?.[0] ?? replaySnapshot(live) };
+      const finalSnapshot = replaySnapshot(live);
+      const entries = live.logEntries.slice(1);
+      return { id: live.id, logEntries: entries.map((entry, index) => ({ ...entry, snapshot: index === entries.length - 1 ? finalSnapshot : live.replaySnapshots?.[index + 1] ?? finalSnapshot })), initial: live.replaySnapshots?.[0] ?? finalSnapshot };
     }
     if (!this.loadMatchReplay) return null;
     return this.loadMatchReplay(matchId, viewerId);
@@ -1134,6 +1299,7 @@ export class MatchService {
       matchId: match.id,
       winnerId: winner.id,
       loserId: loser.id,
+      resultReason: match.result?.reason ?? "life",
     });
   }
 
@@ -1168,10 +1334,15 @@ export class MatchService {
   clearDisconnectTimer(player) {
     if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
     player.disconnectTimer = null;
+    player.disconnectDeadlineAt = null;
   }
 
   startDisconnectTimer(match, player) {
     this.clearDisconnectTimer(player);
+    const graceMs = this.isDisconnectTimerDisabled(player)
+      ? 0
+      : this.disconnectGraceMs;
+    player.disconnectDeadlineAt = Date.now() + graceMs + this.playTimerMs;
 
     // ≥ 5 disconnects → no grace period, play timer starts right away.
     if (this.isDisconnectTimerDisabled(player)) {
@@ -1201,6 +1372,7 @@ export class MatchService {
       clearTimeout(matchOrPlayer.playTimer);
       matchOrPlayer.playTimer = null;
     }
+    if (Array.isArray(matchOrPlayer.players)) matchOrPlayer.playDeadlineAt = null;
   }
 
   /** Start (or restart) the play timer for the given player inside `match`. */
@@ -1214,16 +1386,64 @@ export class MatchService {
     const timer = setTimeout(() => {
       match.playTimer = null;
       target.playTimer = null;
+      match.playDeadlineAt = null;
       if (match.status !== "completed") {
-        void this.forfeitUser(target.id, "play_timeout").catch((error) => {
-          console.error("Could not persist timeout match rewards:", error);
-        });
+        if (target.socketIds.size === 0) {
+          void this.forfeitUser(target.id, "disconnect_timeout").catch((error) => {
+            console.error("Could not persist disconnect timeout rewards:", error);
+          });
+        } else {
+          void this.skipTimedOutTurn(match, target).catch((error) => {
+            console.error("Could not skip timed-out turn:", error);
+          });
+        }
       }
     }, this.playTimerMs);
     timer.unref?.();
 
     match.playTimer = timer;
     target.playTimer = timer;
+    match.playDeadlineAt = Date.now() + this.playTimerMs;
+  }
+
+  async skipTimedOutTurn(match, player) {
+    // Pass each remaining phase through the normal engine action path so turn
+    // cleanup, draws and effects use the same rules as a manual phase advance.
+    try {
+      for (let step = 0; step < 8; step += 1) {
+        if (
+          match.status !== "ready" ||
+          match.gameState?.activePlayer !== player.enginePlayerId
+        ) return;
+
+        const phase = match.gameState.gamePhase;
+        const action = phase === "decideFirstPlayer"
+          ? { type: "chooseFirstPlayer", wantsFirst: false }
+          : phase.startsWith("mulligan")
+            ? { type: "mulligan", wantsMulligan: false }
+            : { type: "advancePhase" };
+        const result = await this.processPlayerAction(player.id, {
+          matchId: match.id,
+          requestId: randomUUID(),
+          expectedVersion: match.gameVersion,
+          action,
+        });
+
+        if (!result.ok || match.gameState?.activePlayer !== player.enginePlayerId) return;
+        // A phase effect or end-of-turn discard needs a player choice. Leave that
+        // prompt available and let its normal timer run instead of guessing.
+        if (
+          match.gameState.gamePhase === phase ||
+          match.gameState.effects?.pending
+        ) return;
+      }
+    } finally {
+      if (
+        match.status === "ready" &&
+        match.gameState?.activePlayer === player.enginePlayerId &&
+        !match.playTimer
+      ) this.startPlayTimer(match, player);
+    }
   }
 
   /**

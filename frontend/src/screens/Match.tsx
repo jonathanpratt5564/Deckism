@@ -16,6 +16,7 @@ import {
   pendingEffect,
 } from "../game/localEngine";
 import { fetchPointsBalance } from "../lib/points";
+import { matchSummaryText } from "../lib/matchShare";
 import {
   socket,
   type MatchActionReply,
@@ -44,6 +45,8 @@ function onlineBoard(view: MatchGameView, match: ServerMatchState): MatchView {
     turn: view.turn,
     phase: view.phase,
     yourTurn: view.yourTurn,
+    turnDeadlineAt: view.turnDeadlineAt,
+    opponentDisconnectDeadlineAt: view.opponentDisconnectDeadlineAt,
     matchType: match.matchType,
     sidelines: view.you.sidelineCount,
     discards: view.you.removalCount,
@@ -157,6 +160,7 @@ function lookOf(profile: PublicProfile | undefined): PlayerLook | undefined {
   if (!profile) return undefined;
   return {
     avatarUrl: profile.avatar?.imageUrl || undefined,
+    bannerUrl: profile.banner?.imageUrl || undefined,
     boardUrl: profile.board?.imageUrl || undefined,
     cardBackUrl: profile.cardBack?.imageUrl || undefined,
   };
@@ -248,6 +252,10 @@ function Match({ viewerId }: { viewerId?: string }) {
       setConnection("connecting");
       socket.emit("match:reconnect", { matchId }, (reply: MatchReply) => {
         if (disposed) return;
+        if (reply.ok && reply.preMatch) {
+          navigate(`/pre-match/${reply.preMatch.id}`, { replace: true });
+          return;
+        }
         if (!reply.ok || !reply.match) {
           setConnection("error");
           setServerError(reply.error ?? "Could not reconnect to this match.");
@@ -275,10 +283,10 @@ function Match({ viewerId }: { viewerId?: string }) {
     };
     const rematchStarted = (payload: {
       previousMatchId: string;
-      match: ServerMatchState;
+      preMatch: NonNullable<MatchReply["preMatch"]>;
     }) => {
       if (payload.previousMatchId === matchId)
-        navigate(`/match/${payload.match.id}`);
+        navigate(`/pre-match/${payload.preMatch.id}`, { replace: true });
     };
     const rematchRequestedByOpponent = (payload: { matchId: string }) => {
       if (payload.matchId === matchId) setOpponentRequestedRematch(true);
@@ -368,6 +376,8 @@ function Match({ viewerId }: { viewerId?: string }) {
       if (!reply.ok) {
         setRematchRequested(false);
         setServerError(reply.error ?? "Could not request a rematch.");
+      } else if (reply.preMatch) {
+        navigate(`/pre-match/${reply.preMatch.id}`, { replace: true });
       }
     });
   }
@@ -449,6 +459,8 @@ function Match({ viewerId }: { viewerId?: string }) {
           </p>
         )}
       <div className="prompt-actions">
+        <button className="mbtn" onClick={() => navigate(`/replay/${matchId}`)}>View replay</button>
+        <button className="mbtn" onClick={() => navigate(`/matches/${matchId}`)}>Match summary</button>
         {serverMatch?.matchType !== "tournament" && (
           <button
             className="mbtn primary"
@@ -607,6 +619,7 @@ function Match({ viewerId }: { viewerId?: string }) {
       currentBalance={currentBalance}
       finishedActions={rematch}
       looks={looks}
+      summary={matchSummaryText(serverMatch.log)}
     />
   );
 }

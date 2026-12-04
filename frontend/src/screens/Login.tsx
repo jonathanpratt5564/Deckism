@@ -1,5 +1,7 @@
 import "./Login.css"
 import { signIn, signInAsGuest, signInWithGoogle } from "../lib/auth";
+import { supabase } from "../lib/supabase";
+import { apiFetch } from "../lib/api";
 import { Link } from "react-router-dom";
 import {useEffect, useState, type SubmitEventHandler} from "react";
 
@@ -9,6 +11,7 @@ function Login() {
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
+    const [resetRequested, setResetRequested] = useState(false);
 
     const [attempts, setAttempts] = useState(0);
     const [lockedOut, setLockedOut] = useState(false);
@@ -68,11 +71,13 @@ function Login() {
         }
 
 
+        sessionStorage.setItem("deckism-password-check-in-progress", "true");
         setLoading(true);
-        const { error: authError } = await signIn(email, password);
+        const { data: authData, error: authError } = await signIn(email, password);
         setLoading(false);
 
         if (authError) {
+            sessionStorage.removeItem("deckism-password-check-in-progress");
             const nextAttempts = attempts + 1;
             setAttempts(nextAttempts);
 
@@ -92,8 +97,59 @@ function Login() {
             return;
         }
 
+        try {
+            const response = await apiFetch("/settings/preferences");
+            const settings: { twoFactorEmail?: boolean } = await response.json();
+            if (settings.twoFactorEmail) {
+                await supabase.auth.signOut({ scope: "local" });
+                sessionStorage.removeItem("deckism-password-check-in-progress");
+                setLoading(true);
+                const { error: otpError } = await supabase.auth.signInWithOtp({
+                    email: authData.user?.email ?? email.trim(),
+                    options: {
+                        emailRedirectTo: window.location.origin,
+                        shouldCreateUser: false,
+                    },
+                });
+                setLoading(false);
+                if (otpError) {
+                    setError(otpError.message);
+                    return;
+                }
+                setSuccess("Password accepted. Check your email for a sign-in link to finish logging in.");
+                return;
+            }
+        } catch (settingsError) {
+            await supabase.auth.signOut({ scope: "local" });
+            sessionStorage.removeItem("deckism-password-check-in-progress");
+            setError(settingsError instanceof Error ? settingsError.message : "Could not check sign-in settings.");
+            return;
+        }
+
+        sessionStorage.removeItem("deckism-password-check-in-progress");
+        window.dispatchEvent(new Event("deckism-auth-check-complete"));
         setSuccess("Signed in successfully");
     }
+
+    const handlePasswordReset = async () => {
+        setError("");
+        setSuccess("");
+        if (!/^\S+@\S+\.\S+$/.test(email)) {
+            setError("Enter your email address above first.");
+            return;
+        }
+        setLoading(true);
+        const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+            redirectTo: `${window.location.origin}/reset-password`,
+        });
+        setLoading(false);
+        if (resetError) {
+            setError(resetError.message);
+            return;
+        }
+        setResetRequested(true);
+        setSuccess("If an account exists for that email, a password reset link is on its way.");
+    };
     return (
         <div className="login">
             <h1 className="login-brand">DECKISM</h1>
@@ -103,15 +159,19 @@ function Login() {
                     type="email"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    placeholder="Email"
+                    placeholder="Email" aria-label="Email"
                 />
 
                 <input
                     type="password"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
-                    placeholder="Password"
+                    placeholder="Password" aria-label="Password"
                 />
+
+                <button className="forgot-password-link" type="button" onClick={() => void handlePasswordReset()} disabled={loading || resetRequested}>
+                    {resetRequested ? "Reset email requested" : "Forgot password?"}
+                </button>
 
                 {error && <p className="error">{error}</p>}
                 {success && <p className="success">{success}</p>}

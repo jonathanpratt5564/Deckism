@@ -18,7 +18,12 @@ import { createClientCors } from "./services/clientCors.js";
 import { createCosmeticService } from "./services/cosmeticService.js";
 import { createGachaService } from "./services/gachaService.js";
 import { createPublicProfileService } from "./services/publicProfileService.js";
+import { createFriendService } from "./services/friendService.js";
+import { createCommunityDeckService } from "./services/communityDeckService.js";
 import { createGuestAccountCleanup } from "./services/guestAccountCleanup.js";
+import { createUserSettingsService } from "./services/userSettingsService.js";
+import { createAccountService } from "./services/accountService.js";
+import { cardsById } from "../shared/src/cards/index.ts";
 
 const app = express();
 const deckService = createDeckService(supabaseAdmin);
@@ -29,6 +34,11 @@ const onlineUserSocketCounts = new Map();
 const publicProfileService = createPublicProfileService(supabaseAdmin, {
   isOnline: (userId) => (onlineUserSocketCounts.get(userId) ?? 0) > 0,
 });
+const userSettingsService = createUserSettingsService(supabaseAdmin);
+const friendService = createFriendService(supabaseAdmin, {
+  isOnline: (userId) => (onlineUserSocketCounts.get(userId) ?? 0) > 0,
+});
+const communityDeckService = createCommunityDeckService(supabaseAdmin, deckService);
 const guestSocketCounts = new Map();
 const guestAccountCleanup = createGuestAccountCleanup(supabaseAdmin, {
   isOnline: (userId) => (guestSocketCounts.get(userId) ?? 0) > 0,
@@ -139,6 +149,27 @@ app.get("/api/health", (_req, res) => {
   res.status(200).json({ status: "ok" });
 });
 
+// Union Arena sends Cross-Origin-Resource-Policy: same-site, which prevents
+// its otherwise public artwork from being used in an <img> on this app. Relay
+// only known catalog IDs rather than accepting arbitrary remote URLs.
+app.get("/card-images/:cardId", async (req, res) => {
+  const card = cardsById[req.params.cardId];
+  if (!card?.imageUrl) return res.sendStatus(404);
+  try {
+    const upstream = await fetch(card.imageUrl);
+    if (!upstream.ok) return res.sendStatus(502);
+    const contentType = upstream.headers.get("content-type") ?? "image/png";
+    if (!contentType.startsWith("image/")) return res.sendStatus(502);
+    const body = Buffer.from(await upstream.arrayBuffer());
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    res.send(body);
+  } catch (error) {
+    console.error("Could not relay card image:", error);
+    res.sendStatus(502);
+  }
+});
+
 app.get("/me", requireAuth, (req, res) => {
   res.json(req.user);
 });
@@ -159,6 +190,30 @@ app.delete("/guest-account", requireAuth, async (req, res) => {
     res.sendStatus(204);
   } catch (error) {
     sendError(res, error, "Could not delete guest account.");
+  }
+});
+
+// Delete the authenticated account and its associated Supabase data.
+app.delete("/account", requireAuth, async (req, res) => {
+  try {
+    await accountService.deleteAccount(req.user.id);
+    res.sendStatus(204);
+  } catch (error) {
+    sendError(res, error, "Could not delete account.");
+  }
+});
+
+// Email changes are applied immediately during development, matching the
+// project's signup flow where email confirmation is disabled.
+app.patch("/account/email", requireAuth, async (req, res) => {
+  if (req.user.isGuest) {
+    return res.status(403).json({ error: "Guest accounts cannot change email." });
+  }
+
+  try {
+    res.json(await accountService.updateEmail(req.user.id, req.body?.email));
+  } catch (error) {
+    sendError(res, error, "Could not update email.");
   }
 });
 
@@ -252,6 +307,82 @@ app.get("/users/search", requireAuth, async (req, res) => {
   }
 });
 
+app.get("/friends", requireAuth, async (req, res) => {
+  try {
+    res.json(await friendService.getSocial(req.user.id));
+  } catch (error) {
+    sendError(res, error, "Could not load friends.");
+  }
+});
+app.post("/friends/requests", requireAuth, async (req, res) => {
+  try {
+    res.status(201).json(await friendService.sendRequest(req.user.id, req.body?.userId));
+  } catch (error) {
+    sendError(res, error, "Could not send friend request.");
+  }
+});
+app.post("/friends/requests/:userId/accept", requireAuth, async (req, res) => {
+  try {
+    res.json(await friendService.acceptRequest(req.user.id, req.params.userId));
+  } catch (error) {
+    sendError(res, error, "Could not accept friend request.");
+  }
+});
+app.delete("/friends/requests/:userId", requireAuth, async (req, res) => {
+  try {
+    await friendService.dismissRequest(req.user.id, req.params.userId);
+    res.status(204).end();
+  } catch (error) {
+    sendError(res, error, "Could not remove friend request.");
+  }
+});
+app.delete("/friends/:userId", requireAuth, async (req, res) => {
+  try {
+    await friendService.removeFriend(req.user.id, req.params.userId);
+    res.status(204).end();
+  } catch (error) {
+    sendError(res, error, "Could not remove friend.");
+  }
+});
+
+app.get("/community-decks", requireAuth, async (req, res) => {
+  try {
+    res.json({ decks: await communityDeckService.list(req.query) });
+  } catch (error) {
+    sendError(res, error, "Could not load community decks.");
+  }
+});
+app.get("/community-decks/mine", requireAuth, async (req, res) => {
+  try {
+    res.json({ decks: await communityDeckService.listMine(req.user.id, req.query) });
+  } catch (error) {
+    sendError(res, error, "Could not load your published decks.");
+  }
+});
+app.get("/community-decks/:id", requireAuth, async (req, res) => {
+  try {
+    res.json({ deck: await communityDeckService.get(req.params.id) });
+  } catch (error) {
+    sendError(res, error, "Could not load community deck.");
+  }
+});
+app.post("/community-decks", requireAuth, async (req, res) => {
+  try {
+    const deck = await communityDeckService.publish(req.user.id, req.body?.deckId);
+    res.status(201).json({ deck });
+  } catch (error) {
+    sendError(res, error, "Could not publish deck.");
+  }
+});
+app.delete("/community-decks/:id", requireAuth, async (req, res) => {
+  try {
+    await communityDeckService.unpublish(req.user.id, req.params.id);
+    res.sendStatus(204);
+  } catch (error) {
+    sendError(res, error, "Could not remove published deck.");
+  }
+});
+
 //Any player's public profile: name, description, and equipped cosmetics (no email)
 app.get("/users/:userId/profile", requireAuth, async (req, res) => {
   try {
@@ -267,7 +398,7 @@ app.get("/users/:userId/profile", requireAuth, async (req, res) => {
 });
 app.get("/leaderboard/ranked", requireAuth, async (_req, res) => {
   try {
-    res.json({ players: await publicProfileService.getRankedLeaderboard() });
+    res.json(await publicProfileService.getRankedLeaderboard(_req.user.id, _req.query));
   } catch (error) {
     sendError(res, error, "Could not load ranked leaderboard.");
   }
@@ -297,6 +428,24 @@ app.patch("/profile", requireAuth, async (req, res) => {
     });
   }
 });
+  	
+  	//Sound, gameplay and tutorial preferences saved to the account.
+  	app.get("/settings/preferences", requireAuth, async (req, res) => {
+  	  try {
+  	    res.setHeader("Cache-Control", "no-store");
+  	    res.json(await userSettingsService.getSettings(req.user.id));
+  	  } catch (error) {
+  	    sendError(res, error, "Could not load settings.");
+  	  }
+  	});
+  	
+  	app.patch("/settings/preferences", requireAuth, async (req, res) => {
+  	  try {
+  	    res.json(await userSettingsService.updateSettings(req.user.id, req.body ?? {}));
+  	  } catch (error) {
+	    sendError(res, error, "Could not save settings.");
+    }
+    });
 
 app.get("/profile/match-history", requireAuth, async (req, res) => {
   try {
@@ -401,6 +550,10 @@ const lobbyService = new LobbyService((change) => {
   }
 });
 
+const accountService = createAccountService(supabaseAdmin, {
+  leaveAccount: (userId) => lobbyService.leaveAccount(userId),
+});
+
 //Connect users to a match
 const matchService = new MatchService(
   (change) => {
@@ -440,6 +593,10 @@ const matchService = new MatchService(
   {
     createGameState: createInitialGame,
     loadPlayerDeck: (userId) => gameDeckService.loadPlayerDeck(userId),
+    loadReadyDeck: (userId, deckId) => gameDeckService.inspectDeck(userId, deckId),
+    onReadyChanged: (preMatch, socketIds) => {
+      for (const socketId of socketIds) io.to(socketId).emit("match:readyUpdated", preMatch);
+    },
     // Hidden MMR is used for matchmaking; displayed rank points are not the match rating.
     loadRankedRating: async (userId) => {
       const { data, error } = await supabaseAdmin
@@ -487,6 +644,7 @@ app.put("/game-deck", requireAuth, async (req, res) => {
   try {
     if (
       matchService.userMatch.has(req.user.id) ||
+      matchService.userReadyCheck.has(req.user.id) ||
       matchService.queuedUser.has(req.user.id) ||
       matchService.startingUsers.has(req.user.id)
     ) {
@@ -580,6 +738,7 @@ io.on("connection", (socket) => {
         lobby.members.some(
           (player) =>
             matchService.userMatch.has(player.id) ||
+            matchService.userReadyCheck.has(player.id) ||
             matchService.queuedUser.has(player.id),
         )
       ) {
@@ -603,6 +762,7 @@ io.on("connection", (socket) => {
         current.members.some(
           (player) =>
             matchService.userMatch.has(player.id) ||
+            matchService.userReadyCheck.has(player.id) ||
             matchService.queuedUser.has(player.id) ||
             matchService.startingUsers.has(player.id),
         )
@@ -667,7 +827,7 @@ io.on("connection", (socket) => {
     }
   });
 
-  //For public queue. Returns queued=true or the match created with the next player
+  // Public searches either join the queue or return the pair's ready check.
   socket.on("match:find", async (mode, callback) => {
     try {
       if (mode !== "casual" && mode !== "ranked") {
@@ -695,6 +855,47 @@ io.on("connection", (socket) => {
       socket.user.id,
     );
     reply(callback, { ok: true, cancelled });
+  });
+
+  socket.on("match:readyGet", (request, callback) => {
+    try {
+      const id = request?.id ?? matchService.userReadyCheck.get(socket.user.id)?.id;
+      if (id && matchService.userMatch.get(socket.user.id) === id) {
+        const match = matchService.reconnectMatch(socket.id, socket.user.id, socket.user.username, id);
+        return reply(callback, { ok: true, match });
+      }
+      const preMatch = matchService.joinReadyCheck(id, socket.user.id, socket.id);
+      reply(callback, { ok: true, preMatch });
+    } catch (error) {
+      reply(callback, { ok: false, error: error.message });
+    }
+  });
+
+  socket.on("match:readySelect", async (request, callback) => {
+    try {
+      const preMatch = await matchService.selectReadyDeck(request?.id, socket.user.id, request?.deckId);
+      reply(callback, { ok: true, preMatch });
+    } catch (error) {
+      reply(callback, { ok: false, error: error.message });
+    }
+  });
+
+  socket.on("match:readySet", async (request, callback) => {
+    try {
+      const result = await matchService.setReady(request?.id, socket.user.id, request?.ready, request?.revision);
+      reply(callback, { ok: true, ...result });
+    } catch (error) {
+      reply(callback, { ok: false, error: error.message });
+    }
+  });
+
+  socket.on("match:readyLeave", (request, callback) => {
+    try {
+      matchService.cancelReadyCheck(request?.id, socket.user.id);
+      reply(callback, { ok: true });
+    } catch (error) {
+      reply(callback, { ok: false, error: error.message });
+    }
   });
 
   //Private queue/only a host can start a match for a full two-player lobby.
@@ -728,6 +929,8 @@ io.on("connection", (socket) => {
       request = {};
     }
     try {
+      const preMatch = matchService.joinRematchReadyCheck(request?.matchId, socket.user.id, socket.id);
+      if (preMatch) return reply(callback, { ok: true, preMatch });
       const match = matchService.reconnectMatch(
         socket.id,
         socket.user.id,
@@ -779,7 +982,7 @@ io.on("connection", (socket) => {
     }
   });
 
-  //Both authenticated participants must request a rematch before a new match is created.
+  // Both participants must accept the rematch before opening its ready check.
   socket.on("match:rematchRequest", async ({ matchId } = {}, callback) => {
     try {
       const result = await matchService.requestRematch(
@@ -792,11 +995,11 @@ io.on("connection", (socket) => {
           if (io.sockets.sockets.has(socketId)) {
             io.to(socketId).emit("match:rematchStarted", {
               previousMatchId: result.previousMatchId,
-              match: result.match,
+              preMatch: result.preMatch,
             });
           }
         }
-        reply(callback, { ok: true, waiting: false, match: result.match });
+        reply(callback, { ok: true, waiting: false, preMatch: result.preMatch });
         return;
       }
 
@@ -830,6 +1033,7 @@ io.on("connection", (socket) => {
   socket.on("disconnect", () => {
     lobbyService.leaveLobby(socket.id);
     matchService.leaveSocket(socket.id);
+    matchService.leaveReadySocket(socket.id, socket.user.id);
     matchService.leaveRematchSocket(socket.id);
     const remainingConnections = Math.max(
       0,

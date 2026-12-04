@@ -24,7 +24,7 @@
   z-index: 2;
   padding: 0.5rem 1rem;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   color: var(--text-2);
   background: rgba(10, 10, 12, 0.7);
   font: 600 0.75rem var(--font-display);
@@ -62,7 +62,7 @@
 .pack:focus-visible {
   outline: 2px solid var(--red);
   outline-offset: 6px;
-  border-radius: 12px;
+  border-radius: var(--r-lg);
 }
 
 .pack-top,
@@ -154,7 +154,7 @@
   left: 50%;
   width: 20px;
   height: 20px;
-  border-radius: 50%;
+  border-radius: 50%; corner-shape: round;
   opacity: 0;
   pointer-events: none;
   background: var(--best);
@@ -226,7 +226,7 @@
   height: 100%;
   padding: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--r);
   background: none;
   color: inherit;
   cursor: pointer;
@@ -258,7 +258,7 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: var(--r);
   backface-visibility: hidden;
 }
 
@@ -290,7 +290,7 @@
   aspect-ratio: 1;
   place-items: center;
   border: 2px solid var(--red);
-  border-radius: 50%;
+  border-radius: 50%; corner-shape: round;
   color: var(--red);
   font: 700 1.4rem var(--font-display);
 }
@@ -311,7 +311,7 @@
   position: absolute;
   inset: -40%;
   z-index: -1;
-  border-radius: 50%;
+  border-radius: 50%; corner-shape: round;
   pointer-events: none;
   background: radial-gradient(
     circle,
@@ -392,7 +392,7 @@
   position: absolute;
   top: 5px;
   padding: 0.05rem 0.35rem;
-  border-radius: 4px;
+  border-radius: var(--r-sm);
   font: 700 0.55rem var(--font-display);
   letter-spacing: 0.1rem;
 }
@@ -461,7 +461,7 @@
   aspect-ratio: 5 / 7;
   overflow: hidden;
   border: 2px solid var(--rarity);
-  border-radius: 8px;
+  border-radius: var(--r);
   background: var(--bg-1);
 }
 .pull-summary-item.rarity-legendary {
@@ -472,35 +472,35 @@
 
 .gacha-btn {
   min-width: 140px;
-  padding: 0.75rem 1.25rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  min-height: 2.5rem;
+  padding: 0.65rem 1.25rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
   color: var(--text-1);
-  background: rgba(20, 20, 24, 0.85);
-  font: 700 0.8rem var(--font-display);
-  letter-spacing: 0.15rem;
+  background: var(--bg-2);
+  font: 600 var(--fs-sm) var(--font-display);
+  letter-spacing: var(--track-caps);
   cursor: pointer;
   transition:
-    background 0.15s ease,
-    border-color 0.15s ease,
-    box-shadow 0.15s ease,
-    transform 0.15s ease;
+    background-color 0.14s ease,
+    border-color 0.14s ease;
 }
 .gacha-btn:hover:not(:disabled) {
   border-color: var(--red);
-  transform: translateY(-1px);
+  background: var(--bg-3);
 }
 .gacha-btn.primary {
   border-color: var(--red);
   background: var(--red);
+  color: #fff;
 }
 .gacha-btn.primary:hover:not(:disabled) {
+  border-color: var(--red-hover);
   background: var(--red-hover);
-  box-shadow: 0 0 22px rgba(225, 29, 42, 0.5);
 }
 .gacha-btn:disabled {
   opacity: 0.45;
-  cursor: default;
+  cursor: not-allowed;
 }
 
 /* ---------- Animations ---------- */

@@ -6,8 +6,13 @@ export default defineConfig({
   plugins: [react()],
   server: { fs: { allow: ['..'] } },
   test: {
+    dir: fileURLToPath(new URL('..', import.meta.url)),
+    include: ['tests/frontend/**/*.test.{ts,tsx}'],
     environment: 'jsdom',
-    setupFiles: fileURLToPath(new URL('./src/test/setup.ts', import.meta.url)),
+    setupFiles: fileURLToPath(new URL('../tests/frontend/setup.ts', import.meta.url)),
     globals: true,
+  },
+  resolve: {
+    dedupe: ['react', 'react-dom', 'react-router-dom', 'vitest', '@testing-library/dom', '@testing-library/react', '@testing-library/user-event', '@testing-library/jest-dom'],
   },
 })

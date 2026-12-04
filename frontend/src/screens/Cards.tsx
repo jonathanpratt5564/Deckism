@@ -5,7 +5,7 @@ import "./Cards.css";
 export default function Cards() {
     return (
         <main className="cards-screen">
-            <Link to="/">← Home</Link>
+            <Link className="back-link" to="/">← Home</Link>
             <h1>Cards</h1>
             <CardBrowser />
         </main>

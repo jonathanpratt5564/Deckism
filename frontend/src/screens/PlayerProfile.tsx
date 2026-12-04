@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { fetchPublicProfile, type PublicProfile } from "../lib/publicProfile";
+import { cardImageUrl } from "../lib/api";
 import { apiFetch } from "../lib/api";
 import MatchHistory, {
   type MatchHistoryItem,
@@ -78,6 +79,11 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
     profile?: PublicProfile;
     error?: string;
   } | null>(null);
+  const [friendRequest, setFriendRequest] = useState<{
+    userId: string;
+    state: "sending" | "sent" | "error";
+    message?: string;
+  } | null>(null);
 
   useEffect(() => {
     let isCurrent = true;
@@ -112,22 +118,29 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
     !!profile &&
     !profile.isPrivate &&
     (profile.favoriteCardId !== null || profile.favoriteDeck !== null);
-  const featuredDeckCards = useMemo(() => {
-    if (!profile?.favoriteDeck) return [];
-    const copies = profile.favoriteDeck.cards
-      .flatMap((entry) =>
-        Array.from({ length: entry.quantity }, () => entry.cardId),
-      )
-      .filter((cardId) => cardsById[cardId]);
-    for (let index = copies.length - 1; index > 0; index -= 1) {
-      const randomIndex = Math.floor(Math.random() * (index + 1));
-      [copies[index], copies[randomIndex]] = [
-        copies[randomIndex],
-        copies[index],
-      ];
+  const featuredDeckCards = useMemo(
+    () => (profile?.showcaseCardIds ?? []).map((cardId) => cardsById[cardId]).filter(Boolean),
+    [profile?.showcaseCardIds],
+  );
+
+  async function sendFriendRequest() {
+    if (!profile || profile.id === viewerId) return;
+    setFriendRequest({ userId: profile.id, state: "sending" });
+    try {
+      await apiFetch("/friends/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: profile.id }),
+      });
+      setFriendRequest({ userId: profile.id, state: "sent" });
+    } catch (error) {
+      setFriendRequest({
+        userId: profile.id,
+        state: "error",
+        message: error instanceof Error ? error.message : "Could not send friend request.",
+      });
     }
-    return copies.slice(0, 3).map((cardId) => cardsById[cardId]);
-  }, [profile?.favoriteDeck]);
+  }
 
   return (
     <main className="account-screen">
@@ -184,6 +197,24 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
                       </button>
                     </div>
                   )}
+                  {profile.id !== viewerId && (
+                    <div className="account-heading-actions">
+                      <button
+                        type="button"
+                        onClick={() => void sendFriendRequest()}
+                        disabled={friendRequest?.userId === profile.id && friendRequest.state !== "error"}
+                      >
+                        {friendRequest?.userId === profile.id && friendRequest.state === "sending"
+                          ? "SENDING..."
+                          : friendRequest?.userId === profile.id && friendRequest.state === "sent"
+                            ? "REQUEST SENT"
+                            : "ADD FRIEND"}
+                      </button>
+                      {friendRequest?.userId === profile.id && friendRequest.state === "error" && (
+                        <p role="alert">{friendRequest.message}</p>
+                      )}
+                    </div>
+                  )}
                 </div>
                 {!profile.isPrivate && (
                   <p className="account-subtitle">
@@ -235,7 +266,7 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
                     {favoriteCard?.imageUrl ? (
                       <div className="favorite-card-content">
                         <img
-                          src={favoriteCard.imageUrl}
+                          src={cardImageUrl(favoriteCard.id)}
                           alt={favoriteCard.name}
                         />
                         <p className="favorite-card-name">
@@ -260,7 +291,7 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
                             card.imageUrl ? (
                               <img
                                 key={`${card.id}-${index}`}
-                                src={card.imageUrl}
+                                src={cardImageUrl(card.id)}
                                 alt={card.name}
                               />
                             ) : (
@@ -273,6 +304,7 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
                         <p className="favorite-deck-name">
                           {profile.favoriteDeck?.name}
                         </p>
+                        {profile.favoriteDeck && <button className="view-showcase-deck" type="button" onClick={() => navigate(`/players/${profile.id}/deck`)}>VIEW DECK</button>}
                       </div>
                     ) : (
                       <span>

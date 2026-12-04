@@ -78,17 +78,17 @@ function Registration() {
                     type="email"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    placeholder="Email"
+                    placeholder="Email" aria-label="Email"
                 />
                 <input
                     type="text"
                     value={username}
                     onChange={(event) => setUsername(event.target.value)}
-                    placeholder="Username"
+                    placeholder="Username" aria-label="Username"
                 />
                 <input
                     type="password"
-                    placeholder="Password"
+                    placeholder="Password" aria-label="Password"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     minLength={8}
@@ -96,7 +96,7 @@ function Registration() {
                 />
                 <input
                     type="password"
-                    placeholder="Confirm Password"
+                    placeholder="Confirm Password" aria-label="Confirm Password"
                     value={confirmPassword}
                     onChange={(event) => setConfirmPassword(event.target.value)}
                     required

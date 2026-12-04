@@ -1,15 +1,17 @@
+/* Card art keeps the printed card's rounded corners. */
 .card-image {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 6px;
+  border-radius: 5px;
+  corner-shape: round;
 }
 .card-image-fallback {
   display: grid;
   aspect-ratio: 3 / 4;
   place-items: center;
   padding: 1rem;
-  color: #c5c6cf;
-  background: #242630;
+  color: var(--text-2);
+  background: var(--bg-2);
   text-align: center;
 }

@@ -1,0 +1,91 @@
+.settings-screen {
+  min-height: 100dvh;
+  display: grid;
+  justify-items: center;
+  padding: 4.5rem var(--page-pad) 4rem;
+  background: var(--bg-0);
+}
+
+.settings-content {
+  width: min(760px, 100%);
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+
+.settings-heading {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 0.75rem;
+}
+
+.settings-heading h1 {
+  font: 700 var(--fs-3xl)/1 var(--font-display);
+  letter-spacing: 0.04em;
+}
+
+.settings-heading > span,
+.settings-card-heading p {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.settings-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 1.5rem;
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-1);
+}
+
+.settings-card-heading h2 {
+  margin-bottom: 0.4rem;
+  font: 600 var(--fs-md)/1.2 var(--font-display);
+  letter-spacing: var(--track-caps);
+}
+
+.settings-card-heading p { overflow-wrap: anywhere; }
+
+.settings-form {
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+}
+
+.settings-form label {
+  color: var(--text-2);
+  font: 500 var(--fs-xs)/1.2 var(--font-display);
+  letter-spacing: var(--track-caps);
+}
+
+.settings-form input:not([type="checkbox"], [type="range"]) {
+  width: 100%;
+}
+
+.settings-form button {
+  justify-self: start;
+  margin-top: 0.25rem;
+.settings-form input[type="checkbox"] { width: 1.1rem; height: 1.1rem; accent-color: var(--red); }
+}
+
+.settings-message { font-size: var(--fs-sm); line-height: 1.4; color: var(--text-2); }
+.settings-message.error { color: var(--red-text); }
+.settings-message.success { color: var(--win); }
+
+.settings-delete-card { border-color: rgba(255, 107, 116, 0.35); }
+.settings-delete-button,
+.settings-delete-cancel {
+  justify-self: start;
+}
+.settings-delete-confirmation { display: grid; gap: 0.6rem; }
+.settings-delete-confirmation > p:first-child { color: var(--text-2); font-size: var(--fs-sm); line-height: 1.45; }
+.settings-delete-confirmation label { color: var(--text-2); font: 500 var(--fs-xs)/1.2 var(--font-display); letter-spacing: var(--track-caps); }
+.settings-delete-confirmation input { width: 100%; }
+.settings-delete-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.25rem; }
+.settings-delete-cancel { background: transparent; color: var(--text-2); }
+
+@media (max-width: 640px) {
+  .settings-card { grid-template-columns: 1fr; gap: 1rem; padding: 1.2rem; }
+}

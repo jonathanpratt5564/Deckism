@@ -25,7 +25,7 @@ export default function DeckSelector({ disabled = false, onReady }: {
       apiFetch("/game-deck", { signal: controller.signal }).then((res) => res.json()),
     ]).then(([list, selection]: [{ decks: SavedDeck[] }, { selectedDeckId: string | null }]) => {
       if (controller.signal.aborted) return;
-      const availableDecks = [jjkBlueSukunaStarterDeck, ...list.decks];
+      const availableDecks = [jjkBlueSukunaStarterDeck, ...list.decks.filter((deck) => !deck.isArchived)];
       setDecks(availableDecks);
       const selectedDeck = availableDecks.find((deck) => deck.id === selection.selectedDeckId);
       const ready = !!selectedDeck && getPlayableDeckErrors(selectedDeck).length === 0;

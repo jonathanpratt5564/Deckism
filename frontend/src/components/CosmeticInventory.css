@@ -47,11 +47,13 @@
   flex: 0 0 auto;
   padding: 0.6rem 0.85rem;
   border: 0;
+  min-height: 0;
+  border-radius: 0;
   border-bottom: 2px solid transparent;
   color: var(--text-2);
   background: transparent;
-  font: 600 0.78rem var(--font-display);
-  letter-spacing: 0.06rem;
+  font: 600 var(--fs-xs) var(--font-display);
+  letter-spacing: var(--track-caps);
   text-transform: uppercase;
   cursor: pointer;
   transition:
@@ -59,11 +61,14 @@
     border-color 0.15s ease;
 }
 
-.inv-tab:hover {
+.inv-tab:hover:not(:disabled) {
+  border-color: transparent;
+  background: transparent;
   color: var(--text-1);
 }
 
-.inv-tab.active {
+.inv-tab.active,
+.inv-tab.active:hover:not(:disabled) {
   color: var(--text-1);
   border-bottom-color: var(--red);
 }
@@ -96,23 +101,14 @@
   align-items: center;
   gap: 0.5rem;
   color: var(--text-2);
-  font: 600 0.7rem var(--font-display);
-  letter-spacing: 0.1rem;
+  font: 500 var(--fs-xs) var(--font-display);
+  letter-spacing: var(--track-caps);
 }
 
 .inv-controls select {
-  padding: 0.4rem 0.55rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text-1);
-  background: var(--bg-2);
-  font: 0.8rem var(--font-body);
-  cursor: pointer;
-}
-
-.inv-controls select:focus-visible {
-  outline: 2px solid var(--red);
-  outline-offset: 1px;
+  min-height: 2rem;
+  padding: 0.3rem 0.55rem;
+  font-size: var(--fs-sm);
 }
 
 .inv-note {
@@ -122,7 +118,7 @@
 }
 
 .inv-error {
-  color: var(--red-hover);
+  color: var(--red-text);
 }
 
 /* ---------- Grid ---------- */
@@ -148,7 +144,7 @@
   overflow: hidden;
   border: 1px solid var(--border);
   border-top: 3px solid var(--rarity);
-  border-radius: 8px;
+  border-radius: var(--r);
   background: var(--bg-2);
   transition:
     transform 0.15s ease,
@@ -156,16 +152,12 @@
 }
 
 .inv-item:hover {
-  transform: translateY(-2px);
-  box-shadow:
-    0 6px 18px rgba(0, 0, 0, 0.4),
-    0 0 0 1px var(--rarity);
+  border-color: var(--rarity);
 }
 
 .inv-item.equipped {
-  box-shadow:
-    0 0 0 1px var(--red),
-    0 0 16px rgba(225, 29, 42, 0.25);
+  border-color: var(--red);
+  box-shadow: inset 3px 0 0 var(--red);
 }
 
 .inv-art {
@@ -206,11 +198,11 @@
   top: 6px;
   left: 6px;
   padding: 0.1rem 0.4rem;
-  border-radius: 4px;
+  border-radius: var(--r-sm);
   color: var(--text-1);
   background: var(--red);
-  font: 700 0.6rem var(--font-display);
-  letter-spacing: 0.1rem;
+  font: 700 var(--fs-2xs) var(--font-display);
+  letter-spacing: var(--track-caps);
 }
 
 .inv-info {
@@ -229,39 +221,24 @@
 
 .inv-rarity {
   color: var(--rarity);
-  font: 600 0.68rem var(--font-display);
-  letter-spacing: 0.1rem;
+  font: 600 var(--fs-2xs) var(--font-display);
+  letter-spacing: var(--track-caps);
   text-transform: uppercase;
 }
 
 .inv-equip {
+  min-height: 2rem;
   margin: 0.25rem 0.6rem 0.6rem;
-  padding: 0.4rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text-1);
+  padding: 0.3rem;
   background: transparent;
-  font: 600 0.7rem var(--font-display);
-  letter-spacing: 0.08rem;
-  cursor: pointer;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease;
-}
-
-.inv-equip:hover:not(:disabled) {
-  border-color: var(--red);
-  background: var(--red);
+  font-size: var(--fs-xs);
+  letter-spacing: var(--track-caps);
 }
 
 .inv-equip.on {
   color: var(--text-2);
 }
 
-.inv-equip:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
 
 @media (prefers-reduced-motion: reduce) {
   .inv-item,

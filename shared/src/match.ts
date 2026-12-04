@@ -1,4 +1,19 @@
 import type { MatchLogEntry } from "./matchLog";
+import type { Deck } from "./deck";
+
+export interface PreMatchState {
+  id: string;
+  mode: "casual" | "ranked" | "private";
+  revision: number;
+  cancelled?: string;
+  players: {
+    id: string;
+    username: string;
+    deck: Deck | null;
+    ready: boolean;
+    connected: boolean;
+  }[];
+}
 
 export type MatchAction =
   | { type: "resolveEffect"; choice: import("./effectTypes").EffectChoice }
@@ -87,6 +102,8 @@ export interface MatchGameView {
   phase: string;
   turn: number;
   yourTurn: boolean;
+  turnDeadlineAt?: number | null;
+  opponentDisconnectDeadlineAt?: number | null;
   canChooseFirstPlayer: boolean;
   canMulligan: boolean;
   you: {
@@ -94,7 +111,7 @@ export interface MatchGameView {
     hand: MatchCardView[];
     deckCount: number;
     lifeCount: number;
-    ap: { faceUp: boolean; active: boolean }[];
+    ap: MatchApCardView[];
     frontLine: MatchCardView[];
     energyLine: MatchCardView[];
     energyActive: number;
@@ -107,7 +124,7 @@ export interface MatchGameView {
     handCount: number;
     deckCount: number;
     lifeCount: number;
-    ap: { faceUp: boolean; active: boolean }[];
+    ap: MatchApCardView[];
     frontLine: MatchCardView[];
     energyLine: MatchCardView[];
     energyActive: number;
@@ -147,10 +164,17 @@ export interface MatchActionReply {
 }
 
 // Public match metadata and the server-generated match history.
+export interface MatchApCardView {
+  faceUp: boolean;
+  active: boolean;
+  cardId?: string; // Revealed AP card art
+}
+
 export interface MatchPlayerSummary {
   id: string;
   username: string;
   connected: boolean;
+  disconnectDeadlineAt?: number | null;
   disconnectCount?: number;
   disconnectTimerDisabled?: boolean;
   standardPlayTimerOnly?: boolean;

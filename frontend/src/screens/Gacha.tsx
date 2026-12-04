@@ -324,7 +324,7 @@ export default function Gacha({ openingSpeed = 1 }: { openingSpeed?: number }) {
           type="button"
           onClick={() => navigate("/store")}
         >
-          ‹ STORE
+          STORE
         </button>
         <button
           className="gacha-btn"

@@ -1,6 +1,7 @@
-.game-deck-selector { display: grid; gap: 10px; margin: 20px 0; text-align: left; }
-.game-deck-selector select { width: 100%; padding: 12px; color: var(--text-1); background: var(--bg-1); border: 1px solid var(--border); border-radius: 6px; }
-.game-deck-selector p { color: var(--text-2); }
-.game-deck-selector a { color: var(--red-hover); }
-.game-deck-selector button { justify-self: start; }
-.game-deck-selector [role="alert"] { color: var(--red-hover); }
+.game-deck-selector { display: grid; gap: 0.5rem; margin: 0; text-align: left; }
+.game-deck-selector label { color: var(--text-2); font: 500 var(--fs-xs)/1.2 var(--font-display); letter-spacing: var(--track-caps); }
+.game-deck-selector select { width: 100%; }
+.game-deck-selector p { color: var(--text-2); font-size: var(--fs-sm); }
+.game-deck-selector a { color: var(--red-text); }
+.game-deck-selector button { justify-self: start; min-height: 2rem; padding: 0.3rem 0.75rem; font-size: var(--fs-xs); }
+.game-deck-selector [role="alert"] { color: var(--red-text); }

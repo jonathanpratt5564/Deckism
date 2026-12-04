@@ -1,5 +1,18 @@
 # Deckism
 
+## Tests
+
+All automated tests live in `tests/`. Run these commands from the repository root.
+
+| Directory | Coverage | Command |
+| --- | --- | --- |
+| `tests/engine/` | Abilities, deck rules, and gameplay | `npm test -- tests/engine` |
+| `tests/frontend/` | Screens, components, game UI, and frontend helpers | `npm --prefix frontend test` |
+| `tests/server/` | Accounts, saved decks, and match services | `npm test -- tests/server` |
+| `tests/server/matches/` | Socket.IO integration | `npm run test:socket` |
+
+`npm test` runs the Node-based Vitest suites, including the frontend local-engine suite. To run a single file, pass its path after `--` to the corresponding test command. The manual engine demo lives in `tests/engine/manual/`.
+
 Saved decks require applying `Supabase/migrations/20261025_create_decks.sql`
 in the project's Supabase SQL editor before starting the updated server.
 The authenticated `GET /decks` and `POST /decks` endpoints load and create
@@ -40,6 +53,15 @@ PGlite (PostgreSQL in process). PGlite uses one connection; it verifies capacity
 constraints and slot reuse but does not simulate multiple database connections.
 These tests do not modify live Supabase. Apply both deck migrations in the order
 listed above to enable the feature in a deployed environment.
+
+Run `npm run test:deck-history` to run only version history and undo/redo tests.
+`tests/server/decks/deckHistory.test.mjs` exercises the real SQL migrations, saved
+snapshots, restore transactions, database reopen, account isolation, and HTTP
+endpoints. `tests/frontend/screens/DeckHistory.test.tsx` covers the state hook,
+history comparisons, restore confirmation/cancellation, and builder controls,
+including errors, limits, navigation, and immediate validation updates. Each
+file also includes its individual run command at the top. These suites are
+included in `npm run test:decks` and require no live account or credentials.
 
 Deck validation and completion require applying
 `Supabase/migrations/20261104_deck_drafts.sql` after the two deck migrations.
@@ -82,6 +104,12 @@ Every change to a saved deck's name, main cards, AP cards, or draft status
 archives the previous saved contents and their timestamp in the same database
 transaction. Unchanged saves do not add versions. History starts when this
 migration is applied; earlier overwritten contents cannot be recovered.
+
+Deck favorites and archives require applying
+`Supabase/migrations/20261122_deck_settings.sql` before deploying the updated API.
+Existing saved decks start active and unfavorited. Archived decks keep their
+slot and favorite setting. Restoring an archived deck makes it active again
+and eligible for gameplay if it passes the usual validation.
 
 In the deck editor, open **Version history** to inspect previous contents and
 quantity changes relative to the current saved deck. Confirming **Restore this

@@ -16,7 +16,8 @@
   "include": [
     "shared/src/**/*.ts",
     "engine/src/**/*.ts",
-    "server/src/**/*.ts"
+    "server/src/**/*.ts",
+    "tests/engine/manual/testGameCreation.ts"
   ],
 
   "exclude": [

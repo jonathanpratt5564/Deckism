@@ -1,0 +1,31 @@
+.sound-channel { display: grid; gap: 0.45rem; }
+.sound-channel-row { display: flex; align-items: center; gap: 0.75rem; }
+.sound-channel-row label { flex: 1; }
+.sound-channel-row output { color: var(--text-1); font: 600 var(--fs-xs) var(--font-display); letter-spacing: var(--track-caps); }
+.sound-channel input[type="range"] { flex: 1; }
+.settings-form .sound-mute { margin-top: 0; min-width: 5.5rem; min-height: 2rem; padding: 0.35rem 0.7rem; font-size: var(--fs-xs); }
+.settings-form .sound-mute.on { border-color: var(--red); background: var(--red-wash-strong); }
+.sound-test-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.sound-test-row button { font-size: var(--fs-xs); }
+
+.gameplay-group { display: grid; gap: 0.55rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.gameplay-group + .gameplay-group { margin-top: 0.75rem; }
+.gameplay-group legend {
+  margin-bottom: 0.4rem;
+  color: var(--text-2);
+  font: 500 var(--fs-xs)/1.2 var(--font-display);
+  letter-spacing: var(--track-caps);
+}
+.settings-form .gameplay-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  color: var(--text-1);
+  font: 400 var(--fs-sm)/1.35 var(--font-body);
+  letter-spacing: 0;
+  cursor: pointer;
+}
+.settings-form .gameplay-toggle input { flex: none; margin-top: 0.15rem; }
+.gameplay-toggle span { display: grid; gap: 0.15rem; }
+.gameplay-toggle small { color: var(--text-2); font-size: var(--fs-xs); }
+.gameplay-toggle.locked { cursor: default; opacity: 0.7; }

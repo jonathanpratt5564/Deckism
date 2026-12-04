@@ -28,15 +28,18 @@ async function getTop100PlayerIds(database) {
 
 // One authoritative database function updates both players and records the match
 // so retries cannot apply the same ranked result twice.
-export async function applyRankedMatchResult(database, { matchId, winnerId, loserId }) {
+export async function applyRankedMatchResult(database, { matchId, winnerId, loserId, resultReason = "life" }) {
   if (!matchId || !winnerId || !loserId || winnerId === loserId) {
     throw new Error("A ranked result requires a match and two different players.");
   }
 
-  const { data, error } = await database.rpc("apply_ranked_match_result", {
+  const { data, error } = await database.rpc(resultReason && resultReason !== "life"
+    ? "apply_ranked_match_result_with_reason"
+    : "apply_ranked_match_result", {
     p_match_id: matchId,
     p_winner_id: winnerId,
     p_loser_id: loserId,
+    ...(resultReason && resultReason !== "life" ? { p_result_reason: resultReason } : {}),
   });
   if (error) throw new Error(`Could not update ranked ratings: ${error.message}`);
   if (!Array.isArray(data) || data.length !== 2) {

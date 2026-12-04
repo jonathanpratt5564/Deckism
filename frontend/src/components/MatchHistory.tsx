@@ -82,9 +82,9 @@ export default function MatchHistory({
                     {new Date(match.playedAt).toLocaleDateString()}
                   </time>
                   <span className="match-chevron" aria-hidden="true" />
-                  <button type="button" className="match-replay-button" onClick={() => navigate(`/matches/${match.id}/replay`, { state: { from: location.pathname } })}>Watch Replay</button>
-                  <button type="button" className="match-history-summary" onClick={() => navigate(`/matches/${match.id}`, { state: { from: location.pathname } })}>Summary</button>
                 </div>
+                <button className="match-history-replay" type="button" onClick={() => navigate(`/matches/${match.id}/replay`, { state: { from: location.pathname } })}>View replay</button>
+                <button className="match-history-summary" type="button" onClick={() => navigate(`/matches/${match.id}`, { state: { from: location.pathname } })}>Summary</button>
               </li>
             );
           })}
