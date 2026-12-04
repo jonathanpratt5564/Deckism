@@ -1,0 +1,837 @@
+{
+  "name": "Crossover Cosmetic Pool",
+  "status": "shortlist",
+  "notes": [
+    "Source URLs identify the publisher or production source. They may point to an episode, chapter index, or character gallery rather than to the final image.",
+    "The Epic tier is an editorial selection of recognizable anime scenes. No popularity ranking or live drop rates are implied.",
+    "Crop suggestions use Deckism's existing cosmetic types. Final art and crops are pending review.",
+    "When present, imageCandidateUrl is a reachable image from the source page. Other entries still need a specific panel or frame selected."
+  ],
+  "tierCounts": {
+    "legendary": 8,
+    "epic": 16,
+    "rare": 24,
+    "common": 32
+  },
+  "items": [
+    {
+      "slug": "jujutsu-kaisen-the-honored-one",
+      "name": "The Honored One",
+      "series": "Jujutsu Kaisen",
+      "rarity": "legendary",
+      "type": "banner",
+      "sourceKind": "manga panel",
+      "sourceUrl": "https://www.viz.com/shonenjump/chapters/jujutsu-kaisen",
+      "assetBrief": "Chapter 75. Gojo suspended above Toji, with the sky left in frame."
+    },
+    {
+      "slug": "jujutsu-kaisen-200-hollow-purple",
+      "name": "200% Hollow Purple",
+      "series": "Jujutsu Kaisen",
+      "rarity": "legendary",
+      "type": "board",
+      "sourceKind": "manga panel",
+      "sourceUrl": "https://www.viz.com/shonenjump/chapters/jujutsu-kaisen",
+      "assetBrief": "Chapter 223. Wide opening blast across Shinjuku."
+    },
+    {
+      "slug": "tokyo-ghoul-white-haired-kaneki",
+      "name": "White-Haired Kaneki",
+      "series": "Tokyo Ghoul",
+      "rarity": "legendary",
+      "type": "banner",
+      "sourceKind": "manga panel",
+      "sourceUrl": "https://www.viz.com/manga-books/manga/tokyo-ghoul-volume-7/product/4779",
+      "assetBrief": "Volume 7, Yamori captivity. Use a white-hair close-up from the awakening sequence."
+    },
+    {
+      "slug": "solo-leveling-the-statue-smiles",
+      "name": "The Statue Smiles",
+      "series": "Solo Leveling",
+      "rarity": "legendary",
+      "type": "card_back",
+      "sourceKind": "manhwa panel",
+      "sourceUrl": "https://tapas.io/series/solo-leveling-comic",
+      "assetBrief": "Original manhwa, Double Dungeon opening chapters. Tight crop of the stone grin."
+    },
+    {
+      "slug": "solo-leveling-arise-igris",
+      "name": "Arise, Igris",
+      "series": "Solo Leveling",
+      "rarity": "legendary",
+      "type": "banner",
+      "sourceKind": "manhwa panel",
+      "sourceUrl": "https://tapas.io/series/solo-leveling-comic",
+      "assetBrief": "Original manhwa chapter 45. Shadow Igris kneels before Jinwoo."
+    },
+    {
+      "slug": "blue-lock-luck",
+      "name": "Luck",
+      "series": "Blue Lock",
+      "rarity": "legendary",
+      "type": "banner",
+      "sourceKind": "manga panel",
+      "sourceUrl": "https://kodansha.us/series/Blue-Lock/volume-17/",
+      "assetBrief": "Chapter 147 in volume 17. Isagi's match-winning strike against Japan U-20."
+    },
+    {
+      "slug": "one-piece-nothing-happened",
+      "name": "Nothing Happened",
+      "series": "One Piece",
+      "rarity": "legendary",
+      "type": "banner",
+      "sourceKind": "manga panel",
+      "sourceUrl": "https://www.viz.com/shonenjump/one-piece-chapter-485/chapter/11620",
+      "assetBrief": "Chapter 485. Zoro standing after taking Luffy's pain."
+    },
+    {
+      "slug": "one-piece-warrior-of-liberation",
+      "name": "Warrior of Liberation",
+      "series": "One Piece",
+      "rarity": "legendary",
+      "type": "card_back",
+      "sourceKind": "manga panel",
+      "sourceUrl": "https://www.viz.com/shonenjump/chapters/one-piece",
+      "assetBrief": "Chapter 1044. Use the first Gear Five transformation panel."
+    },
+    {
+      "slug": "jujutsu-kaisen-unlimited-void",
+      "name": "Unlimited Void",
+      "series": "Jujutsu Kaisen",
+      "rarity": "epic",
+      "type": "banner",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://jujutsukaisen.jp/episodes/",
+      "assetBrief": "Episode 7. Gojo reveals his eyes inside Unlimited Void."
+    },
+    {
+      "slug": "jujutsu-kaisen-black-flash-debut",
+      "name": "Black Flash Debut",
+      "series": "Jujutsu Kaisen",
+      "rarity": "epic",
+      "type": "card_back",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://jujutsukaisen.jp/episodes/",
+      "assetBrief": "Episode 19. Yuji lands his first Black Flash against Hanami."
+    },
+    {
+      "slug": "jujutsu-kaisen-malevolent-shrine",
+      "name": "Malevolent Shrine",
+      "series": "Jujutsu Kaisen",
+      "rarity": "epic",
+      "type": "board",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://jujutsukaisen.jp/episodes/index_2nd.php",
+      "assetBrief": "Episode 41. Sukuna opens his domain during the Mahoraga fight."
+    },
+    {
+      "slug": "jujutsu-kaisen-resonance",
+      "name": "Resonance",
+      "series": "Jujutsu Kaisen",
+      "rarity": "epic",
+      "type": "banner",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://jujutsukaisen.jp/episodes/index_2nd.php",
+      "assetBrief": "Episode 43. Nobara drives a nail into Mahito's double."
+    },
+    {
+      "slug": "tokyo-ghoul-kaneki-awakens",
+      "name": "Kaneki Awakens",
+      "series": "Tokyo Ghoul",
+      "rarity": "epic",
+      "type": "banner",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/story_1st.html",
+      "assetBrief": "Season 1 episode 12. White-haired Kaneki faces Yamori, framed before the fight."
+    },
+    {
+      "slug": "tokyo-ghoul-aogiri-breakout",
+      "name": "Aogiri Breakout",
+      "series": "Tokyo Ghoul",
+      "rarity": "epic",
+      "type": "board",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/story_1st.html",
+      "assetBrief": "Season 1 episode 12. Use Kaneki's kagune unfurling during the escape sequence."
+    },
+    {
+      "slug": "tokyo-ghoul-the-anteiku-walk",
+      "name": "The Anteiku Walk",
+      "series": "Tokyo Ghoul",
+      "rarity": "epic",
+      "type": "banner",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://marv.jp/special/tokyoghoul/first/story.html",
+      "assetBrief": "Tokyo Ghoul √A episode 12. Kaneki carries Hide through the snow."
+    },
+    {
+      "slug": "solo-leveling-igris-the-bloodred",
+      "name": "Igris, the Bloodred",
+      "series": "Solo Leveling",
+      "rarity": "epic",
+      "type": "card_back",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://sololeveling-anime.net/1st/",
+      "assetBrief": "Episode 11. Igris at the throne before the duel."
+    },
+    {
+      "slug": "solo-leveling-army-of-shadows",
+      "name": "Army of Shadows",
+      "series": "Solo Leveling",
+      "rarity": "epic",
+      "type": "banner",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://sololeveling-anime.net/1st/",
+      "assetBrief": "Episode 12. A wide shot of Jinwoo's first shadow army."
+    },
+    {
+      "slug": "solo-leveling-jinwoo-versus-the-ant-king",
+      "name": "Jinwoo versus the Ant King",
+      "series": "Solo Leveling",
+      "rarity": "epic",
+      "type": "board",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://sololeveling-anime.net/story/",
+      "assetBrief": "Jeju Island climax. Use a wide frame with both fighters in view."
+    },
+    {
+      "slug": "blue-lock-nagi-s-u-20-equalizer",
+      "name": "Nagi's U-20 Equalizer",
+      "series": "Blue Lock",
+      "rarity": "epic",
+      "type": "banner",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://tv.bluelock-pr.com/tv2nd/",
+      "assetBrief": "Season 2 episode 7. Nagi's mid-air trapping volley."
+    },
+    {
+      "slug": "blue-lock-chigiri-breaks-free",
+      "name": "Chigiri Breaks Free",
+      "series": "Blue Lock",
+      "rarity": "epic",
+      "type": "board",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://tv.bluelock-pr.com/tv1st/",
+      "assetBrief": "Season 1 episode 7. Chigiri's sprint down the wing."
+    },
+    {
+      "slug": "blue-lock-bachira-s-monster",
+      "name": "Bachira's Monster",
+      "series": "Blue Lock",
+      "rarity": "epic",
+      "type": "card_back",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://tv.bluelock-pr.com/tv1st/",
+      "assetBrief": "Season 1 episode 22. Bachira's solo dribble during the Second Selection."
+    },
+    {
+      "slug": "one-piece-i-want-to-live",
+      "name": "I Want to Live",
+      "series": "One Piece",
+      "rarity": "epic",
+      "type": "banner",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://one-piece.com/anime/278/index.html",
+      "assetBrief": "Episode 278. Robin calling out to the crew from Enies Lobby."
+    },
+    {
+      "slug": "one-piece-farewell-merry",
+      "name": "Farewell, Merry",
+      "series": "One Piece",
+      "rarity": "epic",
+      "type": "board",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://one-piece.com/news/64987/index.html",
+      "assetBrief": "Episode 312. Wide framing of the Going Merry's farewell at sea."
+    },
+    {
+      "slug": "one-piece-the-man-who-will-be-king",
+      "name": "The Man Who Will Be King",
+      "series": "One Piece",
+      "rarity": "epic",
+      "type": "banner",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://one-piece.com/anime/o6081/index.html",
+      "assetBrief": "Episode 1015. Rooftop Luffy after the Red Roc exchange."
+    },
+    {
+      "slug": "jujutsu-kaisen-blood-manipulation",
+      "name": "Blood Manipulation",
+      "series": "Jujutsu Kaisen",
+      "rarity": "rare",
+      "type": "card_back",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://jujutsukaisen.jp/episodes/index_2nd.php",
+      "assetBrief": "Episode 37. Choso lines up Piercing Blood."
+    },
+    {
+      "slug": "jujutsu-kaisen-toji-returns",
+      "name": "Toji Returns",
+      "series": "Jujutsu Kaisen",
+      "rarity": "rare",
+      "type": "avatar",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://jujutsukaisen.jp/episodes/index_2nd.php",
+      "assetBrief": "Episode 35. Toji takes over the séance body."
+    },
+    {
+      "slug": "jujutsu-kaisen-rabbit-escape",
+      "name": "Rabbit Escape",
+      "series": "Jujutsu Kaisen",
+      "rarity": "rare",
+      "type": "board",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://jujutsukaisen.jp/episodes/index_2nd.php",
+      "assetBrief": "Episode 40. Megumi's shikigami fill the frame."
+    },
+    {
+      "slug": "jujutsu-kaisen-kyoto-goodwill-exchange",
+      "name": "Kyoto Goodwill Exchange",
+      "series": "Jujutsu Kaisen",
+      "rarity": "rare",
+      "type": "banner",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://jujutsukaisen.jp/episodes/",
+      "assetBrief": "Episode 14. Use a group composition from the meeting between the schools."
+    },
+    {
+      "slug": "tokyo-ghoul-rabbit-mask",
+      "name": "Rabbit Mask",
+      "series": "Tokyo Ghoul",
+      "rarity": "rare",
+      "type": "card_back",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/story_1st.html",
+      "assetBrief": "Season 1. Touka in her rabbit mask during a fight."
+    },
+    {
+      "slug": "tokyo-ghoul-rize-at-anteiku",
+      "name": "Rize at Anteiku",
+      "series": "Tokyo Ghoul",
+      "rarity": "rare",
+      "type": "avatar",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/story_1st.html",
+      "assetBrief": "Season 1 episode 1. Rize reading at the coffee shop."
+    },
+    {
+      "slug": "tokyo-ghoul-hinami-s-kagune",
+      "name": "Hinami's Kagune",
+      "series": "Tokyo Ghoul",
+      "rarity": "rare",
+      "type": "card_back",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/story_1st.html",
+      "assetBrief": "Season 1 episode 8. Hinami reveals her kagune."
+    },
+    {
+      "slug": "tokyo-ghoul-juuzou-in-the-owl-battle",
+      "name": "Juuzou in the Owl Battle",
+      "series": "Tokyo Ghoul",
+      "rarity": "rare",
+      "type": "avatar",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://marv.jp/special/tokyoghoul/first/story.html",
+      "assetBrief": "Tokyo Ghoul √A episode 11. Juuzou in the CCG fight."
+    },
+    {
+      "slug": "tokyo-ghoul-coffee-at-anteiku",
+      "name": "Coffee at Anteiku",
+      "series": "Tokyo Ghoul",
+      "rarity": "rare",
+      "type": "board",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/story_1st.html",
+      "assetBrief": "Season 1. Wide café interior with the counter and warm lighting."
+    },
+    {
+      "slug": "solo-leveling-kandiaru-s-temple",
+      "name": "Kandiaru's Temple",
+      "series": "Solo Leveling",
+      "rarity": "rare",
+      "type": "board",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://sololeveling-anime.net/1st/",
+      "assetBrief": "Opening Double Dungeon episodes. Wide chamber shot with the statues."
+    },
+    {
+      "slug": "solo-leveling-jinwoo-s-penalty-zone",
+      "name": "Jinwoo's Penalty Zone",
+      "series": "Solo Leveling",
+      "rarity": "rare",
+      "type": "board",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://sololeveling-anime.net/1st/",
+      "assetBrief": "Early System training. Open desert frame from the penalty quest."
+    },
+    {
+      "slug": "solo-leveling-kasaka-s-fang",
+      "name": "Kasaka's Fang",
+      "series": "Solo Leveling",
+      "rarity": "rare",
+      "type": "card_back",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://sololeveling-anime.net/1st/",
+      "assetBrief": "Episode 4. Jinwoo against the blue venom-fanged Kasaka."
+    },
+    {
+      "slug": "solo-leveling-red-gate-igris",
+      "name": "Red Gate Igris",
+      "series": "Solo Leveling",
+      "rarity": "rare",
+      "type": "avatar",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://sololeveling-anime.net/story/",
+      "assetBrief": "Season 2 Red Gate arc. Igris framed in the snow."
+    },
+    {
+      "slug": "solo-leveling-cha-hae-in-on-jeju",
+      "name": "Cha Hae-In on Jeju",
+      "series": "Solo Leveling",
+      "rarity": "rare",
+      "type": "avatar",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://sololeveling-anime.net/story/",
+      "assetBrief": "Jeju Island arc. Cha Hae-In poised with her sword."
+    },
+    {
+      "slug": "blue-lock-barou-s-villain-turn",
+      "name": "Barou's Villain Turn",
+      "series": "Blue Lock",
+      "rarity": "rare",
+      "type": "avatar",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://tv.bluelock-pr.com/tv1st/",
+      "assetBrief": "Second Selection. Barou after taking over the play."
+    },
+    {
+      "slug": "blue-lock-rin-versus-sae",
+      "name": "Rin versus Sae",
+      "series": "Blue Lock",
+      "rarity": "rare",
+      "type": "banner",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://tv.bluelock-pr.com/tv2nd/",
+      "assetBrief": "U-20 finale. The Itoshi brothers face off on the pitch."
+    },
+    {
+      "slug": "blue-lock-gagamaru-s-save",
+      "name": "Gagamaru's Save",
+      "series": "Blue Lock",
+      "rarity": "rare",
+      "type": "card_back",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://tv.bluelock-pr.com/tv2nd/",
+      "assetBrief": "U-20 match. Gagamaru making a save at full stretch."
+    },
+    {
+      "slug": "blue-lock-the-blue-lock-facility",
+      "name": "The Blue Lock Facility",
+      "series": "Blue Lock",
+      "rarity": "rare",
+      "type": "board",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://tv.bluelock-pr.com/tv1st/",
+      "assetBrief": "Opening episodes. Pick a symmetry-heavy shot of the indoor training facility."
+    },
+    {
+      "slug": "blue-lock-shidou-s-bicycle-kick",
+      "name": "Shidou's Bicycle Kick",
+      "series": "Blue Lock",
+      "rarity": "rare",
+      "type": "banner",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://tv.bluelock-pr.com/tv2nd/",
+      "assetBrief": "U-20 match. Wide frame of Shidou's overhead shot."
+    },
+    {
+      "slug": "one-piece-walk-to-arlong-park",
+      "name": "Walk to Arlong Park",
+      "series": "One Piece",
+      "rarity": "rare",
+      "type": "banner",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://one-piece.com/story/index.html",
+      "assetBrief": "Arlong Park arc. The group lineup as Luffy leads the walk."
+    },
+    {
+      "slug": "one-piece-sanji-s-farewell-to-zeff",
+      "name": "Sanji's Farewell to Zeff",
+      "series": "One Piece",
+      "rarity": "rare",
+      "type": "avatar",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://one-piece.com/story/index.html",
+      "assetBrief": "Baratie arc. Sanji bows at the dock."
+    },
+    {
+      "slug": "one-piece-thousand-sunny-at-sea",
+      "name": "Thousand Sunny at Sea",
+      "series": "One Piece",
+      "rarity": "rare",
+      "type": "board",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://one-piece.com/story/index.html",
+      "assetBrief": "Post-Enies Lobby or early voyage. A clean broadside composition of the ship."
+    },
+    {
+      "slug": "one-piece-ace-s-fire-fist",
+      "name": "Ace's Fire Fist",
+      "series": "One Piece",
+      "rarity": "rare",
+      "type": "card_back",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://one-piece.com/story/index.html",
+      "assetBrief": "Alabasta arc. Frame the attack with Ace's silhouette legible."
+    },
+    {
+      "slug": "one-piece-shanks-stops-the-war",
+      "name": "Shanks Stops the War",
+      "series": "One Piece",
+      "rarity": "rare",
+      "type": "avatar",
+      "sourceKind": "anime still",
+      "sourceUrl": "https://one-piece.com/story/index.html",
+      "assetBrief": "Marineford arc. Shanks draws his sword as he intervenes."
+    },
+    {
+      "slug": "jujutsu-kaisen-yuji-itadori",
+      "name": "Yuji Itadori",
+      "series": "Jujutsu Kaisen",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://jujutsukaisen.jp/character/",
+      "assetBrief": "Use the standard character model or a clean neutral portrait."
+    },
+    {
+      "slug": "jujutsu-kaisen-megumi-fushiguro",
+      "name": "Megumi Fushiguro",
+      "series": "Jujutsu Kaisen",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://jujutsukaisen.jp/character/",
+      "assetBrief": "Use the standard character model or a clean neutral portrait."
+    },
+    {
+      "slug": "jujutsu-kaisen-nobara-kugisaki",
+      "name": "Nobara Kugisaki",
+      "series": "Jujutsu Kaisen",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://jujutsukaisen.jp/character/",
+      "assetBrief": "Use the standard character model or a clean neutral portrait."
+    },
+    {
+      "slug": "jujutsu-kaisen-satoru-gojo",
+      "name": "Satoru Gojo",
+      "series": "Jujutsu Kaisen",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://jujutsukaisen.jp/character/",
+      "assetBrief": "Use the standard character model or a clean neutral portrait."
+    },
+    {
+      "slug": "jujutsu-kaisen-maki-zenin",
+      "name": "Maki Zenin",
+      "series": "Jujutsu Kaisen",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://jujutsukaisen.jp/character/",
+      "assetBrief": "Use the standard character model or a clean neutral portrait."
+    },
+    {
+      "slug": "jujutsu-kaisen-toge-inumaki",
+      "name": "Toge Inumaki",
+      "series": "Jujutsu Kaisen",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://jujutsukaisen.jp/character/",
+      "assetBrief": "Use the standard character model or a clean neutral portrait."
+    },
+    {
+      "slug": "tokyo-ghoul-ken-kaneki",
+      "name": "Ken Kaneki",
+      "series": "Tokyo Ghoul",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/chara_1st01.html",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/chara/kaneki_02.png"
+    },
+    {
+      "slug": "tokyo-ghoul-touka-kirishima",
+      "name": "Touka Kirishima",
+      "series": "Tokyo Ghoul",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/chara_02.html",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/chara/kirishima_02.png"
+    },
+    {
+      "slug": "tokyo-ghoul-rize-kamishiro",
+      "name": "Rize Kamishiro",
+      "series": "Tokyo Ghoul",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/chara_03.html",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/chara/rise_02.png"
+    },
+    {
+      "slug": "tokyo-ghoul-hideyoshi-nagachika",
+      "name": "Hideyoshi Nagachika",
+      "series": "Tokyo Ghoul",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/chara_04.html",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/chara/nagachika_02.png"
+    },
+    {
+      "slug": "tokyo-ghoul-nishiki-nishio",
+      "name": "Nishiki Nishio",
+      "series": "Tokyo Ghoul",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/chara_05.html",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/chara/nishio_02.png"
+    },
+    {
+      "slug": "tokyo-ghoul-shu-tsukiyama",
+      "name": "Shu Tsukiyama",
+      "series": "Tokyo Ghoul",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/chara_09.html",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/chara/tsukiyama_02.png"
+    },
+    {
+      "slug": "tokyo-ghoul-yoshimura",
+      "name": "Yoshimura",
+      "series": "Tokyo Ghoul",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/chara_06.html",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/chara/yoshimura_02.png"
+    },
+    {
+      "slug": "solo-leveling-sung-jinwoo",
+      "name": "Sung Jinwoo",
+      "series": "Solo Leveling",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://sololeveling-anime.net/character/",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://sololeveling-anime.net/assets/img/character/c1_thumb.png?240201"
+    },
+    {
+      "slug": "solo-leveling-yoo-jinho",
+      "name": "Yoo Jinho",
+      "series": "Solo Leveling",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://sololeveling-anime.net/character/",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://sololeveling-anime.net/assets/img/character/c2_thumb.png?240201"
+    },
+    {
+      "slug": "solo-leveling-sung-jinah",
+      "name": "Sung Jinah",
+      "series": "Solo Leveling",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://sololeveling-anime.net/character/",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://sololeveling-anime.net/assets/img/character/c3_thumb.png?240201"
+    },
+    {
+      "slug": "solo-leveling-cha-hae-in",
+      "name": "Cha Hae-In",
+      "series": "Solo Leveling",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://sololeveling-anime.net/character/",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://sololeveling-anime.net/assets/img/character/c4_thumb.png?240201"
+    },
+    {
+      "slug": "solo-leveling-baek-yoonho",
+      "name": "Baek Yoonho",
+      "series": "Solo Leveling",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://sololeveling-anime.net/character/",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://sololeveling-anime.net/assets/img/character/c6_thumb.png?240201"
+    },
+    {
+      "slug": "solo-leveling-choi-jong-in",
+      "name": "Choi Jong-In",
+      "series": "Solo Leveling",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://sololeveling-anime.net/character/",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://sololeveling-anime.net/assets/img/character/c5_thumb.png?240201"
+    },
+    {
+      "slug": "blue-lock-yoichi-isagi",
+      "name": "Yoichi Isagi",
+      "series": "Blue Lock",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://bluelock-anime-en.com/#character",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://bluelock-anime-en.com/wp-content/themes/anime/assets/images/chara01.png"
+    },
+    {
+      "slug": "blue-lock-meguru-bachira",
+      "name": "Meguru Bachira",
+      "series": "Blue Lock",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://bluelock-anime-en.com/#character",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://bluelock-anime-en.com/wp-content/themes/anime/assets/images/chara02.png"
+    },
+    {
+      "slug": "blue-lock-rin-itoshi",
+      "name": "Rin Itoshi",
+      "series": "Blue Lock",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://bluelock-anime-en.com/#character",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://bluelock-anime-en.com/wp-content/themes/anime/assets/images/chara11.png"
+    },
+    {
+      "slug": "blue-lock-seishiro-nagi",
+      "name": "Seishiro Nagi",
+      "series": "Blue Lock",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://bluelock-anime-en.com/#character",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://bluelock-anime-en.com/wp-content/themes/anime/assets/images/chara08.png"
+    },
+    {
+      "slug": "blue-lock-hyoma-chigiri",
+      "name": "Hyoma Chigiri",
+      "series": "Blue Lock",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://bluelock-anime-en.com/#character",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://bluelock-anime-en.com/wp-content/themes/anime/assets/images/chara03.png"
+    },
+    {
+      "slug": "blue-lock-reo-mikage",
+      "name": "Reo Mikage",
+      "series": "Blue Lock",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://bluelock-anime-en.com/#character",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://bluelock-anime-en.com/wp-content/themes/anime/assets/images/chara09.png"
+    },
+    {
+      "slug": "blue-lock-shoei-barou",
+      "name": "Shoei Barou",
+      "series": "Blue Lock",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://bluelock-anime-en.com/#character",
+      "assetBrief": "Use the standard character model or a clean neutral portrait."
+    },
+    {
+      "slug": "one-piece-monkey-d-luffy",
+      "name": "Monkey D. Luffy",
+      "series": "One Piece",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://one-piece.com/character/luffy/index.html",
+      "assetBrief": "Use the standard character model or a clean neutral portrait."
+    },
+    {
+      "slug": "one-piece-roronoa-zoro",
+      "name": "Roronoa Zoro",
+      "series": "One Piece",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://one-piece.com/character/zoro/index.html",
+      "assetBrief": "Use the standard character model or a clean neutral portrait."
+    },
+    {
+      "slug": "one-piece-nami",
+      "name": "Nami",
+      "series": "One Piece",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://one-piece.com/character/nami/",
+      "assetBrief": "Use the standard character model or a clean neutral portrait."
+    },
+    {
+      "slug": "one-piece-sanji",
+      "name": "Sanji",
+      "series": "One Piece",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://one-piece.com/character/sanji/index.html",
+      "assetBrief": "Use the standard character model or a clean neutral portrait."
+    },
+    {
+      "slug": "one-piece-nico-robin",
+      "name": "Nico Robin",
+      "series": "One Piece",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://one-piece.com/character/robin/",
+      "assetBrief": "Use the standard character model or a clean neutral portrait."
+    },
+    {
+      "slug": "one-piece-tony-tony-chopper",
+      "name": "Tony Tony Chopper",
+      "series": "One Piece",
+      "rarity": "common",
+      "type": "avatar",
+      "sourceKind": "character art",
+      "sourceUrl": "https://one-piece.com/character/chopper/",
+      "assetBrief": "Use the standard character model or a clean neutral portrait."
+    }
+  ]
+}
