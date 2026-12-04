@@ -358,16 +358,12 @@ function matchHistoryDatabase(tables) {
           filters.push(["in", column, values]);
           return query;
         },
-        maybeSingle() {
-          calls.push({ table, filters });
-          const rows = (tables[table] ?? []).filter((row) =>
-            filters.every(([kind, column, value]) => {
-              if (kind === "eq") return row[column] === value;
-              if (kind === "in") return value.includes(row[column]);
-              return true;
-            }),
-          );
-          return Promise.resolve({ data: rows[0] ?? null, error: null });
+        async maybeSingle() {
+          const { data } = await query;
+          if (data.length > 1) {
+            return { data: null, error: { message: "Expected at most one row" } };
+          }
+          return { data: data[0] ?? null, error: null };
         },
         then(resolve) {
           calls.push({ table, filters });

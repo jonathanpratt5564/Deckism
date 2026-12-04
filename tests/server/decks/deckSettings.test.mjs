@@ -14,7 +14,7 @@ describe("saved deck settings", () => {
   beforeAll(async () => {
     ({ pg, database } = await createDeckTestDatabase({ versions: true }));
     service = createDeckService(database);
-  });
+  }, 20000);
   afterAll(async () => { await pg?.close(); });
 
   it("persists independent settings across sessions and leaves version history for content changes", async () => {

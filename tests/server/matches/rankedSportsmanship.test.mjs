@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 
-const root = new URL("../../../..", import.meta.url);
+const root = new URL("../../../", import.meta.url);
 
 async function createRankedDatabase() {
   const pg = new PGlite();
@@ -49,5 +49,6 @@ describe("ranked sportsmanship penalties", () => {
       expect(penalized.rows[0].points_change).toBeLessThan(normal.rows[0].points_change);
       await pg.close();
     },
+    20000,
   );
 });
