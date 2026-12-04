@@ -1,5 +1,5 @@
 import { jjkBlueSukunaStarterDeck } from "../../shared/src/starterDecks/jjkBlueSukunaStarterDeck.ts";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MatchService } from "./matchService.js";
 
@@ -125,6 +125,99 @@ describe("ranked matchmaking windows", () => {
 import { createGame } from "../../engine/src/game.ts";
 import { processGameAction } from "../../engine/src/actionProcessor.ts";
 import { resolveCardEffects } from "../../engine/src/effectResolver.ts";
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("match timers", () => {
+  it("advances a connected player's remaining phases when their turn timer expires", async () => {
+    vi.useFakeTimers();
+    const game = createGame([], []);
+    game.activePlayer = "player1";
+    game.firstPlayer = "player1";
+    game.secondPlayer = "player2";
+    game.gamePhase = "mainFirstPlayer";
+    const service = new MatchService(null, 1000, {
+      createGameState: () => game,
+      processGameAction,
+      playTimerMs: 1000,
+    });
+    const state = service.createMatchForPlayers([
+      { id: "one", username: "One", socketIds: ["socket-one"] },
+      { id: "two", username: "Two", socketIds: ["socket-two"] },
+    ]);
+    const match = service.matches.get(state.id);
+
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(match.status).toBe("ready");
+    expect(match.gameState.activePlayer).toBe("player2");
+    expect(match.gameState.gamePhase).toMatch(/SecondPlayer$/);
+    expect(match.result).toBeUndefined();
+    service.clearPlayTimer(match);
+  });
+
+  it("auto-concedes after disconnect grace plus the turn timeout", async () => {
+    vi.useFakeTimers();
+    const game = createGame([], []);
+    game.activePlayer = "player1";
+    game.firstPlayer = "player1";
+    game.secondPlayer = "player2";
+    game.gamePhase = "mainFirstPlayer";
+    const changes = [];
+    const service = new MatchService((change) => changes.push(change), 1000, {
+      createGameState: () => game,
+      playTimerMs: 1000,
+    });
+    const state = service.createMatchForPlayers([
+      { id: "one", username: "One", socketIds: ["socket-one"] },
+      { id: "two", username: "Two", socketIds: ["socket-two"] },
+    ]);
+    const match = service.matches.get(state.id);
+    const disconnectStartedAt = Date.now();
+
+    service.leaveSocket("socket-one");
+    expect(match.players[0].disconnectDeadlineAt).toBe(disconnectStartedAt + 2000);
+    expect(service.getPlayerGameView(match, "two").opponentDisconnectDeadlineAt).toBe(disconnectStartedAt + 2000);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(match.status).toBe("ready");
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(match.status).toBe("completed");
+    expect(match.result).toMatchObject({ winnerId: "two", loserId: "one", reason: "disconnect_timeout" });
+    expect(changes.at(-1).match.status).toBe("completed");
+  });
+
+  it("skips the reconnect grace period after the disconnect limit is reached", async () => {
+    vi.useFakeTimers();
+    const game = createGame([], []);
+    game.activePlayer = "player1";
+    game.firstPlayer = "player1";
+    game.secondPlayer = "player2";
+    game.gamePhase = "mainFirstPlayer";
+    const service = new MatchService(null, 5000, {
+      createGameState: () => game,
+      playTimerMs: 1000,
+      maxDisconnectCount: 1,
+    });
+    const state = service.createMatchForPlayers([
+      { id: "one", username: "One", socketIds: ["socket-one"] },
+      { id: "two", username: "Two", socketIds: ["socket-two"] },
+    ]);
+    const match = service.matches.get(state.id);
+    const disconnectStartedAt = Date.now();
+
+    service.leaveSocket("socket-one");
+    expect(match.players[0].disconnectCount).toBe(1);
+    expect(match.players[0].disconnectDeadlineAt).toBe(disconnectStartedAt + 1000);
+    expect(service.getMatch(match.id).players[0].noGracePeriod).toBe(true);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(match.status).toBe("completed");
+    expect(match.result.reason).toBe("disconnect_timeout");
+  });
+});
 
 function abilityFixture({
   awardMatchPoints,

@@ -21,16 +21,55 @@ function Settings() {
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  const [twoFactorEmail, setTwoFactorEmail] = useState(false);
+  const [savingTwoFactor, setSavingTwoFactor] = useState(false);
+  const [twoFactorMessage, setTwoFactorMessage] = useState("");
+  const [twoFactorError, setTwoFactorError] = useState("");
+  const [googleAccount, setGoogleAccount] = useState(false);
 
   useEffect(() => {
     let current = true;
     supabase.auth.getUser().then(({ data, error }) => {
       if (!current) return;
       if (error) setEmailError(error.message);
-      else setEmail(data.user?.email ?? "");
+      else {
+        const user = data.user;
+        setEmail(user?.email ?? "");
+        setGoogleAccount(user?.app_metadata?.provider === "google");
+      }
     });
     return () => { current = false; };
   }, []);
+
+  useEffect(() => {
+    let current = true;
+    apiFetch("/settings/preferences").then((response) => response.json()).then((settings: { twoFactorEmail?: boolean }) => {
+      if (current) setTwoFactorEmail(settings.twoFactorEmail === true);
+    }).catch((error: unknown) => {
+      if (current) setTwoFactorError(error instanceof Error ? error.message : "Could not load sign-in security settings.");
+    });
+    return () => { current = false; };
+  }, []);
+
+  async function updateTwoFactor(enabled: boolean) {
+    setSavingTwoFactor(true);
+    setTwoFactorError("");
+    setTwoFactorMessage("");
+    try {
+      const response = await apiFetch("/settings/preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ twoFactorEmail: enabled }),
+      });
+      const settings: { twoFactorEmail: boolean } = await response.json();
+      setTwoFactorEmail(settings.twoFactorEmail);
+      setTwoFactorMessage(enabled ? "Email sign-in verification enabled." : "Email sign-in verification disabled.");
+    } catch (error) {
+      setTwoFactorError(error instanceof Error ? error.message : "Could not update sign-in security settings.");
+    } finally {
+      setSavingTwoFactor(false);
+    }
+  }
 
   async function updateEmail(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -104,6 +143,19 @@ function Settings() {
         </header>
 
         <GameSettingsPanel />
+        <section className="settings-card" aria-labelledby="two-factor-settings-title">
+          <div className="settings-card-heading">
+            <h2 id="two-factor-settings-title">TWO-FACTOR AUTHENTICATION</h2>
+            <p>After your password is accepted, Supabase will email you a sign-in link. Opening it completes sign-in.</p>
+          </div>
+          <div className="settings-form">
+            <label htmlFor="settings-email-2fa">EMAIL SIGN-IN VERIFICATION</label>
+            <input id="settings-email-2fa" type="checkbox" checked={twoFactorEmail} disabled={savingTwoFactor || googleAccount} onChange={(event) => void updateTwoFactor(event.target.checked)} />
+            {googleAccount && <p className="settings-message">Email verification is unavailable for Google sign-in accounts.</p>}
+            {twoFactorError && <p className="settings-message error" role="alert">{twoFactorError}</p>}
+            {twoFactorMessage && <p className="settings-message success" role="status">{twoFactorMessage}</p>}
+          </div>
+        </section>
         <section className="settings-card" aria-labelledby="email-settings-title">
           <div className="settings-card-heading">
             <h2 id="email-settings-title">EMAIL ADDRESS</h2>

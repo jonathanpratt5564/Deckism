@@ -22,6 +22,7 @@ import { createFriendService } from "./services/friendService.js";
 import { createCommunityDeckService } from "./services/communityDeckService.js";
 import { createGuestAccountCleanup } from "./services/guestAccountCleanup.js";
 import { createUserSettingsService } from "./services/userSettingsService.js";
+import { createAccountService } from "./services/accountService.js";
 import { cardsById } from "../shared/src/cards/index.ts";
 
 const app = express();
@@ -195,20 +196,7 @@ app.delete("/guest-account", requireAuth, async (req, res) => {
 // Delete the authenticated account and its associated Supabase data.
 app.delete("/account", requireAuth, async (req, res) => {
   try {
-    lobbyService.leaveAccount(req.user.id);
-
-    // Match records do not cascade from profiles because they may contain two
-    // users. Remove records involving the account before deleting its auth row.
-    const { error: matchError } = await supabaseAdmin
-      .from("match_results")
-      .delete()
-      .or(`winner_id.eq.${req.user.id},loser_id.eq.${req.user.id}`);
-    if (matchError) throw matchError;
-
-    // The profiles row is linked to auth.users; its ON DELETE CASCADE removes
-    // profile-owned data such as decks, cosmetics, and social relationships.
-    const { error } = await supabaseAdmin.auth.admin.deleteUser(req.user.id);
-    if (error) throw error;
+    await accountService.deleteAccount(req.user.id);
     res.sendStatus(204);
   } catch (error) {
     sendError(res, error, "Could not delete account.");
@@ -222,18 +210,8 @@ app.patch("/account/email", requireAuth, async (req, res) => {
     return res.status(403).json({ error: "Guest accounts cannot change email." });
   }
 
-  const email = typeof req.body?.email === "string" ? req.body.email.trim() : "";
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return res.status(400).json({ error: "Enter a valid email address." });
-  }
-
   try {
-    const { data, error } = await supabaseAdmin.auth.admin.updateUserById(
-      req.user.id,
-      { email, email_confirm: true },
-    );
-    if (error) throw error;
-    res.json({ email: data.user.email });
+    res.json(await accountService.updateEmail(req.user.id, req.body?.email));
   } catch (error) {
     sendError(res, error, "Could not update email.");
   }
@@ -570,6 +548,10 @@ const lobbyService = new LobbyService((change) => {
   if (change.lobby) {
     io.to(room).emit("lobby:updated", change.lobby);
   }
+});
+
+const accountService = createAccountService(supabaseAdmin, {
+  leaveAccount: (userId) => lobbyService.leaveAccount(userId),
 });
 
 //Connect users to a match

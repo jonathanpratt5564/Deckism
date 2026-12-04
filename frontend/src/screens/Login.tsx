@@ -1,6 +1,7 @@
 import "./Login.css"
 import { signIn, signInAsGuest, signInWithGoogle } from "../lib/auth";
 import { supabase } from "../lib/supabase";
+import { apiFetch } from "../lib/api";
 import { Link } from "react-router-dom";
 import {useEffect, useState, type SubmitEventHandler} from "react";
 
@@ -70,11 +71,13 @@ function Login() {
         }
 
 
+        sessionStorage.setItem("deckism-password-check-in-progress", "true");
         setLoading(true);
-        const { error: authError } = await signIn(email, password);
+        const { data: authData, error: authError } = await signIn(email, password);
         setLoading(false);
 
         if (authError) {
+            sessionStorage.removeItem("deckism-password-check-in-progress");
             const nextAttempts = attempts + 1;
             setAttempts(nextAttempts);
 
@@ -94,6 +97,37 @@ function Login() {
             return;
         }
 
+        try {
+            const response = await apiFetch("/settings/preferences");
+            const settings: { twoFactorEmail?: boolean } = await response.json();
+            if (settings.twoFactorEmail) {
+                await supabase.auth.signOut({ scope: "local" });
+                sessionStorage.removeItem("deckism-password-check-in-progress");
+                setLoading(true);
+                const { error: otpError } = await supabase.auth.signInWithOtp({
+                    email: authData.user?.email ?? email.trim(),
+                    options: {
+                        emailRedirectTo: window.location.origin,
+                        shouldCreateUser: false,
+                    },
+                });
+                setLoading(false);
+                if (otpError) {
+                    setError(otpError.message);
+                    return;
+                }
+                setSuccess("Password accepted. Check your email for a sign-in link to finish logging in.");
+                return;
+            }
+        } catch (settingsError) {
+            await supabase.auth.signOut({ scope: "local" });
+            sessionStorage.removeItem("deckism-password-check-in-progress");
+            setError(settingsError instanceof Error ? settingsError.message : "Could not check sign-in settings.");
+            return;
+        }
+
+        sessionStorage.removeItem("deckism-password-check-in-progress");
+        window.dispatchEvent(new Event("deckism-auth-check-complete"));
         setSuccess("Signed in successfully");
     }
 

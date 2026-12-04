@@ -12,6 +12,7 @@ export const DEFAULT_USER_SETTINGS = Object.freeze({
     confirmPlayCard: false,
     autoPhase: false,
     tutorialSeen: false,
+    twoFactorEmail: false,
   });
   
   const VOLUME_KEYS = ["musicVolume", "sfxVolume"];
@@ -24,6 +25,7 @@ export const DEFAULT_USER_SETTINGS = Object.freeze({
     "confirmPlayCard",
     "autoPhase",
     "tutorialSeen",
+    "twoFactorEmail",
   ];
   
   function httpError(message, status) {

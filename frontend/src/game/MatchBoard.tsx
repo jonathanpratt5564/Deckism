@@ -469,10 +469,22 @@ export function MatchBoard({
   readOnly = false,
 }: MatchBoardProps) {
   const [confirmConcede, setConfirmConcede] = useState(false);
+  const [timerNow, setTimerNow] = useState(() => Date.now());
   const { settings } = useGameSettings();
   const [pendingConfirm, setPendingConfirm] = useState<(ConfirmationText & { action: MatchAction }) | null>(null);
   const [showTutorial, setShowTutorial] = useState(false);
   const autoAdvancedFor = useRef("");
+  useEffect(() => {
+    if (view.turnDeadlineAt == null && view.opponentDisconnectDeadlineAt == null) return;
+    const timer = window.setInterval(() => setTimerNow(Date.now()), 500);
+    return () => window.clearInterval(timer);
+  }, [view.turnDeadlineAt, view.opponentDisconnectDeadlineAt]);
+  const secondsRemaining = (deadline: number | null | undefined) =>
+    deadline == null ? null : Math.max(0, Math.ceil((deadline - timerNow) / 1000));
+  const formatTimer = (seconds: number) =>
+    `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  const turnSeconds = secondsRemaining(view.turnDeadlineAt);
+  const disconnectSeconds = secondsRemaining(view.opponentDisconnectDeadlineAt);
   const [resultDismissed, setResultDismissed] = useState(false);
   const [showRankChangeAnimation, setShowRankChangeAnimation] = useState(false);
   const displayedBalance = currentBalance ?? reward?.balance ?? null;
@@ -776,6 +788,16 @@ export function MatchBoard({
           </span>
         ))}
         <span className="ph turn">Turn {view.turn}</span>
+        {turnSeconds !== null && (
+          <span className={`ph timer${view.yourTurn ? " your-turn" : ""}${view.yourTurn && turnSeconds <= 10 ? " urgent" : ""}`}>
+            Turn timer {formatTimer(turnSeconds)}
+          </span>
+        )}
+        {disconnectSeconds !== null && (
+          <span className="ph timer disconnect-timer">
+            Opponent auto-concedes in {formatTimer(disconnectSeconds)}
+          </span>
+        )}
       </div>
       <div className="main">
         <div className="board">

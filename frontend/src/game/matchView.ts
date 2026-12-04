@@ -37,6 +37,8 @@ export interface MatchView {
   turn: number;
   phase: string;
   yourTurn: boolean;
+  turnDeadlineAt?: number | null;
+  opponentDisconnectDeadlineAt?: number | null;
   matchType: string;
   sidelines: number;
   discards: number;
