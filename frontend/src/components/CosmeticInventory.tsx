@@ -37,13 +37,16 @@ function CosmeticImage({ item }: { item: Cosmetic }) {
 // All of the player's cosmetics, split into tabs by type, with sorting, a rarity filter,
 // and an Equip button. `onEquipped` lets the profile page update its avatar/banner right away.
 export default function CosmeticInventory({
+  tab,
+  onTabChange,
   onEquipped,
 }: {
+  tab: CosmeticType;
+  onTabChange: (type: CosmeticType) => void;
   onEquipped?: (type: CosmeticType, item: Cosmetic | null) => void;
 }) {
   const [inventory, setInventory] = useState<Inventory | null>(null);
   const [loadError, setLoadError] = useState("");
-  const [tab, setTab] = useState<CosmeticType>("avatar");
   const [sort, setSort] = useState<SortOption>("rarity-desc");
   const [rarity, setRarity] = useState<Rarity | "all">("all");
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -117,7 +120,7 @@ export default function CosmeticInventory({
             aria-selected={tab === entry.type}
             aria-controls="inv-panel"
             className={"inv-tab" + (tab === entry.type ? " active" : "")}
-            onClick={() => setTab(entry.type)}
+            onClick={() => onTabChange(entry.type)}
           >
             {entry.label}
             <span className="inv-count">{countFor(entry.type)}</span>

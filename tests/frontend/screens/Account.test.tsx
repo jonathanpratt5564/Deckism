@@ -1,5 +1,6 @@
 // npm --prefix frontend test -- tests/frontend/screens/Account.test.tsx
 // - Loads the saved profile name, avatar, and banner.
+// - Opens the Banners tab directly from Profile and equips an owned banner there.
 // - Lets a user select an owned avatar while editing their profile.
 // - Lists saved decks as selectable statistic views.
 // - Toggles the temporary profile-visibility preview.
@@ -8,7 +9,7 @@
 
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { apiFetchMock, getSessionMock } = vi.hoisted(() => ({
@@ -22,6 +23,7 @@ vi.mock("../../../frontend/src/lib/supabase", () => ({
 }));
 
 import Account from "../../../frontend/src/screens/Account";
+import Inventory from "../../../frontend/src/screens/Inventory";
 
 const avatars = [
   {
@@ -98,6 +100,34 @@ describe("Account profile customization", () => {
       data: { session: { user: { email: "player@deckism.test" } } },
     });
     apiFetchMock.mockReset();
+  });
+
+  it("opens Banners directly from Profile and equips an owned banner", async () => {
+    const banner = { id: "banner-gold", name: "Gold Banner", type: "banner", rarity: "rare", imageUrl: banners[1].image_url };
+    apiFetchMock.mockImplementation(async (path: string) => {
+      if (path === "/cosmetics") {
+        return { json: async () => ({ items: [banner], equipped: { avatar: null, banner: null, board: null, card_back: null } }) };
+      }
+      if (path === "/cosmetics/equip") return { ok: true };
+      return profileResponse({ username: "CardMaster", description: "", avatarId: "avatar-default", bannerId: "banner-default" });
+    });
+    render(
+      <MemoryRouter initialEntries={["/account"]}>
+        <Routes>
+          <Route path="/account" element={<Account />} />
+          <Route path="/inventory" element={<Inventory />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "BANNERS" }));
+    expect(screen.getByRole("tab", { name: /banners/i })).toHaveAttribute("aria-selected", "true");
+    await user.click(await screen.findByRole("button", { name: "Equip Gold Banner" }));
+    expect(await screen.findByRole("button", { name: "Unequip Gold Banner" })).toBeInTheDocument();
+    expect(apiFetchMock).toHaveBeenCalledWith("/cosmetics/equip", expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ type: "banner", cosmeticId: banner.id }),
+    }));
   });
 
   it("loads the saved profile name, avatar, and banner", async () => {

@@ -514,6 +514,13 @@ function Account() {
                 <button
                   className="account-tool-button"
                   type="button"
+                  onClick={() => navigate("/inventory?tab=banner")}
+                >
+                  BANNERS
+                </button>
+                <button
+                  className="account-tool-button"
+                  type="button"
                   aria-pressed={isProfilePublic}
                   disabled={isChangingVisibility}
                   onClick={() => void changeProfileVisibility()}
