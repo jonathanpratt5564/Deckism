@@ -20,8 +20,8 @@ export interface ImportedCardRow {
 export function officialImageUrl(printing: string) {
   return `https://www.unionarena-tcg.com/na/images/cardlist/card/${printing.replace("/", "_")}.png?v3`;
 }
-// Turns an imported row into a Card. Its abilities aren't programmed, so it's
-// marked implemented: false (see isCardPlayable).
+// Imported AP cards use the engine's standard AP rules. Other imported cards
+// still need implementation before they can be played.
 export function importedCardToCard(row: ImportedCardRow): Card {
   const card: Card = {
     id: row.id,
@@ -30,7 +30,7 @@ export function importedCardToCard(row: ImportedCardRow): Card {
     color: row.color,
     rarity: row.rarity,
     imageUrl: officialImageUrl(row.printing),
-    implemented: false,
+    implemented: row.type === "AP",
     numericModifiers: new Map(),
     booleanModifiers: new Set(),
   };

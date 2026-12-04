@@ -9,11 +9,13 @@
 // - Applies the current restricted-card copy limits.
 // - Rejects unknown cards, invalid quantities, and misplaced AP cards.
 // - Requires three known AP cards, allowing repeated APs.
+// - Marks all catalog AP cards playable and accepts imported AP cards in a complete deck.
 
 import { afterEach, describe, expect, it } from "vitest";
-import { cards, cardsById } from "../../../shared/src/cards";
+import { cards, cardsById, isCardPlayable } from "../../../shared/src/cards";
 import { createDeckInstances, getTriggerCounts, validateDeck } from "../../../shared/src/deck";
 import type { Deck } from "../../../shared/src/deck";
+import { getPlayableDeckErrors } from "../../../shared/src/savedDeck";
 import { jjkBlueSukunaStarterDeck } from "../../../shared/src/starterDecks/jjkBlueSukunaStarterDeck";
 
 const deck = (): Deck => structuredClone(jjkBlueSukunaStarterDeck);
@@ -25,6 +27,15 @@ function addCard(id: string, source = cards[0]) {
 }
 
 describe("Union Arena constructed deck validation", () => {
+    it("accepts imported AP art in playable decks", () => {
+        const apCards = cards.filter((card) => card.type === "AP");
+        expect(apCards.every(isCardPlayable)).toBe(true);
+        const apCardIds = apCards.filter((card) => card.implemented === true)
+            .slice(0, 3).map((card) => card.id);
+        expect(apCardIds).toHaveLength(3);
+        expect(getPlayableDeckErrors({ ...deck(), apCardIds, isDraft: false })).toEqual([]);
+    });
+
     it("accepts the 50-card starter and three AP cards", () => {
         expect(validateDeck(deck())).toEqual([]);
         expect(createDeckInstances(deck())).toHaveLength(53);
