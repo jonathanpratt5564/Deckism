@@ -201,14 +201,22 @@ describe("match timers", () => {
     const disconnectStartedAt = Date.now();
 
     service.leaveSocket("socket-one");
-    expect(match.players[0].disconnectDeadlineAt).toBe(disconnectStartedAt + 2000);
-    expect(service.getPlayerGameView(match, "two").opponentDisconnectDeadlineAt).toBe(disconnectStartedAt + 2000);
+    expect(match.players[0].disconnectDeadlineAt).toBe(
+      disconnectStartedAt + 2000,
+    );
+    expect(
+      service.getPlayerGameView(match, "two").opponentDisconnectDeadlineAt,
+    ).toBe(disconnectStartedAt + 2000);
     await vi.advanceTimersByTimeAsync(1999);
     expect(match.status).toBe("ready");
     await vi.advanceTimersByTimeAsync(1);
 
     expect(match.status).toBe("completed");
-    expect(match.result).toMatchObject({ winnerId: "two", loserId: "one", reason: "disconnect_timeout" });
+    expect(match.result).toMatchObject({
+      winnerId: "two",
+      loserId: "one",
+      reason: "disconnect_timeout",
+    });
     expect(changes.at(-1).match.status).toBe("completed");
   });
 
@@ -233,7 +241,9 @@ describe("match timers", () => {
 
     service.leaveSocket("socket-one");
     expect(match.players[0].disconnectCount).toBe(1);
-    expect(match.players[0].disconnectDeadlineAt).toBe(disconnectStartedAt + 1000);
+    expect(match.players[0].disconnectDeadlineAt).toBe(
+      disconnectStartedAt + 1000,
+    );
     expect(service.getMatch(match.id).players[0].noGracePeriod).toBe(true);
     await vi.advanceTimersByTimeAsync(1000);
 
@@ -609,12 +619,23 @@ it("captures initial replay state and keeps replay access limited to match parti
   expect(match.replaySnapshots[0].you.hand).toEqual([]);
   match.status = "completed";
   match.result = { winnerId: "one", loserId: "two", reason: "life" };
-  match.logEntries.push({ id: 2, turn: 1, text: "One wins.", message: "Turn 1 - One wins." });
+  match.logEntries.push({
+    id: 2,
+    turn: 1,
+    text: "One wins.",
+    message: "Turn 1 - One wins.",
+  });
   match.replaySnapshots.push(match.replaySnapshots[0]);
   await service.persistMatchResult(match);
   expect(saved[0].replay.initial.phase).toBe("setup");
   expect(saved[0].replay.entries[0].snapshot.phase).toBe("setup");
-  expect(await service.getReplay(match.id, "one")).toMatchObject({ id: match.id });
+  const live = await service.getReplay(match.id, "one");
+  expect(live).toMatchObject({
+    id: match.id,
+    entries: [{ text: "One wins." }],
+  });
+  expect(live.entries).toEqual(saved[0].replay.entries);
+  expect(live.initial).toEqual(saved[0].replay.initial);
   expect(await service.getReplay(match.id, "outsider")).toBeNull();
 });
 
