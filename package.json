@@ -4,13 +4,13 @@
   "description": "'client/' - game ui incoming",
   "main": "index.js",
   "scripts": {
-    "test:decks": "vitest run --config engine/vitest.config.mts server/services/deckService.test.mjs server/services/deckPersistence.test.mjs server/services/deckRoutes.test.mjs server/services/deckHistory.test.mjs server/services/deckSettings.test.mjs server/services/gameDeckService.test.mjs engine/src/tests/deckValidation.test.ts && npm --prefix frontend test -- src/screens/Decks.test.tsx src/screens/DeckEditor.test.tsx src/screens/DeckHistory.test.tsx src/components/DeckSelector.test.tsx",
-    "test:sprint3 AH": "npm --prefix frontend test -- src/screens/Login.test.tsx src/screens/Settings.test.tsx src/screens/Account.test.tsx src/screens/Registration.test.tsx src/screens/ResetPassword.test.tsx && npm --prefix frontend test -- --root .. --environment node server/services/matchService.test.mjs server/services/accountService.test.mjs server/services/userSettingsService.test.mjs",
-    "test": "vitest run --config engine/vitest.config.mts",
-    "demo:game": "tsc && node dist/engine/src/tests/terminalGameDemo.js",
+    "test:decks": "vitest run --config tests/vitest.config.mts tests/server/decks/deckService.test.mjs tests/server/decks/deckPersistence.test.mjs tests/server/decks/deckRoutes.test.mjs tests/server/decks/deckHistory.test.mjs tests/server/decks/deckSettings.test.mjs tests/server/decks/gameDeckService.test.mjs tests/engine/decks/deckValidation.test.ts && npm --prefix frontend test -- tests/frontend/screens/Decks.test.tsx tests/frontend/screens/DeckEditor.test.tsx tests/frontend/screens/DeckHistory.test.tsx tests/frontend/components/DeckSelector.test.tsx",
+    "test:sprint3 AH": "npm --prefix frontend test -- tests/frontend/screens/Login.test.tsx tests/frontend/screens/Settings.test.tsx tests/frontend/screens/Account.test.tsx tests/frontend/screens/Registration.test.tsx tests/frontend/screens/ResetPassword.test.tsx && npm test -- tests/server/matches/matchService.test.mjs tests/server/accounts/accountService.test.mjs tests/server/accounts/userSettingsService.test.mjs",
+    "test": "vitest run --config tests/vitest.config.mts",
+    "demo:game": "tsc && node dist/tests/engine/manual/testGameCreation.js",
     "test:socket": "npm --prefix server test",
-    "test:effects-ui": "npm --prefix frontend test -- src/game/EffectPrompt.test.tsx src/screens/Match.test.tsx",
-    "test:deck-history": "vitest run --config engine/vitest.config.mts server/services/deckHistory.test.mjs && npm --prefix frontend test -- src/screens/DeckHistory.test.tsx"
+    "test:effects-ui": "npm --prefix frontend test -- tests/frontend/game/EffectPrompt.test.tsx tests/frontend/screens/Match.test.tsx",
+    "test:deck-history": "vitest run --config tests/vitest.config.mts tests/server/decks/deckHistory.test.mjs && npm --prefix frontend test -- tests/frontend/screens/DeckHistory.test.tsx"
   },
   "repository": {
     "type": "git",

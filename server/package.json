@@ -18,7 +18,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --import tsx --test services/matchSocketHandlers.test.js",
+    "test": "node --import tsx --test ../tests/server/matches/matchSocketHandlers.test.mjs",
     "dev": "tsx watch server.js",
     "start": "tsx server.js"
   },

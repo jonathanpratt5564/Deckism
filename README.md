@@ -1,5 +1,18 @@
 # Deckism
 
+## Tests
+
+All automated tests live in `tests/`. Run these commands from the repository root.
+
+| Directory | Coverage | Command |
+| --- | --- | --- |
+| `tests/engine/` | Abilities, deck rules, and gameplay | `npm test -- tests/engine` |
+| `tests/frontend/` | Screens, components, game UI, and frontend helpers | `npm --prefix frontend test` |
+| `tests/server/` | Accounts, saved decks, and match services | `npm test -- tests/server` |
+| `tests/server/matches/` | Socket.IO integration | `npm run test:socket` |
+
+`npm test` runs the Node-based Vitest suites, including the frontend local-engine suite. To run a single file, pass its path after `--` to the corresponding test command. The manual engine demo lives in `tests/engine/manual/`.
+
 Saved decks require applying `Supabase/migrations/20261025_create_decks.sql`
 in the project's Supabase SQL editor before starting the updated server.
 The authenticated `GET /decks` and `POST /decks` endpoints load and create
@@ -42,9 +55,9 @@ These tests do not modify live Supabase. Apply both deck migrations in the order
 listed above to enable the feature in a deployed environment.
 
 Run `npm run test:deck-history` to run only version history and undo/redo tests.
-`server/services/deckHistory.test.mjs` exercises the real SQL migrations, saved
+`tests/server/decks/deckHistory.test.mjs` exercises the real SQL migrations, saved
 snapshots, restore transactions, database reopen, account isolation, and HTTP
-endpoints. `frontend/src/screens/DeckHistory.test.tsx` covers the state hook,
+endpoints. `tests/frontend/screens/DeckHistory.test.tsx` covers the state hook,
 history comparisons, restore confirmation/cancellation, and builder controls,
 including errors, limits, navigation, and immediate validation updates. Each
 file also includes its individual run command at the top. These suites are
