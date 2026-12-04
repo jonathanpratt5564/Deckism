@@ -79,6 +79,11 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
     profile?: PublicProfile;
     error?: string;
   } | null>(null);
+  const [friendRequest, setFriendRequest] = useState<{
+    userId: string;
+    state: "sending" | "sent" | "error";
+    message?: string;
+  } | null>(null);
 
   useEffect(() => {
     let isCurrent = true;
@@ -117,6 +122,25 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
     () => (profile?.showcaseCardIds ?? []).map((cardId) => cardsById[cardId]).filter(Boolean),
     [profile?.showcaseCardIds],
   );
+
+  async function sendFriendRequest() {
+    if (!profile || profile.id === viewerId) return;
+    setFriendRequest({ userId: profile.id, state: "sending" });
+    try {
+      await apiFetch("/friends/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: profile.id }),
+      });
+      setFriendRequest({ userId: profile.id, state: "sent" });
+    } catch (error) {
+      setFriendRequest({
+        userId: profile.id,
+        state: "error",
+        message: error instanceof Error ? error.message : "Could not send friend request.",
+      });
+    }
+  }
 
   return (
     <main className="account-screen">
@@ -171,6 +195,24 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
                       >
                         EDIT YOUR PROFILE
                       </button>
+                    </div>
+                  )}
+                  {profile.id !== viewerId && (
+                    <div className="account-heading-actions">
+                      <button
+                        type="button"
+                        onClick={() => void sendFriendRequest()}
+                        disabled={friendRequest?.userId === profile.id && friendRequest.state !== "error"}
+                      >
+                        {friendRequest?.userId === profile.id && friendRequest.state === "sending"
+                          ? "SENDING..."
+                          : friendRequest?.userId === profile.id && friendRequest.state === "sent"
+                            ? "REQUEST SENT"
+                            : "ADD FRIEND"}
+                      </button>
+                      {friendRequest?.userId === profile.id && friendRequest.state === "error" && (
+                        <p role="alert">{friendRequest.message}</p>
+                      )}
                     </div>
                   )}
                 </div>
