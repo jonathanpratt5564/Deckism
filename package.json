@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test:decks": "vitest run --config engine/vitest.config.mts server/services/deckService.test.mjs server/services/deckPersistence.test.mjs server/services/deckRoutes.test.mjs server/services/deckHistory.test.mjs server/services/deckSettings.test.mjs server/services/gameDeckService.test.mjs engine/src/tests/deckValidation.test.ts && npm --prefix frontend test -- src/screens/Decks.test.tsx src/screens/DeckEditor.test.tsx src/screens/DeckHistory.test.tsx src/components/DeckSelector.test.tsx",
+    "test:sprint3 AH": "npm --prefix frontend test -- src/screens/Login.test.tsx src/screens/Settings.test.tsx src/screens/Account.test.tsx src/screens/Registration.test.tsx src/screens/ResetPassword.test.tsx && npm --prefix frontend test -- --root .. --environment node server/services/matchService.test.mjs server/services/accountService.test.mjs server/services/userSettingsService.test.mjs",
     "test": "vitest run --config engine/vitest.config.mts",
     "demo:game": "tsc && node dist/engine/src/tests/terminalGameDemo.js",
     "test:socket": "npm --prefix server test",

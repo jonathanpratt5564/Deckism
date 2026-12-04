@@ -48,6 +48,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const location = useLocation();
   const navigate = useNavigate();
+  const passwordCheckKey = "deckism-password-check-in-progress";
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -57,6 +58,7 @@ function App() {
 
     const { data: listener } = supabase.auth.onAuthStateChange(
       (event, session) => {
+        if (session && sessionStorage.getItem(passwordCheckKey) === "true") return;
         setSession(session);
         if (event === "PASSWORD_RECOVERY") {
           navigate("/reset-password", { replace: true });
@@ -66,6 +68,14 @@ function App() {
 
     return () => listener.subscription.unsubscribe();
   }, [navigate]);
+
+  useEffect(() => {
+    const finishPasswordCheck = () => {
+      void supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    };
+    window.addEventListener("deckism-auth-check-complete", finishPasswordCheck);
+    return () => window.removeEventListener("deckism-auth-check-complete", finishPasswordCheck);
+  }, []);
 
   useEffect(() => {
     //Only connect the lobby socket while a signed-in session exists.

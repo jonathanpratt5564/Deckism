@@ -4,7 +4,9 @@ import { calculateMatchReward } from "./matchRewards.ts";
 import { randomUUID } from "node:crypto";
 
 const MAX_PLAYERS = 2;
-const DISCONNECT_GRACE_MS = 20 * 1000;
+// A disconnected player gets 60 seconds to reconnect, then the regular
+// 60-second timeout before auto-conceding (120 seconds total).
+const DISCONNECT_GRACE_MS = 60 * 1000;
 const PLAY_TIMER_MS = 60 * 1000;
 const MAX_DISCONNECT_COUNT = 5;
 // Ranked searches begin near a player's hidden MMR and widen their window over time.
@@ -242,6 +244,7 @@ export class MatchService {
         connected:
           player.socketIds.size > 0 ||
           Boolean(match.rematchSocketIds?.get(player.id)?.size),
+        disconnectDeadlineAt: player.disconnectDeadlineAt ?? null,
         disconnectCount: player.disconnectCount ?? 0,
         noGracePeriod: this.isDisconnectTimerDisabled(player),
       })),
@@ -339,6 +342,8 @@ export class MatchService {
       phase: match.gameState.gamePhase,
       turn: match.gameState.turn,
       yourTurn: match.gameState.activePlayer === player.enginePlayerId,
+      turnDeadlineAt: match.playDeadlineAt ?? null,
+      opponentDisconnectDeadlineAt: opponent?.disconnectDeadlineAt ?? null,
       canChooseFirstPlayer:
         match.gameState.gamePhase === "decideFirstPlayer" &&
         match.gameState.activePlayer === player.enginePlayerId,
@@ -1168,10 +1173,15 @@ export class MatchService {
   clearDisconnectTimer(player) {
     if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
     player.disconnectTimer = null;
+    player.disconnectDeadlineAt = null;
   }
 
   startDisconnectTimer(match, player) {
     this.clearDisconnectTimer(player);
+    const graceMs = this.isDisconnectTimerDisabled(player)
+      ? 0
+      : this.disconnectGraceMs;
+    player.disconnectDeadlineAt = Date.now() + graceMs + this.playTimerMs;
 
     // ≥ 5 disconnects → no grace period, play timer starts right away.
     if (this.isDisconnectTimerDisabled(player)) {
@@ -1201,6 +1211,7 @@ export class MatchService {
       clearTimeout(matchOrPlayer.playTimer);
       matchOrPlayer.playTimer = null;
     }
+    if (Array.isArray(matchOrPlayer.players)) matchOrPlayer.playDeadlineAt = null;
   }
 
   /** Start (or restart) the play timer for the given player inside `match`. */
@@ -1214,16 +1225,64 @@ export class MatchService {
     const timer = setTimeout(() => {
       match.playTimer = null;
       target.playTimer = null;
+      match.playDeadlineAt = null;
       if (match.status !== "completed") {
-        void this.forfeitUser(target.id, "play_timeout").catch((error) => {
-          console.error("Could not persist timeout match rewards:", error);
-        });
+        if (target.socketIds.size === 0) {
+          void this.forfeitUser(target.id, "disconnect_timeout").catch((error) => {
+            console.error("Could not persist disconnect timeout rewards:", error);
+          });
+        } else {
+          void this.skipTimedOutTurn(match, target).catch((error) => {
+            console.error("Could not skip timed-out turn:", error);
+          });
+        }
       }
     }, this.playTimerMs);
     timer.unref?.();
 
     match.playTimer = timer;
     target.playTimer = timer;
+    match.playDeadlineAt = Date.now() + this.playTimerMs;
+  }
+
+  async skipTimedOutTurn(match, player) {
+    // Pass each remaining phase through the normal engine action path so turn
+    // cleanup, draws and effects use the same rules as a manual phase advance.
+    try {
+      for (let step = 0; step < 8; step += 1) {
+        if (
+          match.status !== "ready" ||
+          match.gameState?.activePlayer !== player.enginePlayerId
+        ) return;
+
+        const phase = match.gameState.gamePhase;
+        const action = phase === "decideFirstPlayer"
+          ? { type: "chooseFirstPlayer", wantsFirst: false }
+          : phase.startsWith("mulligan")
+            ? { type: "mulligan", wantsMulligan: false }
+            : { type: "advancePhase" };
+        const result = await this.processPlayerAction(player.id, {
+          matchId: match.id,
+          requestId: randomUUID(),
+          expectedVersion: match.gameVersion,
+          action,
+        });
+
+        if (!result.ok || match.gameState?.activePlayer !== player.enginePlayerId) return;
+        // A phase effect or end-of-turn discard needs a player choice. Leave that
+        // prompt available and let its normal timer run instead of guessing.
+        if (
+          match.gameState.gamePhase === phase ||
+          match.gameState.effects?.pending
+        ) return;
+      }
+    } finally {
+      if (
+        match.status === "ready" &&
+        match.gameState?.activePlayer === player.enginePlayerId &&
+        !match.playTimer
+      ) this.startPlayTimer(match, player);
+    }
   }
 
   /**

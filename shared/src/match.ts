@@ -87,6 +87,8 @@ export interface MatchGameView {
   phase: string;
   turn: number;
   yourTurn: boolean;
+  turnDeadlineAt?: number | null;
+  opponentDisconnectDeadlineAt?: number | null;
   canChooseFirstPlayer: boolean;
   canMulligan: boolean;
   you: {
@@ -151,6 +153,7 @@ export interface MatchPlayerSummary {
   id: string;
   username: string;
   connected: boolean;
+  disconnectDeadlineAt?: number | null;
   disconnectCount?: number;
   disconnectTimerDisabled?: boolean;
   standardPlayTimerOnly?: boolean;

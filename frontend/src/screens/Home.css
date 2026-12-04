@@ -21,6 +21,7 @@
   text-transform: uppercase;
   animation: growThenShrink 2.4s ease-in forwards;
 }
+
 @keyframes growThenShrink {
   0%   { transform: scale(1);   opacity: 1; }
   70%  { transform: scale(1.6); opacity: 1; }
@@ -28,6 +29,7 @@
 }
 
 /* ---------- Main menu ---------- */
+
 .home {
   min-height: 100dvh;
   display: grid;

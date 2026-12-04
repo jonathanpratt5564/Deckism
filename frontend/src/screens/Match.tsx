@@ -45,6 +45,8 @@ function onlineBoard(view: MatchGameView, match: ServerMatchState): MatchView {
     turn: view.turn,
     phase: view.phase,
     yourTurn: view.yourTurn,
+    turnDeadlineAt: view.turnDeadlineAt,
+    opponentDisconnectDeadlineAt: view.opponentDisconnectDeadlineAt,
     matchType: match.matchType,
     sidelines: view.you.sidelineCount,
     discards: view.you.removalCount,

@@ -65,6 +65,7 @@ function Home({ onLogout } : {onLogout: () => void}) {
         sessionStorage.setItem("deckism-splash-seen", "true");
         return () => clearTimeout(timer);
     }, [showSplash]);
+
     useEffect(() => {
         let current = true;
         fetchPointsBalance()
@@ -74,10 +75,10 @@ function Home({ onLogout } : {onLogout: () => void}) {
     }, []);
     if (showSplash) {
         return (
-               <div className="splash">
+            <div className="splash">
                 <h1 className="splash-title">DECKISM</h1>
-                </div>
-            );
+            </div>
+        );
     }
 
     function openItem(item: MenuItem) {
