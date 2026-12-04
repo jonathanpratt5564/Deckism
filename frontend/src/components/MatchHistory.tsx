@@ -48,15 +48,7 @@ export default function MatchHistory({
             const points = describePoints(match.ranked);
             return (
               <li key={match.id} className="match-history-item">
-                <button
-                  className="match-history-row"
-                  type="button"
-                  onClick={() =>
-                    navigate(`/matches/${match.id}`, {
-                      state: { from: location.pathname },
-                    })
-                  }
-                >
+                <div className="match-history-row">
                   <span className={`match-result ${match.result}`}>
                     {match.result}
                   </span>
@@ -90,8 +82,9 @@ export default function MatchHistory({
                     {new Date(match.playedAt).toLocaleDateString()}
                   </time>
                   <span className="match-chevron" aria-hidden="true" />
-                </button>
-                <button className="match-history-replay" type="button" onClick={() => navigate(`/replay/${match.id}`, { state: { from: location.pathname } })}>View replay</button>
+                </div>
+                <button className="match-history-replay" type="button" onClick={() => navigate(`/matches/${match.id}/replay`, { state: { from: location.pathname } })}>View replay</button>
+                <button className="match-history-summary" type="button" onClick={() => navigate(`/matches/${match.id}`, { state: { from: location.pathname } })}>Summary</button>
               </li>
             );
           })}

@@ -31,6 +31,7 @@ describe("replay screen", () => {
     await screen.findByText("Replay board");
     expect(screen.getByText("Action 0 of 2")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Previous action" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "End" })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Beginning" }));
     await user.click(screen.getByRole("button", { name: "Next action" }));
     expect(screen.getByText("Action 1 of 2")).toBeInTheDocument();
@@ -39,6 +40,8 @@ describe("replay screen", () => {
     expect(screen.getByRole("button", { name: "Next action" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Previous action" }));
     expect(screen.getByText("Action 1 of 2")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Beginning" }));
+    expect(screen.getByText("Action 0 of 2")).toBeInTheDocument();
   });
   it("provides replay access controls and a log summary", async () => {
     render(<MemoryRouter initialEntries={[`/replay/${replay.id}`]}><Routes><Route path="/replay/:matchId" element={<Replay />} /></Routes></MemoryRouter>);

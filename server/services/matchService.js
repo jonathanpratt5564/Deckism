@@ -604,6 +604,12 @@ export class MatchService {
         );
         const loser = match.players.find((entry) => entry !== winner);
 
+        match.result = {
+          winnerId: winner.id,
+          loserId: loser.id,
+          reason: "life",
+        };
+
         await calculateAndStoreMatchRewards(
           match,
           winner,
@@ -614,11 +620,6 @@ export class MatchService {
         await this.updateRankedProgress(match, winner, loser);
 
         match.status = "completed";
-        match.result = {
-          winnerId: winner.id,
-          loserId: loser.id,
-          reason: "life",
-        };
         this.appendLog(match, `${winner.username} won the match.`);
         match.replaySnapshots.push(replaySnapshot(match));
         if (this.saveMatchResult) await this.persistMatchResult(match);
@@ -1247,6 +1248,11 @@ export class MatchService {
       throw new Error("You are not a participant in this match.");
 
     const winner = match.players.find((player) => player.id !== userId);
+    match.result = {
+      winnerId: winner?.id ?? null,
+      loserId: userId,
+      reason,
+    };
     await calculateAndStoreMatchRewards(
       match,
       winner,
@@ -1260,11 +1266,6 @@ export class MatchService {
       match.players.map((player) => [player.id, new Set(player.socketIds)]),
     );
     match.rematchRequests = new Set();
-    match.result = {
-      winnerId: winner?.id ?? null,
-      loserId: userId,
-      reason,
-    };
     this.appendLog(
       match,
       reason === "disconnect_timeout"
@@ -1388,6 +1389,14 @@ export class MatchService {
     if (!winner || !loser)
       throw new Error("Completed match is missing a participant.");
 
+    const finalReplaySnapshot = replaySnapshot(match);
+    const finalReplayEntries = match.logEntries.slice(1).map((entry, index, entries) => ({
+      ...entry,
+      snapshot: index === entries.length - 1
+        ? finalReplaySnapshot
+        : match.replaySnapshots?.[index + 1] ?? finalReplaySnapshot,
+    }));
+
     await this.saveMatchResult({
       id: match.id,
       matchType: match.matchType,
@@ -1433,6 +1442,7 @@ export class MatchService {
       matchId: match.id,
       winnerId: winner.id,
       loserId: loser.id,
+      resultReason: match.result?.reason ?? "life",
     });
   }
 

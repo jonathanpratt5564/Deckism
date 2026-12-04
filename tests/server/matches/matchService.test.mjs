@@ -561,6 +561,7 @@ it("adds round-based schmeckles to both balances once when a match completes", a
 
 it("broadcasts ranked points and rewards to both players when a ranked match is forfeited", async () => {
   const changes = [];
+  const rankedCalls = [];
   const rankedProgress = new Map([
     ["one", { displayedPointsChange: 20, displayedPoints: 1020, tier: 11 }],
     ["two", { displayedPointsChange: -20, displayedPoints: 980, tier: 10 }],
@@ -570,7 +571,7 @@ it("broadcasts ranked points and rewards to both players when a ranked match is 
     undefined,
     {
       createGameState: () => createGame([], []),
-      applyRankedResult: async () => rankedProgress,
+      applyRankedResult: async (result) => { rankedCalls.push(result); return rankedProgress; },
     },
   );
   const match = service.createMatchForPlayers(
@@ -582,6 +583,8 @@ it("broadcasts ranked points and rewards to both players when a ranked match is 
   );
 
   await service.forfeitUser("two");
+
+  expect(rankedCalls[0]).toMatchObject({ winnerId: "one", loserId: "two", resultReason: "resigned" });
 
   const finalChange = changes.at(-1);
   const oneUpdate = finalChange.gameUpdates.find((update) =>
@@ -601,6 +604,24 @@ it("broadcasts ranked points and rewards to both players when a ranked match is 
       .players.every((player) => player.socketIds.size === 0),
   ).toBe(true);
 });
+
+it.each(["resigned", "disconnect_timeout", "play_timeout"])(
+  "passes the %s reason to ranked settlement for the losing player",
+  async (reason) => {
+    let rankedInput;
+    const service = new MatchService(null, 1000, {
+      createGameState: () => createGame([], []),
+      applyRankedResult: async (input) => { rankedInput = input; return new Map(); },
+    });
+    const match = service.createMatchForPlayers([
+      { id: "one", username: "One", socketIds: [] },
+      { id: "two", username: "Two", socketIds: [] },
+    ], "ranked");
+    service.userMatch.set("two", match.id);
+    await service.forfeitUser("two", reason);
+    expect(rankedInput).toMatchObject({ matchId: match.id, winnerId: "one", loserId: "two", resultReason: reason });
+  },
+);
 
 const savedDeckUuid = "12345678-1234-1234-1234-123456789abc";
 
@@ -637,6 +658,25 @@ it("captures initial replay state and keeps replay access limited to match parti
   expect(live.entries).toEqual(saved[0].replay.entries);
   expect(live.initial).toEqual(saved[0].replay.initial);
   expect(await service.getReplay(match.id, "outsider")).toBeNull();
+});
+
+it("persists one replay snapshot for every action including the final result entry", async () => {
+  const saved = [];
+  const service = new MatchService(null, 1000, {
+    createGameState: () => createGame([], []),
+    saveMatchResult: async (result) => saved.push(result),
+  });
+  const state = service.createMatchForPlayers([
+    { id: "one", username: "One", socketIds: [] },
+    { id: "two", username: "Two", socketIds: [] },
+  ]);
+  const match = service.matches.get(state.id);
+  match.status = "completed";
+  match.result = { winnerId: "one", loserId: "two", reason: "life" };
+  service.appendLog(match, "One won the match.");
+  await service.persistMatchResult(match);
+  expect(saved[0].replay.entries).toHaveLength(match.logEntries.length - 1);
+  expect(saved[0].replay.entries.at(-1).snapshot.phase).toBe(match.gameState.gamePhase);
 });
 
 it.each(["one", "two"])(

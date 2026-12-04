@@ -136,6 +136,7 @@ function App() {
         path="/matches/:matchId"
         element={<MatchSummary viewerId={session.user.id} />}
       />
+      <Route path="/matches/:matchId/replay" element={<Replay />} />
       <Route path="/settings" element={<Settings />} />
       <Route path="/tutorial" element={<Tutorial />} />
       <Route path="/reset-password" element={<ResetPassword />} />

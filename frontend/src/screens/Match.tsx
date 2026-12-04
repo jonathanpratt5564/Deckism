@@ -443,6 +443,7 @@ function Match({ viewerId }: { viewerId?: string }) {
   }
   const rematch = (
     <>
+      <button className="mbtn" onClick={() => navigate(`/matches/${matchId}/replay`)}>Watch Replay</button>
       {serverMatch?.matchType !== "tournament" &&
         opponentRequestedRematch &&
         !rematchRequested && (

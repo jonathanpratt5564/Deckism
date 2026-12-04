@@ -15,6 +15,6 @@ describe("match history replay access", () => {
     const user = userEvent.setup();
     render(<MemoryRouter initialEntries={["/account"]}><Routes><Route path="*" element={<><MatchHistory matches={[match]} /><CurrentPath /></>} /></Routes></MemoryRouter>);
     await user.click(screen.getByRole("button", { name: "View replay" }));
-    expect(screen.getByText("/replay/match-123")).toBeInTheDocument();
+    expect(screen.getByText("/matches/match-123/replay")).toBeInTheDocument();
   });
 });

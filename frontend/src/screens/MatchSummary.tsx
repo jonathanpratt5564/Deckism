@@ -205,7 +205,7 @@ export default function MatchSummary({ viewerId }: { viewerId?: string }) {
     let current = true;
     apiFetch(`/matches/${encodeURIComponent(matchId)}/replay`)
       .then((response) => response.ok ? response.json() : null)
-      .then((replay) => { if (current && replay) setMatchLog((replay.entries ?? []).map((entry: { text: string }) => entry.text)); })
+      .then((replay) => { if (current && replay) setMatchLog((replay.logEntries ?? replay.entries ?? []).map((entry: { message?: string; text: string }) => entry.message ?? entry.text)); })
       .catch(() => {});
     return () => { current = false; };
   }, [matchId]);
