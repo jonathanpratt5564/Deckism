@@ -205,7 +205,10 @@ function Profile({
   const sidelineCount = side.sidelineCount ?? side.sideline?.length ?? 0;
   return (
     <div className="pinfo">
-      <div className="phead">
+      <div className={"phead" + (look?.bannerUrl ? " has-banner" : "")}>
+        {look?.bannerUrl && (
+          <img className="phead-banner" src={look.bannerUrl} alt="" />
+        )}
         <div className={"avatar" + (look?.avatarUrl ? " has-img" : "")}>
           {look?.avatarUrl ? <img src={look.avatarUrl} alt="" /> : "TM"}
         </div>

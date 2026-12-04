@@ -28,6 +28,7 @@ export interface SideView {
 // in which case the board uses its default look.
 export interface PlayerLook {
   avatarUrl?: string; // profile picture, shown in the player box
+  bannerUrl?: string; // profile banner, shown behind the player name and avatar
   boardUrl?: string; // map art, shown behind that player's half of the board
   cardBackUrl?: string; // card art, shown on that player's deck and face-down AP cards
 }

@@ -1,11 +1,10 @@
 {
   "name": "Crossover Cosmetic Pool",
-  "status": "shortlist",
+  "status": "published",
   "notes": [
-    "Source URLs identify the publisher or production source. They may point to an episode, chapter index, or character gallery rather than to the final image.",
-    "The Epic tier is an editorial selection of recognizable anime scenes. No popularity ranking or live drop rates are implied.",
-    "Crop suggestions use Deckism's existing cosmetic types. Final art and crops are pending review.",
-    "When present, imageCandidateUrl is a reachable image from the source page. Other entries still need a specific panel or frame selected."
+    "The asset briefs describe the intended subjects. Final crops use accessible artwork of the listed characters or scenes.",
+    "Source URLs identify reference pages. Image candidate URLs record the downloaded artwork and live image URLs point to the published crop.",
+    "Tier counts apply to crossover additions. The Standard Pack also retains its original cosmetics."
   ],
   "tierCounts": {
     "legendary": 8,
@@ -22,7 +21,9 @@
       "type": "banner",
       "sourceKind": "manga panel",
       "sourceUrl": "https://www.viz.com/shonenjump/chapters/jujutsu-kaisen",
-      "assetBrief": "Chapter 75. Gojo suspended above Toji, with the sky left in frame."
+      "assetBrief": "Chapter 75. Gojo suspended above Toji, with the sky left in frame.",
+      "imageCandidateUrl": "https://pbs.twimg.com/media/E9aSgIkXoAMAolS.jpg",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/banner/jujutsu-kaisen-the-honored-one-cb3221c79f0e.webp"
     },
     {
       "slug": "jujutsu-kaisen-200-hollow-purple",
@@ -32,7 +33,9 @@
       "type": "board",
       "sourceKind": "manga panel",
       "sourceUrl": "https://www.viz.com/shonenjump/chapters/jujutsu-kaisen",
-      "assetBrief": "Chapter 223. Wide opening blast across Shinjuku."
+      "assetBrief": "Chapter 223. Wide opening blast across Shinjuku.",
+      "imageCandidateUrl": "https://pbs.twimg.com/media/FwqTUodaIAMAwaV.jpg",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/board/jujutsu-kaisen-200-hollow-purple-c2446fa08f6d.webp"
     },
     {
       "slug": "tokyo-ghoul-white-haired-kaneki",
@@ -42,7 +45,9 @@
       "type": "banner",
       "sourceKind": "manga panel",
       "sourceUrl": "https://www.viz.com/manga-books/manga/tokyo-ghoul-volume-7/product/4779",
-      "assetBrief": "Volume 7, Yamori captivity. Use a white-hair close-up from the awakening sequence."
+      "assetBrief": "Volume 7, Yamori captivity. Use a white-hair close-up from the awakening sequence.",
+      "imageCandidateUrl": "https://comfortfoodcomics.wordpress.com/wp-content/uploads/2022/01/09d48-ghoul.jpg",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/banner/tokyo-ghoul-white-haired-kaneki-65dbd0ad70c4.webp"
     },
     {
       "slug": "solo-leveling-the-statue-smiles",
@@ -52,7 +57,9 @@
       "type": "card_back",
       "sourceKind": "manhwa panel",
       "sourceUrl": "https://tapas.io/series/solo-leveling-comic",
-      "assetBrief": "Original manhwa, Double Dungeon opening chapters. Tight crop of the stone grin."
+      "assetBrief": "Original manhwa, Double Dungeon opening chapters. Tight crop of the stone grin.",
+      "imageCandidateUrl": "https://i.pinimg.com/originals/ed/44/7d/ed447d946714f538ba30ed1d7df5c4aa.jpg",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/card_back/solo-leveling-the-statue-smiles-3281d3d8abb3.webp"
     },
     {
       "slug": "solo-leveling-arise-igris",
@@ -62,7 +69,9 @@
       "type": "banner",
       "sourceKind": "manhwa panel",
       "sourceUrl": "https://tapas.io/series/solo-leveling-comic",
-      "assetBrief": "Original manhwa chapter 45. Shadow Igris kneels before Jinwoo."
+      "assetBrief": "Original manhwa chapter 45. Shadow Igris kneels before Jinwoo.",
+      "imageCandidateUrl": "https://static.wikia.nocookie.net/solo-leveling/images/4/41/Chapter_45.png/revision/latest?cb=20240817070851",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/banner/solo-leveling-arise-igris-d6c7edd68656.webp"
     },
     {
       "slug": "blue-lock-luck",
@@ -72,7 +81,9 @@
       "type": "banner",
       "sourceKind": "manga panel",
       "sourceUrl": "https://kodansha.us/series/Blue-Lock/volume-17/",
-      "assetBrief": "Chapter 147 in volume 17. Isagi's match-winning strike against Japan U-20."
+      "assetBrief": "Chapter 147 in volume 17. Isagi's match-winning strike against Japan U-20.",
+      "imageCandidateUrl": "https://hot.planeptune.us/manga/Blue-Lock/0147-014.png",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/banner/blue-lock-luck-e8eae8d7078c.webp"
     },
     {
       "slug": "one-piece-nothing-happened",
@@ -82,7 +93,9 @@
       "type": "banner",
       "sourceKind": "manga panel",
       "sourceUrl": "https://www.viz.com/shonenjump/one-piece-chapter-485/chapter/11620",
-      "assetBrief": "Chapter 485. Zoro standing after taking Luffy's pain."
+      "assetBrief": "Chapter 485. Zoro standing after taking Luffy's pain.",
+      "imageCandidateUrl": "https://i.pinimg.com/736x/43/9b/4b/439b4b62ad0addb47e4f2d110cf86991.jpg",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/banner/one-piece-nothing-happened-70319a484b6a.webp"
     },
     {
       "slug": "one-piece-warrior-of-liberation",
@@ -92,7 +105,9 @@
       "type": "card_back",
       "sourceKind": "manga panel",
       "sourceUrl": "https://www.viz.com/shonenjump/chapters/one-piece",
-      "assetBrief": "Chapter 1044. Use the first Gear Five transformation panel."
+      "assetBrief": "Chapter 1044. Use the first Gear Five transformation panel.",
+      "imageCandidateUrl": "https://12dimension.wordpress.com/wp-content/uploads/2022/03/one_piece_v103_ch1044_p016-017-edit-v1.1.jpg",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/card_back/one-piece-warrior-of-liberation-8855baec2e0c.webp"
     },
     {
       "slug": "jujutsu-kaisen-unlimited-void",
@@ -102,7 +117,9 @@
       "type": "banner",
       "sourceKind": "anime still",
       "sourceUrl": "https://jujutsukaisen.jp/episodes/",
-      "assetBrief": "Episode 7. Gojo reveals his eyes inside Unlimited Void."
+      "assetBrief": "Episode 7. Gojo reveals his eyes inside Unlimited Void.",
+      "imageCandidateUrl": "https://pbs.twimg.com/media/EmwkqJ7UUAEJ3WV.jpg",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/banner/jujutsu-kaisen-unlimited-void-b4f0e7c4d6a7.webp"
     },
     {
       "slug": "jujutsu-kaisen-black-flash-debut",
@@ -112,7 +129,9 @@
       "type": "card_back",
       "sourceKind": "anime still",
       "sourceUrl": "https://jujutsukaisen.jp/episodes/",
-      "assetBrief": "Episode 19. Yuji lands his first Black Flash against Hanami."
+      "assetBrief": "Episode 19. Yuji lands his first Black Flash against Hanami.",
+      "imageCandidateUrl": "https://livedoor.blogimg.jp/ponpokonwes/imgs/a/b/ab9180cc.jpg",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/card_back/jujutsu-kaisen-black-flash-debut-c92500b4b66b.webp"
     },
     {
       "slug": "jujutsu-kaisen-malevolent-shrine",
@@ -122,7 +141,10 @@
       "type": "board",
       "sourceKind": "anime still",
       "sourceUrl": "https://jujutsukaisen.jp/episodes/index_2nd.php",
-      "assetBrief": "Episode 41. Sukuna opens his domain during the Mahoraga fight."
+      "assetBrief": "Episode 41. Sukuna opens his domain during the Mahoraga fight.",
+      "imageCandidateUrl": "https://static.deltiasgaming.com/2025/03/Sukunas-Domain-Expansion-against-Mahoraga.jpg",
+      "imageSourceUrl": "https://deltiasgaming.com/jujutsu-kaisen-domain-expansion-explained-sukunas-malevolent-shrine/",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/board/jujutsu-kaisen-malevolent-shrine-bee262e3a9d4.webp"
     },
     {
       "slug": "jujutsu-kaisen-resonance",
@@ -132,7 +154,9 @@
       "type": "banner",
       "sourceKind": "anime still",
       "sourceUrl": "https://jujutsukaisen.jp/episodes/index_2nd.php",
-      "assetBrief": "Episode 43. Nobara drives a nail into Mahito's double."
+      "assetBrief": "Episode 43. Nobara drives a nail into Mahito's double.",
+      "imageCandidateUrl": "https://cdn.shopify.com/s/files/1/0400/9767/7479/files/Jujutsu_Kaisen_Nobaras_Resonance_Mahito.png?v=1719256651",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/banner/jujutsu-kaisen-resonance-4504d26beed9.webp"
     },
     {
       "slug": "tokyo-ghoul-kaneki-awakens",
@@ -142,7 +166,9 @@
       "type": "banner",
       "sourceKind": "anime still",
       "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/story_1st.html",
-      "assetBrief": "Season 1 episode 12. White-haired Kaneki faces Yamori, framed before the fight."
+      "assetBrief": "Season 1 episode 12. White-haired Kaneki faces Yamori, framed before the fight.",
+      "imageCandidateUrl": "https://www.cultture.com/pics/2021/10/tokyo-ghoul-15-cosas-que-no-sabias-sobre-kaneki-1.webp",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/banner/tokyo-ghoul-kaneki-awakens-48711f9f3a39.webp"
     },
     {
       "slug": "tokyo-ghoul-aogiri-breakout",
@@ -152,7 +178,10 @@
       "type": "board",
       "sourceKind": "anime still",
       "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/story_1st.html",
-      "assetBrief": "Season 1 episode 12. Use Kaneki's kagune unfurling during the escape sequence."
+      "assetBrief": "Season 1 episode 12. Use Kaneki's kagune unfurling during the escape sequence.",
+      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/story/012/12_005.jpg",
+      "imageSourceUrl": "https://www.marv.jp/special/tokyoghoul/first/story_1st.html",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/board/tokyo-ghoul-aogiri-breakout-bd6a6792d315.webp"
     },
     {
       "slug": "tokyo-ghoul-the-anteiku-walk",
@@ -162,7 +191,10 @@
       "type": "banner",
       "sourceKind": "anime still",
       "sourceUrl": "https://marv.jp/special/tokyoghoul/first/story.html",
-      "assetBrief": "Tokyo Ghoul √A episode 12. Kaneki carries Hide through the snow."
+      "assetBrief": "Tokyo Ghoul √A episode 12. Kaneki carries Hide through the snow.",
+      "imageCandidateUrl": "https://bravenewmoe.wordpress.com/wp-content/uploads/2015/04/screenshot-21.png",
+      "imageSourceUrl": "https://bravenewmoe.wordpress.com/2015/04/27/tokyo-ghoul-%E2%88%9Aa-episodes-5-12-final-impressions/",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/banner/tokyo-ghoul-the-anteiku-walk-246250a64e0b.webp"
     },
     {
       "slug": "solo-leveling-igris-the-bloodred",
@@ -172,7 +204,9 @@
       "type": "card_back",
       "sourceKind": "anime still",
       "sourceUrl": "https://sololeveling-anime.net/1st/",
-      "assetBrief": "Episode 11. Igris at the throne before the duel."
+      "assetBrief": "Episode 11. Igris at the throne before the duel.",
+      "imageCandidateUrl": "https://image.tmdb.org/t/p/original/xwTGcW5n6CdxW8SfipWiQzz40RO.jpg",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/card_back/solo-leveling-igris-the-bloodred-0da12b34869c.webp"
     },
     {
       "slug": "solo-leveling-army-of-shadows",
@@ -182,7 +216,9 @@
       "type": "banner",
       "sourceKind": "anime still",
       "sourceUrl": "https://sololeveling-anime.net/1st/",
-      "assetBrief": "Episode 12. A wide shot of Jinwoo's first shadow army."
+      "assetBrief": "Episode 12. A wide shot of Jinwoo's first shadow army.",
+      "imageCandidateUrl": "https://www.serieously.com/app/uploads/2025/05/jinwoo-armee-ombres-grotte-combats-solo-leveling-1024x576.jpg",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/banner/solo-leveling-army-of-shadows-a16c2e70b1be.webp"
     },
     {
       "slug": "solo-leveling-jinwoo-versus-the-ant-king",
@@ -192,7 +228,10 @@
       "type": "board",
       "sourceKind": "anime still",
       "sourceUrl": "https://sololeveling-anime.net/story/",
-      "assetBrief": "Jeju Island climax. Use a wide frame with both fighters in view."
+      "assetBrief": "Jeju Island climax. Use a wide frame with both fighters in view.",
+      "imageCandidateUrl": "https://m.media-amazon.com/images/M/MV5BYTMwZGIyMDAtM2FkZC00YjE0LWJjMjEtN2MxY2Y4MTY1YWI1XkEyXkFqcGc%40._V1_.jpg",
+      "imageSourceUrl": "https://fortytwofficial.com/solo-leveling-2-sezon-finalinde-neler-oldu/",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/board/solo-leveling-jinwoo-versus-the-ant-king-1f149f586883.webp"
     },
     {
       "slug": "blue-lock-nagi-s-u-20-equalizer",
@@ -202,7 +241,10 @@
       "type": "banner",
       "sourceKind": "anime still",
       "sourceUrl": "https://tv.bluelock-pr.com/tv2nd/",
-      "assetBrief": "Season 2 episode 7. Nagi's mid-air trapping volley."
+      "assetBrief": "Season 2 episode 7. Nagi's mid-air trapping volley.",
+      "imageCandidateUrl": "https://stat.ameba.jp/user_images/20250304/14/nanayu-szk/6c/9a/j/o1080060615550837475.jpg?caw=800",
+      "imageSourceUrl": "https://ameblo.jp/nanayu-szk/entry-12888626326.html",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/banner/blue-lock-nagi-s-u-20-equalizer-0a00a0aeb109.webp"
     },
     {
       "slug": "blue-lock-chigiri-breaks-free",
@@ -212,7 +254,9 @@
       "type": "board",
       "sourceKind": "anime still",
       "sourceUrl": "https://tv.bluelock-pr.com/tv1st/",
-      "assetBrief": "Season 1 episode 7. Chigiri's sprint down the wing."
+      "assetBrief": "Season 1 episode 7. Chigiri's sprint down the wing.",
+      "imageCandidateUrl": "https://static.animecorner.me/2022/11/Chigiri-Moments.png",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/board/blue-lock-chigiri-breaks-free-75e995a92131.webp"
     },
     {
       "slug": "blue-lock-bachira-s-monster",
@@ -222,7 +266,10 @@
       "type": "card_back",
       "sourceKind": "anime still",
       "sourceUrl": "https://tv.bluelock-pr.com/tv1st/",
-      "assetBrief": "Season 1 episode 22. Bachira's solo dribble during the Second Selection."
+      "assetBrief": "Season 1 episode 22. Bachira's solo dribble during the Second Selection.",
+      "imageCandidateUrl": "https://i0.wp.com/quotetheanime.com/wp-content/uploads/2022/12/Bachiras-Monster.jpg",
+      "imageSourceUrl": "https://quotetheanime.com/blue-lock/who-is-the-monster-inside-bachira/",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/card_back/blue-lock-bachira-s-monster-7d3dcd5f1e5f.webp"
     },
     {
       "slug": "one-piece-i-want-to-live",
@@ -232,7 +279,9 @@
       "type": "banner",
       "sourceKind": "anime still",
       "sourceUrl": "https://one-piece.com/anime/278/index.html",
-      "assetBrief": "Episode 278. Robin calling out to the crew from Enies Lobby."
+      "assetBrief": "Episode 278. Robin calling out to the crew from Enies Lobby.",
+      "imageCandidateUrl": "https://one-piece.com/img/anime/story/img_story_278.jpg",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/banner/one-piece-i-want-to-live-36d0dddef399.webp"
     },
     {
       "slug": "one-piece-farewell-merry",
@@ -241,8 +290,10 @@
       "rarity": "epic",
       "type": "board",
       "sourceKind": "anime still",
-      "sourceUrl": "https://one-piece.com/news/64987/index.html",
-      "assetBrief": "Episode 312. Wide framing of the Going Merry's farewell at sea."
+      "sourceUrl": "https://one-piece.com/anime/312/index.html",
+      "assetBrief": "Episode 312. Wide framing of the Going Merry's farewell at sea.",
+      "imageCandidateUrl": "https://one-piece.com/img/anime/story/img_story_312.jpg",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/board/one-piece-farewell-merry-091ef75d8260.webp"
     },
     {
       "slug": "one-piece-the-man-who-will-be-king",
@@ -252,7 +303,9 @@
       "type": "banner",
       "sourceKind": "anime still",
       "sourceUrl": "https://one-piece.com/anime/o6081/index.html",
-      "assetBrief": "Episode 1015. Rooftop Luffy after the Red Roc exchange."
+      "assetBrief": "Episode 1015. Rooftop Luffy after the Red Roc exchange.",
+      "imageCandidateUrl": "https://one-piece.com/o/assets/uploads/tvstory/20220509/06418342da22da8ebd3302b33ed8dac5.png",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/banner/one-piece-the-man-who-will-be-king-99b48ea249d9.webp"
     },
     {
       "slug": "jujutsu-kaisen-blood-manipulation",
@@ -262,7 +315,10 @@
       "type": "card_back",
       "sourceKind": "anime still",
       "sourceUrl": "https://jujutsukaisen.jp/episodes/index_2nd.php",
-      "assetBrief": "Episode 37. Choso lines up Piercing Blood."
+      "assetBrief": "Episode 37. Choso lines up Piercing Blood.",
+      "imageCandidateUrl": "https://staticg.sportskeeda.com/editor/2024/05/e4ffd-17150847684140-1920.jpg",
+      "imageSourceUrl": "https://www.sportskeeda.com/anime/yuji-choso-highest-potential-jujutsu-kaisen-thanks-unique-reverse-cursed-techniques",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/card_back/jujutsu-kaisen-blood-manipulation-80be504895b4.webp"
     },
     {
       "slug": "jujutsu-kaisen-toji-returns",
@@ -272,7 +328,10 @@
       "type": "avatar",
       "sourceKind": "anime still",
       "sourceUrl": "https://jujutsukaisen.jp/episodes/index_2nd.php",
-      "assetBrief": "Episode 35. Toji takes over the séance body."
+      "assetBrief": "Episode 35. Toji takes over the séance body.",
+      "imageCandidateUrl": "https://m.media-amazon.com/images/M/MV5BZWM0MjJmYmYtMmU3MS00MWUzLWExZDgtNGU0ZjYyMjQwZWEzXkEyXkFqcGc%40._V1_.jpg",
+      "imageSourceUrl": "https://www.imdb.com/title/tt28818926/",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/jujutsu-kaisen-toji-returns-45a062ed6c8b.webp"
     },
     {
       "slug": "jujutsu-kaisen-rabbit-escape",
@@ -282,7 +341,10 @@
       "type": "board",
       "sourceKind": "anime still",
       "sourceUrl": "https://jujutsukaisen.jp/episodes/index_2nd.php",
-      "assetBrief": "Episode 40. Megumi's shikigami fill the frame."
+      "assetBrief": "Episode 40. Megumi's shikigami fill the frame.",
+      "imageCandidateUrl": "https://www.serieously.com/app/uploads/2026/02/megumi-lapins-jujutsu-kaisen.jpg",
+      "imageSourceUrl": "https://www.serieously.com/jujutsu-kaisen-quelles-sont-toutes-les-invocations-de-megumi/",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/board/jujutsu-kaisen-rabbit-escape-327490696b11.webp"
     },
     {
       "slug": "jujutsu-kaisen-kyoto-goodwill-exchange",
@@ -292,7 +354,10 @@
       "type": "banner",
       "sourceKind": "anime still",
       "sourceUrl": "https://jujutsukaisen.jp/episodes/",
-      "assetBrief": "Episode 14. Use a group composition from the meeting between the schools."
+      "assetBrief": "Episode 14. Use a group composition from the meeting between the schools.",
+      "imageCandidateUrl": "https://cdns.klimg.com/resized/800x400/p/headline/sinopsis-jujutsu-kaisen-episode-14-pert-f368bd.jpg",
+      "imageSourceUrl": "https://www.kapanlagi.com/jepang/sinopsis-jujutsu-kaisen-episode-14-pertempuran-pelajar-ala-sekolah-penyihir-f368bd.html",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/banner/jujutsu-kaisen-kyoto-goodwill-exchange-5cb1bf0d4b49.webp"
     },
     {
       "slug": "tokyo-ghoul-rabbit-mask",
@@ -302,7 +367,10 @@
       "type": "card_back",
       "sourceKind": "anime still",
       "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/story_1st.html",
-      "assetBrief": "Season 1. Touka in her rabbit mask during a fight."
+      "assetBrief": "Season 1. Touka in her rabbit mask during a fight.",
+      "imageCandidateUrl": "https://stat.ameba.jp/user_images/20140819/17/reggaerin-loveluv/39/b1/p/o0720040513039838710.png",
+      "imageSourceUrl": "https://ameblo.jp/reggaerin-loveluv/entry-11912183233.html",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/card_back/tokyo-ghoul-rabbit-mask-1a57ad8d3d8b.webp"
     },
     {
       "slug": "tokyo-ghoul-rize-at-anteiku",
@@ -312,7 +380,10 @@
       "type": "avatar",
       "sourceKind": "anime still",
       "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/story_1st.html",
-      "assetBrief": "Season 1 episode 1. Rize reading at the coffee shop."
+      "assetBrief": "Season 1 episode 1. Rize reading at the coffee shop.",
+      "imageCandidateUrl": "https://media.hitekno.com/thumbs/2022/10/20/33904-tokyo-ghoul-rize-kamishiro/730x480-img-33904-tokyo-ghoul-rize-kamishiro.jpg",
+      "imageSourceUrl": "https://www.hitekno.com/geek/2022/10/20/140000/deretan-tokoh-anime-ini-dikenal-tukang-makan-bisa-bikin-restoran-bangkrut",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/tokyo-ghoul-rize-at-anteiku-dacbd5a93e5c.webp"
     },
     {
       "slug": "tokyo-ghoul-hinami-s-kagune",
@@ -322,7 +393,10 @@
       "type": "card_back",
       "sourceKind": "anime still",
       "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/story_1st.html",
-      "assetBrief": "Season 1 episode 8. Hinami reveals her kagune."
+      "assetBrief": "Season 1 episode 8. Hinami reveals her kagune.",
+      "imageCandidateUrl": "https://sindarfrom.wordpress.com/wp-content/uploads/2014/09/7.png",
+      "imageSourceUrl": "https://sindarfrom.wordpress.com/2014/09/03/tokyo-ghoul-episodes-8-and-9/",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/card_back/tokyo-ghoul-hinami-s-kagune-e47886869d71.webp"
     },
     {
       "slug": "tokyo-ghoul-juuzou-in-the-owl-battle",
@@ -332,7 +406,10 @@
       "type": "avatar",
       "sourceKind": "anime still",
       "sourceUrl": "https://marv.jp/special/tokyoghoul/first/story.html",
-      "assetBrief": "Tokyo Ghoul √A episode 11. Juuzou in the CCG fight."
+      "assetBrief": "Tokyo Ghoul √A episode 11. Juuzou in the CCG fight.",
+      "imageCandidateUrl": "https://livedoor.blogimg.jp/ponpokonwes/imgs/0/5/055009d4.jpg",
+      "imageSourceUrl": "https://ponpokonwes.com/archives/12726065.html",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/tokyo-ghoul-juuzou-in-the-owl-battle-c588eb53bdbe.webp"
     },
     {
       "slug": "tokyo-ghoul-coffee-at-anteiku",
@@ -342,7 +419,10 @@
       "type": "board",
       "sourceKind": "anime still",
       "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/story_1st.html",
-      "assetBrief": "Season 1. Wide café interior with the counter and warm lighting."
+      "assetBrief": "Season 1. Wide café interior with the counter and warm lighting.",
+      "imageCandidateUrl": "https://m.media-amazon.com/images/M/MV5BNGEzMjAyM2YtOWM1NC00ZmY3LWFlMWMtOWQ4ZjM4NzBkOGRjXkEyXkFqcGc%40._V1_.jpg",
+      "imageSourceUrl": "https://www.imdb.com/title/tt3875484/",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/board/tokyo-ghoul-coffee-at-anteiku-6e3d62067ba7.webp"
     },
     {
       "slug": "solo-leveling-kandiaru-s-temple",
@@ -352,7 +432,10 @@
       "type": "board",
       "sourceKind": "anime still",
       "sourceUrl": "https://sololeveling-anime.net/1st/",
-      "assetBrief": "Opening Double Dungeon episodes. Wide chamber shot with the statues."
+      "assetBrief": "Opening Double Dungeon episodes. Wide chamber shot with the statues.",
+      "imageCandidateUrl": "https://staticg.sportskeeda.com/editor/2024/09/ff62b-17262522217084-1920.jpg",
+      "imageSourceUrl": "https://www.sportskeeda.com/anime/10-biggest-anime-characters-dwarf-king-kong-ranked",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/board/solo-leveling-kandiaru-s-temple-ac9d0c9a11b3.webp"
     },
     {
       "slug": "solo-leveling-jinwoo-s-penalty-zone",
@@ -362,7 +445,10 @@
       "type": "board",
       "sourceKind": "anime still",
       "sourceUrl": "https://sololeveling-anime.net/1st/",
-      "assetBrief": "Early System training. Open desert frame from the penalty quest."
+      "assetBrief": "Early System training. Open desert frame from the penalty quest.",
+      "imageCandidateUrl": "https://cdn.gameleap.com/images/articles/art_QFxy-kmsZr/art-img_cBIA0Z3iJ/1x.webp",
+      "imageSourceUrl": "https://www.gameleap.com/articles/solo-leveling-episode-4-release-date-where-to-watch-more",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/board/solo-leveling-jinwoo-s-penalty-zone-167dbb7470aa.webp"
     },
     {
       "slug": "solo-leveling-kasaka-s-fang",
@@ -372,7 +458,10 @@
       "type": "card_back",
       "sourceKind": "anime still",
       "sourceUrl": "https://sololeveling-anime.net/1st/",
-      "assetBrief": "Episode 4. Jinwoo against the blue venom-fanged Kasaka."
+      "assetBrief": "Episode 4. Jinwoo against the blue venom-fanged Kasaka.",
+      "imageCandidateUrl": "https://static.wikia.nocookie.net/solo-leveling/images/f/f0/Anime_Episode_4_JInwoo_vs_snake.webp/revision/latest?cb=20240331123812",
+      "imageSourceUrl": "https://solo-leveling.fandom.com/wiki/Episode_4",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/card_back/solo-leveling-kasaka-s-fang-c44c795c91de.webp"
     },
     {
       "slug": "solo-leveling-red-gate-igris",
@@ -382,7 +471,10 @@
       "type": "avatar",
       "sourceKind": "anime still",
       "sourceUrl": "https://sololeveling-anime.net/story/",
-      "assetBrief": "Season 2 Red Gate arc. Igris framed in the snow."
+      "assetBrief": "Season 2 Red Gate arc. Igris framed in the snow.",
+      "imageCandidateUrl": "https://phunuso.mediacdn.vn/603486343963435008/2025/1/21/solo-leveling-season-2-sung-jinwoo-and-igris-1737432441499948150906.jpg",
+      "imageSourceUrl": "https://phunuso.baophunuthudo.vn/diem-manh-nhat-cua-solo-leveling-cung-co-the-la-diem-yeu-khien-khan-gia-that-vong-193250121111134145.htm",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/solo-leveling-red-gate-igris-8315c3c1208c.webp"
     },
     {
       "slug": "solo-leveling-cha-hae-in-on-jeju",
@@ -392,7 +484,10 @@
       "type": "avatar",
       "sourceKind": "anime still",
       "sourceUrl": "https://sololeveling-anime.net/story/",
-      "assetBrief": "Jeju Island arc. Cha Hae-In poised with her sword."
+      "assetBrief": "Jeju Island arc. Cha Hae-In poised with her sword.",
+      "imageCandidateUrl": "https://static.deltiasgaming.com/2025/03/Cha-Hae-Ins-swordplay-against-Ant-Qeen.jpg",
+      "imageSourceUrl": "https://deltiasgaming.com/how-powerful-is-cha-hae-in-in-solo-leveling/",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/solo-leveling-cha-hae-in-on-jeju-5fc4bda0aa27.webp"
     },
     {
       "slug": "blue-lock-barou-s-villain-turn",
@@ -402,7 +497,10 @@
       "type": "avatar",
       "sourceKind": "anime still",
       "sourceUrl": "https://tv.bluelock-pr.com/tv1st/",
-      "assetBrief": "Second Selection. Barou after taking over the play."
+      "assetBrief": "Second Selection. Barou after taking over the play.",
+      "imageCandidateUrl": "https://staticg.sportskeeda.com/editor/2024/06/e123d-17189702198698-1920.jpg",
+      "imageSourceUrl": "https://www.sportskeeda.com/anime/what-barou-s-ability-blue-lock-explained?key2=3686718",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/blue-lock-barou-s-villain-turn-6bb7471e0071.webp"
     },
     {
       "slug": "blue-lock-rin-versus-sae",
@@ -412,7 +510,10 @@
       "type": "banner",
       "sourceKind": "anime still",
       "sourceUrl": "https://tv.bluelock-pr.com/tv2nd/",
-      "assetBrief": "U-20 finale. The Itoshi brothers face off on the pitch."
+      "assetBrief": "U-20 finale. The Itoshi brothers face off on the pitch.",
+      "imageCandidateUrl": "https://cdn.sanity.io/images/3wl0vtkq/production/dc9e2b02c4d59ff63a6589a0b9c3160129dea0e1-1200x750.png",
+      "imageSourceUrl": "https://blog.shopping.gamania.com/anime/blue-lock-itoshi-sae-rin",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/banner/blue-lock-rin-versus-sae-a85c08b65391.webp"
     },
     {
       "slug": "blue-lock-gagamaru-s-save",
@@ -422,7 +523,10 @@
       "type": "card_back",
       "sourceKind": "anime still",
       "sourceUrl": "https://tv.bluelock-pr.com/tv2nd/",
-      "assetBrief": "U-20 match. Gagamaru making a save at full stretch."
+      "assetBrief": "U-20 match. Gagamaru making a save at full stretch.",
+      "imageCandidateUrl": "https://statico.soapcentral.com/editor/2025/11/381a5-17629912895699.jpg?w=1460",
+      "imageSourceUrl": "https://www.soapcentral.com/anime/10-blue-lock-strikers-who-play-better-in-other-positions",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/card_back/blue-lock-gagamaru-s-save-c1ba2692311f.webp"
     },
     {
       "slug": "blue-lock-the-blue-lock-facility",
@@ -432,7 +536,10 @@
       "type": "board",
       "sourceKind": "anime still",
       "sourceUrl": "https://tv.bluelock-pr.com/tv1st/",
-      "assetBrief": "Opening episodes. Pick a symmetry-heavy shot of the indoor training facility."
+      "assetBrief": "Opening episodes. Pick a symmetry-heavy shot of the indoor training facility.",
+      "imageCandidateUrl": "https://pic.bstarstatic.com/ugc/892f5a99b0f5e30a3d785bc03f534585.jpg",
+      "imageSourceUrl": "https://www.bilibili.tv/en/video/2043178762",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/board/blue-lock-the-blue-lock-facility-75ac4383c6c4.webp"
     },
     {
       "slug": "blue-lock-shidou-s-bicycle-kick",
@@ -442,7 +549,10 @@
       "type": "banner",
       "sourceKind": "anime still",
       "sourceUrl": "https://tv.bluelock-pr.com/tv2nd/",
-      "assetBrief": "U-20 match. Wide frame of Shidou's overhead shot."
+      "assetBrief": "U-20 match. Wide frame of Shidou's overhead shot.",
+      "imageCandidateUrl": "https://pbs.twimg.com/media/Geyvk1SaUAArFzc.jpg",
+      "imageSourceUrl": "https://x.com/yu2424iy/status/1868060995454894168",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/banner/blue-lock-shidou-s-bicycle-kick-1b7c96504f61.webp"
     },
     {
       "slug": "one-piece-walk-to-arlong-park",
@@ -452,7 +562,10 @@
       "type": "banner",
       "sourceKind": "anime still",
       "sourceUrl": "https://one-piece.com/story/index.html",
-      "assetBrief": "Arlong Park arc. The group lineup as Luffy leads the walk."
+      "assetBrief": "Arlong Park arc. The group lineup as Luffy leads the walk.",
+      "imageCandidateUrl": "https://pbs.twimg.com/media/FNd5SLXXIAAHkJY.jpg",
+      "imageSourceUrl": "https://x.com/REALJackTheBus/status/1501802610394865665",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/banner/one-piece-walk-to-arlong-park-d1654308f0f8.webp"
     },
     {
       "slug": "one-piece-sanji-s-farewell-to-zeff",
@@ -462,7 +575,10 @@
       "type": "avatar",
       "sourceKind": "anime still",
       "sourceUrl": "https://one-piece.com/story/index.html",
-      "assetBrief": "Baratie arc. Sanji bows at the dock."
+      "assetBrief": "Baratie arc. Sanji bows at the dock.",
+      "imageCandidateUrl": "https://stat.ameba.jp/user_images/20110106/17/cr-onepiece/f2/c5/j/o0600040010966348588.jpg",
+      "imageSourceUrl": "https://ameblo.jp/cr-onepiece/entry-10745444141.html",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/one-piece-sanji-s-farewell-to-zeff-9f8516e93e99.webp"
     },
     {
       "slug": "one-piece-thousand-sunny-at-sea",
@@ -472,7 +588,10 @@
       "type": "board",
       "sourceKind": "anime still",
       "sourceUrl": "https://one-piece.com/story/index.html",
-      "assetBrief": "Post-Enies Lobby or early voyage. A clean broadside composition of the ship."
+      "assetBrief": "Post-Enies Lobby or early voyage. A clean broadside composition of the ship.",
+      "imageCandidateUrl": "https://simkl.net/episodes/65/65888601ab94aa3b6_0.jpg",
+      "imageSourceUrl": "https://simkl.com/anime/38636/one-piece/episode-827/screenshots/",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/board/one-piece-thousand-sunny-at-sea-2971551a179f.webp"
     },
     {
       "slug": "one-piece-ace-s-fire-fist",
@@ -482,7 +601,10 @@
       "type": "card_back",
       "sourceKind": "anime still",
       "sourceUrl": "https://one-piece.com/story/index.html",
-      "assetBrief": "Alabasta arc. Frame the attack with Ace's silhouette legible."
+      "assetBrief": "Alabasta arc. Frame the attack with Ace's silhouette legible.",
+      "imageCandidateUrl": "https://imgsrv.crunchyroll.com/cdn-cgi/image/fit%3Dcontain%2Cformat%3Dauto%2Cquality%3D70%2Cwidth%3D1200%2Cheight%3D675/catalog/crunchyroll/0aa193c6d18bde16ee565d2bcfbaebef.png",
+      "imageSourceUrl": "https://www.crunchyroll.com/watch/GY751D906/ace-and-luffy-hot-emotions-and-brotherly-bonds",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/card_back/one-piece-ace-s-fire-fist-9655919456b5.webp"
     },
     {
       "slug": "one-piece-shanks-stops-the-war",
@@ -492,7 +614,10 @@
       "type": "avatar",
       "sourceKind": "anime still",
       "sourceUrl": "https://one-piece.com/story/index.html",
-      "assetBrief": "Marineford arc. Shanks draws his sword as he intervenes."
+      "assetBrief": "Marineford arc. Shanks draws his sword as he intervenes.",
+      "imageCandidateUrl": "https://image.idntimes.com/post/20250718/20055181_e1bca078-5a44-424a-8bcd-4779c6a73b96.jpg",
+      "imageSourceUrl": "https://duniaku.idntimes.com/anime-manga/one-piece/dampak-besar-shanks-pada-sejarah-dunia-one-piece-00-rgfzd-659slh",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/one-piece-shanks-stops-the-war-870e2282e0fa.webp"
     },
     {
       "slug": "jujutsu-kaisen-yuji-itadori",
@@ -501,8 +626,10 @@
       "rarity": "common",
       "type": "avatar",
       "sourceKind": "character art",
-      "sourceUrl": "https://jujutsukaisen.jp/character/",
-      "assetBrief": "Use the standard character model or a clean neutral portrait."
+      "sourceUrl": "https://jujutsukaisen.jp/character/index_1st.php",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://jujutsukaisen.jp/images/chara_face1.png",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/jujutsu-kaisen-yuji-itadori-b5a2ba77fde1.webp"
     },
     {
       "slug": "jujutsu-kaisen-megumi-fushiguro",
@@ -511,8 +638,10 @@
       "rarity": "common",
       "type": "avatar",
       "sourceKind": "character art",
-      "sourceUrl": "https://jujutsukaisen.jp/character/",
-      "assetBrief": "Use the standard character model or a clean neutral portrait."
+      "sourceUrl": "https://jujutsukaisen.jp/character/index_1st.php",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://jujutsukaisen.jp/images/chara_face2.png",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/jujutsu-kaisen-megumi-fushiguro-78190833ad64.webp"
     },
     {
       "slug": "jujutsu-kaisen-nobara-kugisaki",
@@ -521,8 +650,10 @@
       "rarity": "common",
       "type": "avatar",
       "sourceKind": "character art",
-      "sourceUrl": "https://jujutsukaisen.jp/character/",
-      "assetBrief": "Use the standard character model or a clean neutral portrait."
+      "sourceUrl": "https://jujutsukaisen.jp/character/index_1st.php",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://jujutsukaisen.jp/images/chara_face3.png",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/jujutsu-kaisen-nobara-kugisaki-8f05efc7252f.webp"
     },
     {
       "slug": "jujutsu-kaisen-satoru-gojo",
@@ -531,8 +662,10 @@
       "rarity": "common",
       "type": "avatar",
       "sourceKind": "character art",
-      "sourceUrl": "https://jujutsukaisen.jp/character/",
-      "assetBrief": "Use the standard character model or a clean neutral portrait."
+      "sourceUrl": "https://jujutsukaisen.jp/character/index_1st.php",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://jujutsukaisen.jp/images/chara_face4.png",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/jujutsu-kaisen-satoru-gojo-0cc4d6007af2.webp"
     },
     {
       "slug": "jujutsu-kaisen-maki-zenin",
@@ -541,8 +674,10 @@
       "rarity": "common",
       "type": "avatar",
       "sourceKind": "character art",
-      "sourceUrl": "https://jujutsukaisen.jp/character/",
-      "assetBrief": "Use the standard character model or a clean neutral portrait."
+      "sourceUrl": "https://jujutsukaisen.jp/character/index_1st.php",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://jujutsukaisen.jp/images/chara_face6.jpg",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/jujutsu-kaisen-maki-zenin-8a68fd86e838.webp"
     },
     {
       "slug": "jujutsu-kaisen-toge-inumaki",
@@ -551,8 +686,10 @@
       "rarity": "common",
       "type": "avatar",
       "sourceKind": "character art",
-      "sourceUrl": "https://jujutsukaisen.jp/character/",
-      "assetBrief": "Use the standard character model or a clean neutral portrait."
+      "sourceUrl": "https://jujutsukaisen.jp/character/index_1st.php",
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://jujutsukaisen.jp/images/chara_face7.jpg",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/jujutsu-kaisen-toge-inumaki-4b549eb42ff4.webp"
     },
     {
       "slug": "tokyo-ghoul-ken-kaneki",
@@ -563,7 +700,8 @@
       "sourceKind": "character art",
       "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/chara_1st01.html",
       "assetBrief": "Use the standard character model or a clean neutral portrait.",
-      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/chara/kaneki_02.png"
+      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/chara/kaneki_02.png",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/tokyo-ghoul-ken-kaneki-416b94ba428e.webp"
     },
     {
       "slug": "tokyo-ghoul-touka-kirishima",
@@ -574,7 +712,8 @@
       "sourceKind": "character art",
       "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/chara_02.html",
       "assetBrief": "Use the standard character model or a clean neutral portrait.",
-      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/chara/kirishima_02.png"
+      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/chara/kirishima_02.png",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/tokyo-ghoul-touka-kirishima-47ad368d15c4.webp"
     },
     {
       "slug": "tokyo-ghoul-rize-kamishiro",
@@ -585,7 +724,8 @@
       "sourceKind": "character art",
       "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/chara_03.html",
       "assetBrief": "Use the standard character model or a clean neutral portrait.",
-      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/chara/rise_02.png"
+      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/chara/rise_02.png",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/tokyo-ghoul-rize-kamishiro-d870347ce94e.webp"
     },
     {
       "slug": "tokyo-ghoul-hideyoshi-nagachika",
@@ -596,7 +736,8 @@
       "sourceKind": "character art",
       "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/chara_04.html",
       "assetBrief": "Use the standard character model or a clean neutral portrait.",
-      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/chara/nagachika_02.png"
+      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/chara/nagachika_02.png",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/tokyo-ghoul-hideyoshi-nagachika-a821e97b879e.webp"
     },
     {
       "slug": "tokyo-ghoul-nishiki-nishio",
@@ -607,7 +748,8 @@
       "sourceKind": "character art",
       "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/chara_05.html",
       "assetBrief": "Use the standard character model or a clean neutral portrait.",
-      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/chara/nishio_02.png"
+      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/chara/nishio_02.png",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/tokyo-ghoul-nishiki-nishio-2035f20eac2f.webp"
     },
     {
       "slug": "tokyo-ghoul-shu-tsukiyama",
@@ -618,7 +760,8 @@
       "sourceKind": "character art",
       "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/chara_09.html",
       "assetBrief": "Use the standard character model or a clean neutral portrait.",
-      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/chara/tsukiyama_02.png"
+      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/chara/tsukiyama_02.png",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/tokyo-ghoul-shu-tsukiyama-e5c3c385cf94.webp"
     },
     {
       "slug": "tokyo-ghoul-yoshimura",
@@ -629,7 +772,8 @@
       "sourceKind": "character art",
       "sourceUrl": "https://www.marv.jp/special/tokyoghoul/first/chara_06.html",
       "assetBrief": "Use the standard character model or a clean neutral portrait.",
-      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/chara/yoshimura_02.png"
+      "imageCandidateUrl": "https://www.marv.jp/special/tokyoghoul/first/images/chara/yoshimura_02.png",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/tokyo-ghoul-yoshimura-f13f6b93a1ed.webp"
     },
     {
       "slug": "solo-leveling-sung-jinwoo",
@@ -640,7 +784,8 @@
       "sourceKind": "character art",
       "sourceUrl": "https://sololeveling-anime.net/character/",
       "assetBrief": "Use the standard character model or a clean neutral portrait.",
-      "imageCandidateUrl": "https://sololeveling-anime.net/assets/img/character/c1_thumb.png?240201"
+      "imageCandidateUrl": "https://sololeveling-anime.net/assets/img/character/c1_thumb.png?240201",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/solo-leveling-sung-jinwoo-14b1c4a501b8.webp"
     },
     {
       "slug": "solo-leveling-yoo-jinho",
@@ -651,7 +796,8 @@
       "sourceKind": "character art",
       "sourceUrl": "https://sololeveling-anime.net/character/",
       "assetBrief": "Use the standard character model or a clean neutral portrait.",
-      "imageCandidateUrl": "https://sololeveling-anime.net/assets/img/character/c2_thumb.png?240201"
+      "imageCandidateUrl": "https://sololeveling-anime.net/assets/img/character/c2_thumb.png?240201",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/solo-leveling-yoo-jinho-b5b160982ec9.webp"
     },
     {
       "slug": "solo-leveling-sung-jinah",
@@ -662,7 +808,8 @@
       "sourceKind": "character art",
       "sourceUrl": "https://sololeveling-anime.net/character/",
       "assetBrief": "Use the standard character model or a clean neutral portrait.",
-      "imageCandidateUrl": "https://sololeveling-anime.net/assets/img/character/c3_thumb.png?240201"
+      "imageCandidateUrl": "https://sololeveling-anime.net/assets/img/character/c3_thumb.png?240201",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/solo-leveling-sung-jinah-5ed13a94fabd.webp"
     },
     {
       "slug": "solo-leveling-cha-hae-in",
@@ -673,7 +820,8 @@
       "sourceKind": "character art",
       "sourceUrl": "https://sololeveling-anime.net/character/",
       "assetBrief": "Use the standard character model or a clean neutral portrait.",
-      "imageCandidateUrl": "https://sololeveling-anime.net/assets/img/character/c4_thumb.png?240201"
+      "imageCandidateUrl": "https://sololeveling-anime.net/assets/img/character/c4_thumb.png?240201",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/solo-leveling-cha-hae-in-6d07fdc08e88.webp"
     },
     {
       "slug": "solo-leveling-baek-yoonho",
@@ -684,7 +832,8 @@
       "sourceKind": "character art",
       "sourceUrl": "https://sololeveling-anime.net/character/",
       "assetBrief": "Use the standard character model or a clean neutral portrait.",
-      "imageCandidateUrl": "https://sololeveling-anime.net/assets/img/character/c6_thumb.png?240201"
+      "imageCandidateUrl": "https://sololeveling-anime.net/assets/img/character/c6_thumb.png?240201",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/solo-leveling-baek-yoonho-29297e64ae46.webp"
     },
     {
       "slug": "solo-leveling-choi-jong-in",
@@ -695,7 +844,8 @@
       "sourceKind": "character art",
       "sourceUrl": "https://sololeveling-anime.net/character/",
       "assetBrief": "Use the standard character model or a clean neutral portrait.",
-      "imageCandidateUrl": "https://sololeveling-anime.net/assets/img/character/c5_thumb.png?240201"
+      "imageCandidateUrl": "https://sololeveling-anime.net/assets/img/character/c5_thumb.png?240201",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/solo-leveling-choi-jong-in-e087e5358d3d.webp"
     },
     {
       "slug": "blue-lock-yoichi-isagi",
@@ -706,7 +856,8 @@
       "sourceKind": "character art",
       "sourceUrl": "https://bluelock-anime-en.com/#character",
       "assetBrief": "Use the standard character model or a clean neutral portrait.",
-      "imageCandidateUrl": "https://bluelock-anime-en.com/wp-content/themes/anime/assets/images/chara01.png"
+      "imageCandidateUrl": "https://bluelock-anime-en.com/wp-content/themes/anime/assets/images/chara01.png",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/blue-lock-yoichi-isagi-9a64a6790630.webp"
     },
     {
       "slug": "blue-lock-meguru-bachira",
@@ -717,7 +868,8 @@
       "sourceKind": "character art",
       "sourceUrl": "https://bluelock-anime-en.com/#character",
       "assetBrief": "Use the standard character model or a clean neutral portrait.",
-      "imageCandidateUrl": "https://bluelock-anime-en.com/wp-content/themes/anime/assets/images/chara02.png"
+      "imageCandidateUrl": "https://bluelock-anime-en.com/wp-content/themes/anime/assets/images/chara02.png",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/blue-lock-meguru-bachira-2ece425ee1a6.webp"
     },
     {
       "slug": "blue-lock-rin-itoshi",
@@ -728,7 +880,8 @@
       "sourceKind": "character art",
       "sourceUrl": "https://bluelock-anime-en.com/#character",
       "assetBrief": "Use the standard character model or a clean neutral portrait.",
-      "imageCandidateUrl": "https://bluelock-anime-en.com/wp-content/themes/anime/assets/images/chara11.png"
+      "imageCandidateUrl": "https://bluelock-anime-en.com/wp-content/themes/anime/assets/images/chara11.png",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/blue-lock-rin-itoshi-133c906dd5f5.webp"
     },
     {
       "slug": "blue-lock-seishiro-nagi",
@@ -739,7 +892,8 @@
       "sourceKind": "character art",
       "sourceUrl": "https://bluelock-anime-en.com/#character",
       "assetBrief": "Use the standard character model or a clean neutral portrait.",
-      "imageCandidateUrl": "https://bluelock-anime-en.com/wp-content/themes/anime/assets/images/chara08.png"
+      "imageCandidateUrl": "https://bluelock-anime-en.com/wp-content/themes/anime/assets/images/chara08.png",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/blue-lock-seishiro-nagi-630cec61ff26.webp"
     },
     {
       "slug": "blue-lock-hyoma-chigiri",
@@ -750,7 +904,8 @@
       "sourceKind": "character art",
       "sourceUrl": "https://bluelock-anime-en.com/#character",
       "assetBrief": "Use the standard character model or a clean neutral portrait.",
-      "imageCandidateUrl": "https://bluelock-anime-en.com/wp-content/themes/anime/assets/images/chara03.png"
+      "imageCandidateUrl": "https://bluelock-anime-en.com/wp-content/themes/anime/assets/images/chara03.png",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/blue-lock-hyoma-chigiri-390c48f14a16.webp"
     },
     {
       "slug": "blue-lock-reo-mikage",
@@ -761,7 +916,8 @@
       "sourceKind": "character art",
       "sourceUrl": "https://bluelock-anime-en.com/#character",
       "assetBrief": "Use the standard character model or a clean neutral portrait.",
-      "imageCandidateUrl": "https://bluelock-anime-en.com/wp-content/themes/anime/assets/images/chara09.png"
+      "imageCandidateUrl": "https://bluelock-anime-en.com/wp-content/themes/anime/assets/images/chara09.png",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/blue-lock-reo-mikage-a1c057bdb664.webp"
     },
     {
       "slug": "blue-lock-shoei-barou",
@@ -771,7 +927,9 @@
       "type": "avatar",
       "sourceKind": "character art",
       "sourceUrl": "https://bluelock-anime-en.com/#character",
-      "assetBrief": "Use the standard character model or a clean neutral portrait."
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://bluelock-anime-en.com/wp-content/themes/anime/assets/images/chara05.png",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/blue-lock-shoei-barou-c888b2287c1f.webp"
     },
     {
       "slug": "one-piece-monkey-d-luffy",
@@ -781,7 +939,9 @@
       "type": "avatar",
       "sourceKind": "character art",
       "sourceUrl": "https://one-piece.com/character/luffy/index.html",
-      "assetBrief": "Use the standard character model or a clean neutral portrait."
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://one-piece.com/o/assets/images/anime/character/data/luffy/face.jpg",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/one-piece-monkey-d-luffy-0bf1853f785e.webp"
     },
     {
       "slug": "one-piece-roronoa-zoro",
@@ -791,7 +951,9 @@
       "type": "avatar",
       "sourceKind": "character art",
       "sourceUrl": "https://one-piece.com/character/zoro/index.html",
-      "assetBrief": "Use the standard character model or a clean neutral portrait."
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://one-piece.com/o/assets/images/anime/character/data/zoro/face.jpg",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/one-piece-roronoa-zoro-04fe93be234a.webp"
     },
     {
       "slug": "one-piece-nami",
@@ -801,7 +963,9 @@
       "type": "avatar",
       "sourceKind": "character art",
       "sourceUrl": "https://one-piece.com/character/nami/",
-      "assetBrief": "Use the standard character model or a clean neutral portrait."
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://one-piece.com/o/assets/images/anime/character/data/nami/face.jpg",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/one-piece-nami-29ba982d436e.webp"
     },
     {
       "slug": "one-piece-sanji",
@@ -811,7 +975,9 @@
       "type": "avatar",
       "sourceKind": "character art",
       "sourceUrl": "https://one-piece.com/character/sanji/index.html",
-      "assetBrief": "Use the standard character model or a clean neutral portrait."
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://one-piece.com/o/assets/images/anime/character/data/sanji/face.jpg",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/one-piece-sanji-0d894fc56b8f.webp"
     },
     {
       "slug": "one-piece-nico-robin",
@@ -821,7 +987,9 @@
       "type": "avatar",
       "sourceKind": "character art",
       "sourceUrl": "https://one-piece.com/character/robin/",
-      "assetBrief": "Use the standard character model or a clean neutral portrait."
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://one-piece.com/o/assets/images/anime/character/data/robin/face.jpg",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/one-piece-nico-robin-da8a6ba9a641.webp"
     },
     {
       "slug": "one-piece-tony-tony-chopper",
@@ -831,7 +999,10 @@
       "type": "avatar",
       "sourceKind": "character art",
       "sourceUrl": "https://one-piece.com/character/chopper/",
-      "assetBrief": "Use the standard character model or a clean neutral portrait."
+      "assetBrief": "Use the standard character model or a clean neutral portrait.",
+      "imageCandidateUrl": "https://one-piece.com/o/assets/images/anime/character/data/chopper/face.jpg",
+      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/one-piece-tony-tony-chopper-4512db2d5c07.webp"
     }
-  ]
+  ],
+  "packSlug": "standard"
 }

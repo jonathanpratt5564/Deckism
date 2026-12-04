@@ -169,16 +169,46 @@
 }
 
 .match .pinfo {
+  --panel-padding: 0.7rem;
   background: var(--m-surface);
   border: 1px solid var(--m-border);
   border-radius: var(--r);
-  padding: 0.7rem;
+  padding: var(--panel-padding);
 }
 
 .match .phead {
   display: flex;
   align-items: center;
   gap: 0.6rem;
+}
+
+.match .phead.has-banner {
+  position: relative;
+  isolation: isolate;
+  margin: calc(-1 * var(--panel-padding)) calc(-1 * var(--panel-padding)) 0;
+  padding: var(--panel-padding);
+  min-height: 4rem;
+  border-radius: var(--r) var(--r) 0 0;
+  overflow: hidden;
+}
+
+.match .phead-banner,
+.match .phead.has-banner::before {
+  position: absolute;
+  inset: 0;
+}
+
+.match .phead-banner {
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.match .phead.has-banner::before {
+  content: "";
+  z-index: -1;
+  background: linear-gradient(90deg, rgb(12 10 15 / 84%), rgb(12 10 15 / 58%));
 }
 
 .match .avatar {
@@ -1347,6 +1377,8 @@
 .match .apcard.down.has-back {
   background-position: center;
   background-size: cover;
+  background-clip: padding-box;
+  border: 2px solid var(--m-text-dim);
 }
 .match .deckbox.has-back {
   position: relative;

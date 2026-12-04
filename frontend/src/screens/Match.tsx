@@ -160,6 +160,7 @@ function lookOf(profile: PublicProfile | undefined): PlayerLook | undefined {
   if (!profile) return undefined;
   return {
     avatarUrl: profile.avatar?.imageUrl || undefined,
+    bannerUrl: profile.banner?.imageUrl || undefined,
     boardUrl: profile.board?.imageUrl || undefined,
     cardBackUrl: profile.cardBack?.imageUrl || undefined,
   };
