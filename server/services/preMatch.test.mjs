@@ -12,6 +12,7 @@
  * - A disconnect resets readiness, and reconnecting restores the same ready check.
  * - An in-flight confirmation cannot commit after the player cancels it.
  * - Two ranked players paired by the periodic queue pass enter a ready check.
+ * - An accepted private rematch opens a fresh ready check and allows a different deck.
  */
 import { describe, expect, it, vi } from "vitest";
 import { MatchService } from "./matchService.js";
@@ -130,5 +131,27 @@ describe("public pre-match ready checks", () => {
     await service.processRankedQueue();
     expect(updated).toHaveBeenLastCalledWith(expect.objectContaining({ mode: "ranked" }), ["sa", "sb"]);
     expect(service.matches.size).toBe(0);
+  });
+
+  it("allows changing decks before starting an accepted private rematch", async () => {
+    const { alice, bob, replacement, loadReadyDeck } = await setup();
+    const service = new MatchService(undefined, undefined, { createGameState: createInitialGame, loadReadyDeck });
+    const original = service.createMatchForPlayers([
+      { id: "alice", username: "Alice", socketIds: ["sa"], deck: alice },
+      { id: "bob", username: "Bob", socketIds: ["sb"], deck: bob },
+    ]);
+    await service.forfeitUser("alice");
+    expect((await service.requestRematch(original.id, "alice", "sa")).started).toBe(false);
+    const { preMatch } = await service.requestRematch(original.id, "bob", "sb");
+    expect(preMatch.mode).toBe("private");
+    expect(preMatch.players.map((player) => [player.deck.id, player.ready])).toEqual([["alice", false], ["bob", false]]);
+    expect(service.matches.size).toBe(1);
+    expect(service.joinRematchReadyCheck(original.id, "bob", "sb-new")).toEqual(preMatch);
+    const changed = await service.selectReadyDeck(preMatch.id, "alice", replacement.id);
+    await service.setReady(preMatch.id, "alice", true, changed.revision);
+    expect(service.matches.size).toBe(1);
+    const { match } = await service.setReady(preMatch.id, "bob", true, changed.revision);
+    expect(match.matchType).toBe("private");
+    expect(service.matches.get(match.id).players[0].deckSnapshot.id).toBe(replacement.id);
   });
 });

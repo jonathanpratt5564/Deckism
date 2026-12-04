@@ -251,6 +251,10 @@ function Match({ viewerId }: { viewerId?: string }) {
       setConnection("connecting");
       socket.emit("match:reconnect", { matchId }, (reply: MatchReply) => {
         if (disposed) return;
+        if (reply.ok && reply.preMatch) {
+          navigate(`/pre-match/${reply.preMatch.id}`, { replace: true });
+          return;
+        }
         if (!reply.ok || !reply.match) {
           setConnection("error");
           setServerError(reply.error ?? "Could not reconnect to this match.");
@@ -278,10 +282,10 @@ function Match({ viewerId }: { viewerId?: string }) {
     };
     const rematchStarted = (payload: {
       previousMatchId: string;
-      match: ServerMatchState;
+      preMatch: NonNullable<MatchReply["preMatch"]>;
     }) => {
       if (payload.previousMatchId === matchId)
-        navigate(`/match/${payload.match.id}`);
+        navigate(`/pre-match/${payload.preMatch.id}`, { replace: true });
     };
     const rematchRequestedByOpponent = (payload: { matchId: string }) => {
       if (payload.matchId === matchId) setOpponentRequestedRematch(true);
@@ -371,6 +375,8 @@ function Match({ viewerId }: { viewerId?: string }) {
       if (!reply.ok) {
         setRematchRequested(false);
         setServerError(reply.error ?? "Could not request a rematch.");
+      } else if (reply.preMatch) {
+        navigate(`/pre-match/${reply.preMatch.id}`, { replace: true });
       }
     });
   }

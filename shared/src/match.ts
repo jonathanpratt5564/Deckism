@@ -3,7 +3,7 @@ import type { Deck } from "./deck";
 
 export interface PreMatchState {
   id: string;
-  mode: "casual" | "ranked";
+  mode: "casual" | "ranked" | "private";
   revision: number;
   cancelled?: string;
   players: {

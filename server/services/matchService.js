@@ -788,10 +788,16 @@ export class MatchService {
   }
 
   createReadyCheck(entries, mode) {
+    if (entries.some(({ userId }) =>
+      this.userMatch.has(userId) || this.userReadyCheck.has(userId) ||
+      this.startingUsers.has(userId) || this.queuedUser.has(userId)
+    )) {
+      throw new Error("Both players must be available to enter the ready check.");
+    }
     const check = {
       id: randomUUID(), mode, revision: 0,
-      players: entries.map(({ userId, username, socketId, deck }) => ({
-        id: userId, username, socketIds: new Set([socketId]), deck, ready: false,
+      players: entries.map(({ userId, username, socketId, socketIds = [socketId], deck }) => ({
+        id: userId, username, socketIds: new Set(socketIds), deck, ready: false,
       })),
     };
     for (const player of check.players) this.userReadyCheck.set(player.id, check);
@@ -818,7 +824,7 @@ export class MatchService {
   }
 
   replaceReadyDeck(check, player, deck) {
-    const key = (value) => JSON.stringify([deckSnapshot(value), value?.isDraft, value?.isArchived]);
+    const key = (value) => JSON.stringify([deckSnapshot(value), value?.isDraft !== false, Boolean(value?.isArchived)]);
     if (key(player.deck) === key(deck)) return false;
     player.deck = structuredClone(deck);
     this.resetReadyCheck(check);
@@ -974,7 +980,12 @@ export class MatchService {
 
     const [opponent] = queue.splice(opponentIndex, 1);
     this.queuedUser.delete(opponent.userId);
-    return { queued: false, preMatch: this.createReadyCheck([opponent, entry], mode) };
+    try {
+      return { queued: false, preMatch: this.createReadyCheck([opponent, entry], mode) };
+    } catch (error) {
+      this.onSearchFailed?.(opponent.socketId, error.message);
+      throw error;
+    }
   }
 
   rankedRange(entry, now = Date.now()) {
@@ -1161,19 +1172,8 @@ export class MatchService {
         "A connected player session is required to request a rematch.",
       );
 
-    if (match.rematchMatchId) {
-      const rematch = this.matches.get(match.rematchMatchId);
-      if (rematch) {
-        return {
-          started: true,
-          previousMatchId: match.id,
-          match: this.getMatchState(rematch),
-          socketIds: [...(match.rematchSocketIds?.values() ?? [])].flatMap(
-            (ids) => [...ids],
-          ),
-        };
-      }
-    }
+    const existing = this.joinRematchReadyCheck(matchId, userId, socketId);
+    if (existing) return { started: true, previousMatchId: match.id, preMatch: existing, socketIds: [socketId] };
 
     match.rematchSocketIds ??= new Map();
     const playerSockets = match.rematchSocketIds.get(userId) ?? new Set();
@@ -1193,22 +1193,29 @@ export class MatchService {
     }
 
     const rematchPlayers = match.players.map((entry) => ({
-      id: entry.id,
+      userId: entry.id,
       username: entry.username,
       socketIds: [...(match.rematchSocketIds.get(entry.id) ?? [])],
+      deck: entry.deckSnapshot ? { ...structuredClone(entry.deckSnapshot), isDraft: false } : null,
     }));
-    const rematchState = await this.startMatchForPlayers(
-      rematchPlayers,
-      match.matchType,
-    );
-    match.rematchMatchId = rematchState.id;
+    const preMatch = this.createReadyCheck(rematchPlayers, match.matchType);
+    match.rematchMatchId = preMatch.id;
+    match.rematchRequests.clear();
 
     return {
       started: true,
       previousMatchId: match.id,
-      match: rematchState,
+      preMatch,
       socketIds: rematchPlayers.flatMap((entry) => entry.socketIds),
     };
+  }
+
+  joinRematchReadyCheck(matchId, userId, socketId) {
+    const id = this.matches.get(matchId)?.rematchMatchId;
+    if (id && this.userReadyCheck.get(userId)?.id === id) {
+      return this.joinReadyCheck(id, userId, socketId);
+    }
+    return null;
   }
 
   hasOpponentRequestedRematch(matchId, userId) {

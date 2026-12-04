@@ -88,14 +88,15 @@ describe("saved decks for authoritative gameplay", () => {
     expect(matches.matches.size).toBe(0);
   });
 
-  it("revalidates both decks before a rematch", async () => {
+  it("revalidates a previously played deck when confirming a rematch ready check", async () => {
     const { decks, matches, players, selectBoth } = setup();
     await selectBoth();
     const match = await matches.startMatchForPlayers(players);
     await matches.forfeitUser("one");
     decks.get("one").isDraft = true;
     expect((await matches.requestRematch(match.id, "one", "one-socket")).started).toBe(false);
-    await expect(matches.requestRematch(match.id, "two", "two-socket")).rejects.toThrow("Draft decks");
+    const { preMatch } = await matches.requestRematch(match.id, "two", "two-socket");
+    await expect(matches.setReady(preMatch.id, "one", true, preMatch.revision)).rejects.toThrow("Draft decks");
     expect(matches.matches.size).toBe(1);
   });
 

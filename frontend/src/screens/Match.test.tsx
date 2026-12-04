@@ -101,6 +101,7 @@ function onlineFixture(
         <MemoryRouter initialEntries={[`/match/${match.id}`]}>
             <Routes>
                 <Route path="/match/:matchId" element={<Match />} />
+                <Route path="/pre-match/:id" element={<h1>Rematch ready check</h1>} />
             </Routes>
         </MemoryRouter>,
     );
@@ -325,5 +326,10 @@ describe("casual match uses the practice board", () => {
         );
         expect(screen.getByRole("button", { name: "Waiting for opponent..." })).toBeDisabled();
         expect(screen.queryByRole("button", { name: "Reset practice" })).not.toBeInTheDocument();
+        act(() => fixture.listeners.get("match:rematchStarted")?.({
+            previousMatchId: fixture.match.id,
+            preMatch: { id: "rematch" },
+        }));
+        expect(screen.getByRole("heading", { name: "Rematch ready check" })).toBeInTheDocument();
     });
 });

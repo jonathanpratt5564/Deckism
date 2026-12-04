@@ -8,6 +8,7 @@ import type { PreMatchState } from "../../../shared/src/match";
 import { jjkBlueSukunaStarterDeck } from "../../../shared/src/starterDecks/jjkBlueSukunaStarterDeck";
 import CardPreview from "../components/CardPreview";
 import { apiFetch } from "../lib/api";
+import { usePublicProfiles } from "../lib/publicProfile";
 import { socket, type MatchReply, type ServerMatchState } from "../lib/socket";
 import "./PreMatch.css";
 
@@ -45,6 +46,7 @@ export default function PreMatch({ viewerId }: { viewerId: string }) {
   const [busy, setBusy] = useState(false);
   const [connected, setConnected] = useState(socket.connected);
   const [inspection, setInspection] = useState<string>();
+  const profiles = usePublicProfiles(state?.players.map((player) => player.id) ?? []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -125,9 +127,17 @@ export default function PreMatch({ viewerId }: { viewerId: string }) {
       {state && me && (
         <>
           <div className="ready-players">
-            {state.players.map((player) => (
+            {state.players.map((player) => {
+              const profile = profiles[player.id];
+              return (
               <section className="ready-player" key={player.id} aria-label={player.username}>
-                <h2>{player.username}{player.id === viewerId ? " (you)" : ""}</h2>
+                {profile?.banner?.imageUrl && <img className="ready-banner" src={profile.banner.imageUrl} alt={`${player.username}'s banner`} />}
+                <div className="ready-identity">
+                  {profile?.avatar?.imageUrl
+                    ? <img className="ready-avatar" src={profile.avatar.imageUrl} alt={`${player.username}'s avatar`} />
+                    : <span className="ready-avatar" aria-hidden="true">{player.username.slice(0, 1).toUpperCase()}</span>}
+                  <h2>{player.username}{player.id === viewerId ? " (you)" : ""}</h2>
+                </div>
                 <p>{player.deck?.name ?? "No deck selected"}</p>
                 <p role="status" className={player.ready ? "ready-status" : undefined}>
                   {!player.connected ? "Disconnected" : player.ready ? "Ready" : "Not ready"}
@@ -136,8 +146,15 @@ export default function PreMatch({ viewerId }: { viewerId: string }) {
                   onClick={() => setInspection(inspection === player.id ? undefined : player.id)}>
                   {inspection === player.id ? "Close deck" : "Inspect deck"}
                 </button>
+                {(profile?.board?.imageUrl || profile?.cardBack?.imageUrl) && (
+                  <div className="ready-cosmetics">
+                    {profile.board?.imageUrl && <figure><img src={profile.board.imageUrl} alt="" /><figcaption>Board art</figcaption></figure>}
+                    {profile.cardBack?.imageUrl && <figure><img src={profile.cardBack.imageUrl} alt="" /><figcaption>Card back</figcaption></figure>}
+                  </div>
+                )}
               </section>
-            ))}
+              );
+            })}
           </div>
           <div className="ready-actions">
             <label>Selected deck

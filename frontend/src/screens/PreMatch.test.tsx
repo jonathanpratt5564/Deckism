@@ -9,6 +9,7 @@
  * - Selecting a deck sends its ID, and incoming deck changes update an open inspection.
  * - Invalid-deck explanations are visible and the player stays unready.
  * - A ready update stays on the screen. A match-start event opens the match.
+ * - Both players' visible equipped cosmetics appear on their own player panels.
  */
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -51,7 +52,16 @@ let reply: { ok: boolean; error?: string };
 beforeEach(() => {
   reply = { ok: true };
   mocks.listeners.clear();
-  mocks.fetch.mockResolvedValue({ json: async () => ({ decks: [aliceDeck] }) });
+  mocks.fetch.mockImplementation(async (path: string) => ({
+    json: async () => {
+      if (path === "/decks") return { decks: [aliceDeck] };
+      const id = path.split("/")[2];
+      return {
+        id, avatar: { imageUrl: `/${id}-avatar.png` }, banner: { imageUrl: `/${id}-banner.png` },
+        board: { imageUrl: `/${id}-board.png` }, cardBack: { imageUrl: `/${id}-back.png` },
+      };
+    },
+  }));
   mocks.emit.mockReset();
   mocks.emit.mockImplementation((event, _payload, callback) => {
     if (event === "match:readyGet") callback(null, { ok: true, preMatch: initial });
@@ -86,6 +96,17 @@ it("renders and inspects both decks with images and quantities", async () => {
   await user.click(bob.getByRole("button", { name: "Inspect deck" }));
   expect(screen.getByRole("img", { name: "Yuji Itadori" })).toHaveAttribute("src", "/api/card-images/JJK-1-037");
   expect(within(screen.getByRole("list", { name: "Action point cards" })).getByText("Quantity 2")).toBeInTheDocument();
+});
+
+it("shows the cosmetics equipped by each player", async () => {
+  mount();
+  for (const { id, username } of initial.players) {
+    const panel = within(screen.getByRole("region", { name: username }));
+    expect(await panel.findByRole("img", { name: `${username}'s avatar` })).toHaveAttribute("src", `/${id}-avatar.png`);
+    expect(panel.getByRole("img", { name: `${username}'s banner` })).toHaveAttribute("src", `/${id}-banner.png`);
+    expect(panel.getByText("Board art").previousElementSibling).toHaveAttribute("src", `/${id}-board.png`);
+    expect(panel.getByText("Card back").previousElementSibling).toHaveAttribute("src", `/${id}-back.png`);
+  }
 });
 
 it("sends readiness changes, updates from the server, and waits for a match event", async () => {

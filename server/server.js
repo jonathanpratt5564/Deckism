@@ -929,6 +929,8 @@ io.on("connection", (socket) => {
       request = {};
     }
     try {
+      const preMatch = matchService.joinRematchReadyCheck(request?.matchId, socket.user.id, socket.id);
+      if (preMatch) return reply(callback, { ok: true, preMatch });
       const match = matchService.reconnectMatch(
         socket.id,
         socket.user.id,
@@ -980,7 +982,7 @@ io.on("connection", (socket) => {
     }
   });
 
-  //Both authenticated participants must request a rematch before a new match is created.
+  // Both participants must accept the rematch before opening its ready check.
   socket.on("match:rematchRequest", async ({ matchId } = {}, callback) => {
     try {
       const result = await matchService.requestRematch(
@@ -993,11 +995,11 @@ io.on("connection", (socket) => {
           if (io.sockets.sockets.has(socketId)) {
             io.to(socketId).emit("match:rematchStarted", {
               previousMatchId: result.previousMatchId,
-              match: result.match,
+              preMatch: result.preMatch,
             });
           }
         }
-        reply(callback, { ok: true, waiting: false, match: result.match });
+        reply(callback, { ok: true, waiting: false, preMatch: result.preMatch });
         return;
       }
 
