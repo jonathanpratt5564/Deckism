@@ -139,7 +139,6 @@ function Settings() {
       <div className="settings-content">
         <header className="settings-heading">
           <h1>SETTINGS</h1>
-          <span>Manage your sign-in details, sound and gameplay.</span>
         </header>
 
         <GameSettingsPanel />
@@ -173,7 +172,6 @@ function Settings() {
         <section className="settings-card" aria-labelledby="password-settings-title">
           <div className="settings-card-heading">
             <h2 id="password-settings-title">PASSWORD</h2>
-            <p>Choose a new password for your account.</p>
           </div>
           <form className="settings-form" onSubmit={updatePassword}>
             <label htmlFor="settings-new-password">NEW PASSWORD</label>

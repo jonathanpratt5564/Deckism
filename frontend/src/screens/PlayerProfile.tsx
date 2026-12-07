@@ -163,7 +163,7 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
                 aria-hidden="true"
                 style={bannerStyle}
               />
-              <aside className="account-profile-aside">
+              <aside className="account-profile-aside portrait-only">
                 <div className="account-avatar">
                   {profile.avatar ? (
                     <img
@@ -216,9 +216,9 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
                     </div>
                   )}
                 </div>
-                {!profile.isPrivate && (
+                {!profile.isPrivate && profile.description && (
                   <p className="account-subtitle">
-                    {profile.description || "No profile description yet."}
+                    {profile.description}
                   </p>
                 )}
                 {profile.isPrivate && (
@@ -261,6 +261,7 @@ function PlayerProfile({ viewerId }: { viewerId?: string }) {
                 <div className="favorite-card-area">
                   <div
                     className="favorite-card-slot"
+                    data-card-color={favoriteCard?.color ?? undefined}
                     aria-label="Favorite card slot"
                   >
                     {favoriteCard?.imageUrl ? (

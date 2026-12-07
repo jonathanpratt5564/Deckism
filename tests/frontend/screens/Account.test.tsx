@@ -1,13 +1,13 @@
 // npm --prefix frontend test -- tests/frontend/screens/Account.test.tsx
 // - Loads the saved profile name, avatar, and banner.
-// - Opens the Banners tab directly from Profile and equips an owned banner there.
-// - Lets a user select an owned avatar while editing their profile.
+// - Opens Cosmetics from Profile and equips an owned banner from the Banners tab.
+// - Returns from editing to the saved profile through the Profile button.
 // - Lists saved decks as selectable statistic views.
 // - Toggles the temporary profile-visibility preview.
 // - Shows saved match history and expands it on request.
 // - Saves profile text while preserving Inventory-selected cosmetics after a reload.
 
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -102,7 +102,7 @@ describe("Account profile customization", () => {
     apiFetchMock.mockReset();
   });
 
-  it("opens Banners directly from Profile and equips an owned banner", async () => {
+  it("opens Cosmetics from Profile and equips an owned banner", async () => {
     const banner = { id: "banner-gold", name: "Gold Banner", type: "banner", rarity: "rare", imageUrl: banners[1].image_url };
     apiFetchMock.mockImplementation(async (path: string) => {
       if (path === "/cosmetics") {
@@ -120,7 +120,10 @@ describe("Account profile customization", () => {
       </MemoryRouter>,
     );
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "BANNERS" }));
+    const cosmetics = await screen.findByRole("button", { name: "COSMETICS" });
+    expect(screen.queryByRole("button", { name: "BANNERS" })).not.toBeInTheDocument();
+    await user.click(cosmetics);
+    await user.click(screen.getByRole("tab", { name: /banners/i }));
     expect(screen.getByRole("tab", { name: /banners/i })).toHaveAttribute("aria-selected", "true");
     await user.click(await screen.findByRole("button", { name: "Equip Gold Banner" }));
     expect(await screen.findByRole("button", { name: "Unequip Gold Banner" })).toBeInTheDocument();
@@ -155,7 +158,7 @@ describe("Account profile customization", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("lets a user select an owned avatar while editing their profile", async () => {
+  it("returns to the saved profile without an avatar picker in edit mode", async () => {
     apiFetchMock.mockResolvedValue(
       profileResponse({
         username: "CardMaster",
@@ -171,20 +174,19 @@ describe("Account profile customization", () => {
     await user.click(
       await screen.findByRole("button", { name: "EDIT PROFILE" }),
     );
-    const avatarPicker = screen.getByRole("group", {
-      name: "Choose an avatar",
-    });
-    await user.click(
-      within(avatarPicker).getByRole("button", { name: "Red avatar" }),
-    );
+    expect(screen.queryByRole("group", { name: "Choose an avatar" })).not.toBeInTheDocument();
+    const nameInput = screen.getByLabelText("DISPLAY NAME");
+    await user.clear(nameInput);
+    await user.type(nameInput, "UnsavedName");
+    await user.click(screen.getByRole("button", { name: "PROFILE" }));
 
+    expect(screen.getByRole("heading", { name: "CardMaster" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "HOME" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("DISPLAY NAME")).not.toBeInTheDocument();
     expect(screen.getByAltText("Profile avatar")).toHaveAttribute(
       "src",
-      avatars[1].image_url,
+      avatars[0].image_url,
     );
-    expect(
-      within(avatarPicker).getByRole("button", { name: "Red avatar" }),
-    ).toHaveAttribute("aria-pressed", "true");
   });
 
   it("lists saved decks as selectable statistic views", async () => {

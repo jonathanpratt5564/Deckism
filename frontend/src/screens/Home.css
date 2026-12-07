@@ -53,9 +53,35 @@
 }
 
 .home-wordmark {
-  font: 600 var(--fs-lg)/1 var(--font-display);
-  letter-spacing: 0.32em;
-  color: var(--text-1);
+  position: relative;
+  padding: 0.2em 0.45em 0.28em 0.65em;
+  color: #fff4f5;
+  font: italic 700 clamp(1.45rem, 2.4vw, 2rem)/1 var(--font-display);
+  letter-spacing: 0.1em;
+  text-shadow: 0.06em 0.08em 0 var(--red-deep);
+}
+
+.home-wordmark::before,
+.home-wordmark::after {
+  content: "";
+  position: absolute;
+  transform: skewX(-24deg);
+  pointer-events: none;
+}
+
+.home-wordmark::before {
+  inset: 0.08em auto 0.12em 0.16em;
+  width: 0.38em;
+  border-top: 2px solid var(--red);
+  border-left: 3px solid var(--red);
+}
+
+.home-wordmark::after {
+  right: 0.32em;
+  bottom: 0.08em;
+  width: 66%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--red));
 }
 
 .home-menu {
@@ -102,12 +128,13 @@
   box-shadow: inset 3px 0 0 var(--red);
 }
 
-/* PLAY is the reason the app exists: the only solid red slab on the page. */
-.home-group-play .nav-button {
+/* Keep Play prominent when another menu item is highlighted. */
+.home-group-play .nav-button,
+.home-group-play .nav-button.active {
   justify-content: space-between;
   padding: 0.85rem 1.1rem;
   border-radius: var(--r);
-  background: var(--red);
+  background: linear-gradient(115deg, #c91b35 0%, #b4142a 55%, #851224 100%);
   color: #fff;
   font-size: var(--fs-2xl);
   font-weight: 700;
@@ -123,13 +150,9 @@
   transform: rotate(45deg);
   corner-shape: round;
 }
-.home-group-play .nav-button.active {
-  background: var(--red);
-  color: #fff;
-  box-shadow: none;
-}
 .home-group-play .nav-button:hover:not(:disabled) {
-  background: var(--red-hover);
+  background: linear-gradient(115deg, #de2540 0%, #c91a32 55%, #a3182c 100%);
+  box-shadow: none;
 }
 
 .home-group-system ul {
@@ -182,7 +205,6 @@
   min-height: 22rem;
   flex-direction: column;
   justify-content: flex-end;
-  gap: 0.9rem;
   padding: clamp(1.25rem, 3vw, 2.5rem);
   overflow: hidden;
   border: 1px solid var(--border);
@@ -212,13 +234,6 @@
   letter-spacing: 0.02em;
   white-space: nowrap;
   animation: stage-in 0.32s var(--ease);
-}
-
-.stage-hint {
-  max-width: 32rem;
-  color: var(--text-2);
-  font-size: var(--fs-lg);
-  line-height: 1.4;
 }
 
 @keyframes stage-in {
@@ -275,9 +290,6 @@
   }
   .stage {
     min-height: 10rem;
-  }
-  .stage-hint {
-    font-size: var(--fs-md);
   }
   .home-menu {
     justify-content: flex-start;

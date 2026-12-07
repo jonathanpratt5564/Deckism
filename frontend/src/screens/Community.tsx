@@ -383,7 +383,6 @@ function Community() {
                 friends.length === 0 ? (
                   <div className="friends-empty-state">
                     <p>No friends yet.</p>
-                    <small>Search for a player to start building your friends list.</small>
                   </div>
                 ) : (
                   <ul className="friend-list">
@@ -420,7 +419,6 @@ function Community() {
         </div>
         <section className="community-decks-section" aria-labelledby="community-decks-title">
           <h2 id="community-decks-title">COMMUNITY DECKS</h2>
-          <p>Browse complete decks published by the Deckism community.</p>
           {communityError && <p className="community-error" role="alert">{communityError}</p>}
           {communityDecks.length === 0 && !communityLoading ? <p>No community decks have been published yet.</p> : (
             <ul className="community-deck-list">

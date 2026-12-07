@@ -68,7 +68,6 @@ function GameSettingsPanel() {
       <section className="settings-card" aria-labelledby="sound-settings-title">
         <div className="settings-card-heading">
           <h2 id="sound-settings-title">SOUND</h2>
-          <p>Music and sound effects have separate volumes. Changes play right away.</p>
         </div>
         <div className="settings-form">
           <ChannelControl channel="music" label="MUSIC" volume={settings.musicVolume} muted={settings.musicMuted} onChange={updateSettings} />
@@ -91,7 +90,6 @@ function GameSettingsPanel() {
       <section className="settings-card" aria-labelledby="gameplay-settings-title">
         <div className="settings-card-heading">
           <h2 id="gameplay-settings-title">GAMEPLAY</h2>
-          <p>Turn off the prompts you don't need to play faster.</p>
         </div>
         <div className="settings-form">
           <fieldset className="gameplay-group">

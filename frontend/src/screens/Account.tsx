@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "../lib/supabase";
 import { apiFetch, cardImageUrl } from "../lib/api";
 import type { Deck } from "../../../shared/src/deck";
 import { cards, cardsById } from "../../../shared/src/cards/index";
@@ -47,8 +46,6 @@ type ProfileResponse = {
   avatar_id: number | string | null;
   banner: AvatarCosmetic | null;
   banner_id: number | string | null;
-  availableAvatars: AvatarCosmetic[];
-  availableBanners: AvatarCosmetic[];
   favorite_card_id: string | null;
   favorite_deck_id: string | null;
   showcase_card_ids: string[];
@@ -70,19 +67,9 @@ function Account() {
   const [description, setDescription] = useState("");
   const [draftDescription, setDraftDescription] = useState(description);
   const [isEditing, setIsEditing] = useState(false);
-  const [email, setEmail] = useState("Loading email...");
-  const [selectedAvatar, setSelectedAvatar] = useState("");
-  const [selectedAvatarId, setSelectedAvatarId] = useState<
-    number | string | null
-  >(null);
-  const [savedAvatar, setSavedAvatar] = useState<AvatarCosmetic | null>(null);
-  const [availableAvatars, setAvailableAvatars] = useState<AvatarCosmetic[]>(
-    [],
-  ); //Filled from server call
-  const [selectedBanner, setSelectedBanner] = useState<AvatarCosmetic | null>(
-    null,
-  );
-  const [savedBanner, setSavedBanner] = useState<AvatarCosmetic | null>(null);
+  const [avatarId, setAvatarId] = useState<ProfileResponse["avatar_id"]>(null);
+  const [avatar, setAvatar] = useState<AvatarCosmetic | null>(null);
+  const [banner, setBanner] = useState<AvatarCosmetic | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isProfileLoading, setIsProfileLoading] = useState(true);
   const [isChangingVisibility, setIsChangingVisibility] = useState(false);
@@ -132,13 +119,6 @@ function Account() {
 
     async function loadProfile() {
       try {
-        //getSession reads the signed-in session so we can show the account email
-        //However profile itself comes from le server API.
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-        if (isCurrent) setEmail(session?.user.email ?? "No email associated");
-
         //Ask server for the profile and the user's available avatars.
         const response = await apiFetch("/profile");
         const profile: ProfileResponse = await response.json();
@@ -150,13 +130,9 @@ function Account() {
         setDraftName(name);
         setDescription(bio);
         setDraftDescription(bio);
-        setAvailableAvatars(profile.availableAvatars ?? []);
-        setSelectedAvatarId(profile.avatar_id);
-        setSavedAvatar(profile.avatar);
-        if (profile.avatar?.image_url)
-          setSelectedAvatar(profile.avatar.image_url);
-        setSelectedBanner(profile.banner);
-        setSavedBanner(profile.banner);
+        setAvatarId(profile.avatar_id);
+        setAvatar(profile.avatar);
+        setBanner(profile.banner);
         setRank(profile.rank ?? null);
         setRankedPoints(profile.ranked_points ?? null);
         setIsProfilePublic(profile.is_public !== false);
@@ -259,8 +235,8 @@ function Account() {
         body: JSON.stringify({
           username: draftName.trim(),
           description: draftDescription.trim(),
-          avatarId: selectedAvatarId,
-          bannerId: selectedBanner?.id ?? null,
+          avatarId,
+          bannerId: banner?.id ?? null,
           favoriteCardId: draftFavoriteCardId || null,
           favoriteDeckId: draftFavoriteDeckId || null,
           showcaseCardIds: draftShowcaseCardIds,
@@ -270,11 +246,6 @@ function Account() {
 
       setDisplayName(draftName.trim());
       setDescription(draftDescription.trim());
-      setSavedAvatar(
-        availableAvatars.find((avatar) => avatar.id === selectedAvatarId) ??
-          null,
-      );
-      setSavedBanner(selectedBanner);
       setFavoriteCardId(draftFavoriteCardId || null);
       setFavoriteDeckId(draftFavoriteDeckId || null);
       setShowcaseCardIds(draftShowcaseCardIds);
@@ -292,9 +263,6 @@ function Account() {
     //Restore the last saved values if the user cancels their edits.
     setDraftName(displayName);
     setDraftDescription(description);
-    setSelectedAvatarId(savedAvatar?.id ?? null);
-    setSelectedAvatar(savedAvatar?.image_url ?? "");
-    setSelectedBanner(savedBanner);
     setDraftFavoriteCardId(favoriteCardId ?? "");
     setDraftFavoriteDeckId(favoriteDeckId ?? "");
     setDraftShowcaseCardIds(showcaseCardIds);
@@ -320,8 +288,8 @@ function Account() {
         body: JSON.stringify({
           username: displayName,
           description,
-          avatarId: savedAvatar?.id ?? null,
-          bannerId: savedBanner?.id ?? null,
+          avatarId,
+          bannerId: banner?.id ?? null,
           favoriteCardId,
           favoriteDeckId,
           showcaseCardIds,
@@ -345,56 +313,22 @@ function Account() {
       <div className="account-content">
         <section className="account-card">
           <div className="account-banner" aria-hidden="true">
-            {selectedBanner && (
+            {banner && (
               <img
                 className="banner-img"
-                src={selectedBanner.image_url}
+                src={banner.image_url}
                 alt=""
               />
             )}
           </div>
-          <aside className="account-profile-aside">
+          <aside className="account-profile-aside portrait-only">
             <div className="account-avatar">
-              {selectedAvatar ? (
-                <img src={selectedAvatar} alt="Profile avatar" />
+              {avatar?.image_url ? (
+                <img src={avatar.image_url} alt="Profile avatar" />
               ) : (
                 <div className="avatar-placeholder" />
               )}
             </div>
-            {isEditing && (
-              <fieldset className="avatar-picker" aria-label="Choose an avatar">
-                <legend>AVATAR</legend>
-                <div className="avatar-options">
-                  {availableAvatars.map((avatar) => (
-                    <button
-                      key={avatar.id}
-                      className={`avatar-option${selectedAvatarId === avatar.id ? " selected" : ""}`}
-                      type="button"
-                      aria-pressed={selectedAvatarId === avatar.id}
-                      title={avatar.name}
-                      onClick={() => {
-                        setSelectedAvatar(avatar.image_url);
-                        setSelectedAvatarId(avatar.id);
-                      }}
-                    >
-                      <img
-                        src={avatar.image_url}
-                        alt={`${avatar.name} avatar`}
-                      />
-                    </button>
-                  ))}
-                  {availableAvatars.length === 0 && (
-                    <p>No avatars available.</p>
-                  )}
-                </div>
-              </fieldset>
-            )}
-            <p
-              className="account-email"
-              title="Email addresses cannot be changed"
-            >
-              {email}
-            </p>
           </aside>
           <div className="account-details">
             <div className="account-heading">
@@ -438,70 +372,7 @@ function Account() {
                 </div>
               )}
             </div>
-            <p className="account-subtitle">
-              {description || "No profile description yet."}
-            </p>
-            {rank && (
-              <div
-                className="account-rank"
-                aria-label={
-                  rank.name
-                    ? `Rank: ${rank.name}`
-                    : `Unranked, ${rank.gamesPlayed} of 5 placement games played`
-                }
-              >
-                {rank.imageUrl && (
-                  <img src={rank.imageUrl} alt={rank.name ? "" : "Unranked"} />
-                )}
-                <div className="account-rank-info">
-                  {rank.name ? (
-                    <>
-                      <div className="account-rank-title">
-                        <strong>{rank.name}</strong>
-                        <small>Tier {rank.tier}</small>
-                      </div>
-                      {rankedPoints !== null &&
-                      nextRankThreshold !== null &&
-                      pointsIntoTier !== null &&
-                      nextRankName ? (
-                        <div className="account-rank-progress">
-                          <div className="account-rank-progress-labels">
-                            <small>
-                              {Math.max(0, nextRankThreshold - rankedPoints)} RP
-                              to {nextRankName}
-                            </small>
-                            <small>
-                              {rankedPoints.toLocaleString()} /{" "}
-                              {nextRankThreshold.toLocaleString()} RP
-                            </small>
-                          </div>
-                          <div
-                            className="account-rank-progress-track"
-                            role="progressbar"
-                            aria-label={`Progress to ${nextRankName}`}
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            aria-valuenow={Math.min(100, pointsIntoTier)}
-                          >
-                            <div
-                              style={{
-                                width: `${Math.min(100, pointsIntoTier)}%`,
-                              }}
-                            />
-                          </div>
-                        </div>
-                      ) : rankedPoints !== null ? (
-                        <small>
-                          {rankedPoints.toLocaleString()} RP · Highest tier
-                        </small>
-                      ) : null}
-                    </>
-                  ) : (
-                    <small>{rank.gamesPlayed}/5 placement games</small>
-                  )}
-                </div>
-              </div>
-            )}
+            {description && <p className="account-subtitle">{description}</p>}
             {!isEditing && (
               <div className="account-profile-tools">
                 <button
@@ -509,14 +380,7 @@ function Account() {
                   type="button"
                   onClick={() => navigate("/inventory")}
                 >
-                  INVENTORY
-                </button>
-                <button
-                  className="account-tool-button"
-                  type="button"
-                  onClick={() => navigate("/inventory?tab=banner")}
-                >
-                  BANNERS
+                  COSMETICS
                 </button>
                 <button
                   className="account-tool-button"
@@ -650,10 +514,10 @@ function Account() {
             className="account-display-case"
             aria-label="Profile display case"
           >
-            {selectedBanner && (
+            {banner && (
               <img
                 className="banner-img"
-                src={selectedBanner.image_url}
+                src={banner.image_url}
                 alt=""
                 aria-hidden="true"
               />
@@ -661,6 +525,7 @@ function Account() {
             <div className="favorite-card-area">
               <div
                 className="favorite-card-slot"
+                data-card-color={favoriteCard?.color ?? undefined}
                 aria-label="Favorite card slot"
               >
                 {favoriteCard?.imageUrl ? (
@@ -759,8 +624,13 @@ function Account() {
           <MatchHistory matches={matchHistory} />
         </section>
       </div>
-      <button className="account-home" onClick={() => navigate("/")}>
-        HOME
+      <button
+        className="account-home"
+        type="button"
+        onClick={isEditing ? cancelEditing : () => navigate("/")}
+        disabled={isEditing && isSaving}
+      >
+        {isEditing ? "PROFILE" : "HOME"}
       </button>
     </main>
   );

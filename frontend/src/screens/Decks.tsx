@@ -214,29 +214,9 @@ function Decks() {
     <main className="decks-screen">
       <Link className="back-link" to="/">← Home</Link>
       <h1>Your decks</h1>
-      <p>Create a named draft. Your decks are saved to your account.</p>
-      {!loading && !loadError && (
-        <p>
-          {decks.length} / {MAX_DECKS} decks
-        </p>
-      )}
-      {atCapacity && (
-        <p>
-          Deck capacity reached. Delete a deck to make room for another one.
-        </p>
-      )}
       {view === "Active" && <ul className="deck-list" aria-label="Built-in decks">
         <li>
           <h2>{jjkBlueSukunaStarterDeck.name}</h2>
-          <p>Built-in starter deck - always available for gameplay.</p>
-          <p>
-            {jjkBlueSukunaStarterDeck.cards.reduce(
-              (total, card) => total + card.quantity,
-              0,
-            )}{" "}
-            cards, {jjkBlueSukunaStarterDeck.apCardIds.length} AP cards -{" "}
-            {getDeckStatus(jjkBlueSukunaStarterDeck)}
-          </p>
           <Link className="deck-edit-link" to="/lobbies">
             Choose a gameplay deck
           </Link>
@@ -260,6 +240,12 @@ function Decks() {
           {saving ? "Saving…" : "Create deck"}
         </button>
         {saveError && <p role="alert">{saveError}</p>}
+        {!loading && !loadError && (
+          <p className="deck-capacity">{decks.length} / {MAX_DECKS} decks</p>
+        )}
+        {atCapacity && (
+          <p className="deck-capacity">Deck capacity reached. Delete a deck to make room for another one.</p>
+        )}
       </form>
       <div className="deck-views" role="group" aria-label="Deck views">
         {deckViews.map((option) => (

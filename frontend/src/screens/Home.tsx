@@ -5,41 +5,41 @@ import { useGameSettings } from "../lib/gameSettings";
 import TutorialOffer from "../components/TutorialOffer";
 import "./Home.css"
 
-type MenuItem = { label: string; path: string; hint: string };
+type MenuItem = { label: string; path: string };
 
 // The menu is grouped by what the player is doing; the stage names the item
-// under the pointer or keyboard focus and says what it opens.
+// under the pointer or keyboard focus.
 const menuGroups: { id: string; label: string; items: MenuItem[] }[] = [
     {
         id: "play",
         label: "Play",
-        items: [{ label: "PLAY", path: "/lobbies", hint: "Queue casual or ranked, practice, or open a private lobby." }],
+        items: [{ label: "PLAY", path: "/lobbies" }],
     },
     {
         id: "collection",
         label: "Collection",
         items: [
-            { label: "DECKS", path: "/decks", hint: "Build, edit and pick the decks you play with." },
-            { label: "CARDS", path: "/cards", hint: "Browse and filter every card in the catalog." },
-            { label: "STORE", path: "/store", hint: "Spend schmeckles on cosmetics and packs." },
+            { label: "DECKS", path: "/decks" },
+            { label: "CARDS", path: "/cards" },
+            { label: "STORE", path: "/store" },
         ],
     },
     {
         id: "social",
         label: "Players",
         items: [
-            { label: "COMMUNITY", path: "/community", hint: "Find players, manage friends and browse shared decks." },
-            { label: "LEADERBOARD", path: "/leaderboard", hint: "See where you stand in ranked." },
-            { label: "PROFILE", path: "/account", hint: "Your stats, match history and showcase." },
+            { label: "COMMUNITY", path: "/community" },
+            { label: "LEADERBOARD", path: "/leaderboard" },
+            { label: "PROFILE", path: "/account" },
         ],
     },
     {
         id: "system",
         label: "Help and account",
         items: [
-            { label: "TUTORIAL", path: "/tutorial", hint: "Learn the board, the phases of a turn and the terms." },
-            { label: "SETTINGS", path: "/settings", hint: "Account, sound and gameplay options." },
-            { label: "LOG OUT", path: "/logout", hint: "Sign out of Deckism on this device." },
+            { label: "TUTORIAL", path: "/tutorial" },
+            { label: "SETTINGS", path: "/settings" },
+            { label: "LOG OUT", path: "/logout" },
         ],
     },
 ];
@@ -139,7 +139,6 @@ function Home({ onLogout } : {onLogout: () => void}) {
                     key={activeMenuItem.path}
                     style={{ "--chars": activeMenuItem.label.length } as CSSProperties}
                 >{activeMenuItem.label}</span>
-                <p className="stage-hint">{activeMenuItem.hint}</p>
             </div>
 
             <section className="home-codes" aria-label="Open a shared match">

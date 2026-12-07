@@ -27,6 +27,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.11",
     "@types/node": "^26.5.1",
+    "@vitest/coverage-v8": "^5.0.4",
     "typescript": "^7.0.2",
     "vitest": "^5.0.4"
   },

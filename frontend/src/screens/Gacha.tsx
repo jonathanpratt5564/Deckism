@@ -129,10 +129,6 @@ export default function Gacha({ openingSpeed = 1 }: { openingSpeed?: number }) {
     <main className="gacha">
       <header className="gacha-header">
         <h1>GACHA</h1>
-        <p>
-          Open packs to collect profile pictures, banners, map art, and card
-          art.
-        </p>
       </header>
 
       {error && (

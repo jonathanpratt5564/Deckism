@@ -41,7 +41,8 @@
   flex: 1;
   min-width: 12rem;
 }
-.deck-create-form [role="alert"] {
+.deck-create-form [role="alert"],
+.deck-create-form .deck-capacity {
   flex-basis: 100%;
 }
 

@@ -262,7 +262,7 @@ describe("Decks", () => {
     expect(await screen.findByText("0 / 10 decks")).toBeInTheDocument();
     const builtIn = screen.getByRole("list", { name: "Built-in decks" });
     expect(within(builtIn).getByRole("heading", { name: "Blue JJK Starter Deck" })).toBeInTheDocument();
-    expect(within(builtIn).getByText("50 cards, 3 AP cards - Complete")).toBeInTheDocument();
+    expect(within(builtIn).getByRole("link", { name: "Choose a gameplay deck" })).toHaveAttribute("href", "/lobbies");
     expect(within(builtIn).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
   });
 

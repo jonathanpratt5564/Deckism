@@ -107,8 +107,8 @@ export default function CosmeticInventory({
     COSMETIC_TABS.find((entry) => entry.type === tab)?.label ?? "";
 
   return (
-    <section className="inventory" aria-label="Cosmetic inventory">
-      <h2 className="inventory-title">INVENTORY</h2>
+    <section className="inventory" aria-labelledby="cosmetics-title">
+      <h2 id="cosmetics-title" className="inventory-title">COSMETICS</h2>
 
       <div className="inv-tabs" role="tablist" aria-label="Cosmetic types">
         {COSMETIC_TABS.map((entry) => (

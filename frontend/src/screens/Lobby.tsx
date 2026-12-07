@@ -161,7 +161,6 @@ function Lobby() {
     return (
       <main className="lobbies">
         <h1 className="lobby-title">Joining lobby...</h1>
-        <p>Joining lobby...</p>
       </main>
     );
   }
