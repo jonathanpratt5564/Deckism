@@ -231,6 +231,20 @@ function Community() {
   return (
     <main className="account-screen community-screen">
       <div className="account-content">
+        <section className="community-share-codes" aria-labelledby="community-share-title">
+          <h2 id="community-share-title">SHARED MATCHES</h2>
+          {(["match", "replay"] as const).map((type) => (
+            <form key={type} onSubmit={(event) => {
+              event.preventDefault();
+              const code = String(new FormData(event.currentTarget).get("code") ?? "").trim();
+              if (code) navigate(`/${type}-code/${encodeURIComponent(code)}`);
+            }}>
+              <label htmlFor={`view-${type}-code`}>View {type}</label>
+              <input id={`view-${type}-code`} name="code" placeholder={type === "match" ? "Match code" : "Replay code"} />
+              <button type="submit" aria-label={`Open ${type}`}>Open</button>
+            </form>
+          ))}
+        </section>
         <div className="community-layout">
           <section
             className="community-search"

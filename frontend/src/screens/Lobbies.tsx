@@ -1,5 +1,5 @@
 import DeckSelector from "../components/DeckSelector";
-import { useState, useEffect, useRef } from "react";
+import { useCallback, useState, useEffect, useRef } from "react";
 import { socket, type LobbyReply, type MatchReply, type ServerMatchState } from "../lib/socket";
 import { useLocation, useNavigate } from "react-router-dom";
 import "./Lobbies.css"
@@ -18,9 +18,12 @@ function Lobbies() {
     const [matchErr, setMatchErr] = useState("");
     const [socketConnected, setSocketConnected] = useState(socket.connected);
     const [activeMatch, setActiveMatch] = useState<ServerMatchState | null>(null);
+    const [matchRecoveryComplete, setMatchRecoveryComplete] = useState(false);
     const [confirmForfeit, setConfirmForfeit] = useState(false);
     const [deckReady, setDeckReady] = useState(false);
     const queuedRef = useRef(false);
+    const handledQuickPlay = useRef<string | null>(null);
+    const preferredMode = location.hash === "#ranked" ? "ranked" : location.hash === "#casual" ? "casual" : null;
 
     useEffect(() => {
         socket.emit("lobby:leave");
@@ -35,7 +38,10 @@ function Lobbies() {
             setSocketConnected(true);
             setMatchErr("");
         };
-        const onDisconnect = () => setSocketConnected(false);
+        const onDisconnect = () => {
+            setSocketConnected(false);
+            setMatchRecoveryComplete(false);
+        };
         const onConnectError = () => {
             setSocketConnected(false);
             setMatchErr("Could not reach the match server.");
@@ -56,14 +62,22 @@ function Lobbies() {
     useEffect(() => {
         if (!socketConnected) return;
         let cancelled = false;
-        socket.emit("match:readyGet", {}, (reply: MatchReply) => {
-            if (!cancelled && reply.preMatch) navigate(`/pre-match/${reply.preMatch.id}`, { replace: true });
-        });
-        socket.emit("match:reconnect", {}, (reply: MatchReply) => {
-            if (!cancelled && reply.ok && reply.match && reply.match.status !== "completed") {
+        let repliesRemaining = 2;
+        function recoverMatch(reply: MatchReply) {
+            if (cancelled) return;
+            if (reply.preMatch) {
+                cancelled = true;
+                navigate(`/pre-match/${reply.preMatch.id}`, { replace: true });
+                return;
+            }
+            if (reply.ok && reply.match && reply.match.status !== "completed") {
                 setActiveMatch(reply.match);
             }
-        });
+            repliesRemaining--;
+            if (repliesRemaining === 0) setMatchRecoveryComplete(true);
+        }
+        socket.emit("match:readyGet", {}, recoverMatch);
+        socket.emit("match:reconnect", {}, recoverMatch);
         return () => {
             cancelled = true;
         };
@@ -118,7 +132,8 @@ function Lobbies() {
         };
     }, [navigate]);
 
-    function findMatch(mode: "casual" | "ranked") {
+    const findMatch = useCallback((mode: "casual" | "ranked") => {
+        if (queuedRef.current) return;
         setMatchErr("");
         if (!deckReady) { setMatchErr("Select a complete, valid deck before playing."); return; }
         if (!socket.connected) {
@@ -148,7 +163,17 @@ function Lobbies() {
             }
             if (!res.queued) queuedRef.current = false;
         });
-    }
+    }, [deckReady, navigate]);
+
+    useEffect(() => {
+        if (location.state?.autoQueue !== true || !preferredMode ||
+            handledQuickPlay.current === location.key || !socketConnected || !matchRecoveryComplete) return;
+        if (!activeMatch && !deckReady) return;
+
+        handledQuickPlay.current = location.key;
+        navigate(location.pathname + location.hash, { replace: true });
+        if (!activeMatch) findMatch(preferredMode);
+    }, [activeMatch, deckReady, findMatch, location, matchRecoveryComplete, navigate, preferredMode, socketConnected]);
 
     function cancelSearch() {
         socket.emit("match:cancelSearch", (res: MatchReply) => {
@@ -219,8 +244,8 @@ function Lobbies() {
                 )} 
                 <DeckSelector onReady={setDeckReady} disabled={!!queuing || !!activeMatch} />
                 <div className="queue-grid">
-                    <button className = {"queue-button" + (queuing === "casual" ? " active" : "")} onClick={() => findMatch("casual")} disabled={!deckReady || !!queuing || !socketConnected || !!activeMatch}>CASUAL</button>
-                    <button className = {"queue-button" + (queuing === "ranked" ? " active" : "")} onClick={() => findMatch("ranked")} disabled={!deckReady || !!queuing || !socketConnected || !!activeMatch}>RANKED</button>
+                    <button className={"queue-button" + (queuing === "casual" ? " active" : "")} data-preferred={preferredMode === "casual"} onClick={() => findMatch("casual")} disabled={!deckReady || !!queuing || !socketConnected || !!activeMatch}>CASUAL</button>
+                    <button className={"queue-button" + (queuing === "ranked" ? " active" : "")} data-preferred={preferredMode === "ranked"} onClick={() => findMatch("ranked")} disabled={!deckReady || !!queuing || !socketConnected || !!activeMatch}>RANKED</button>
                     <button className="queue-button practice" onClick={() => navigate("/match")}>LOCAL EFFECT PRACTICE</button>
                 </div>
 

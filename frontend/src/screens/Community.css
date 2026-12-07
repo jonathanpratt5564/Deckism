@@ -1,3 +1,26 @@
+.community-share-codes {
+  display: grid;
+  gap: 0.65rem;
+  padding: 1rem 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-1);
+}
+.community-share-codes h2 {
+  font: 600 var(--fs-sm)/1.2 var(--font-display);
+  letter-spacing: var(--track-caps);
+}
+.community-share-codes form {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+.community-share-codes input {
+  width: 100%;
+  min-width: 0;
+}
+
 .community-layout {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(20rem, 1fr);

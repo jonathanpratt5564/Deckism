@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SoundManager, sfxForAction } from "../../../frontend/src/lib/sound";
 
 // A fake AudioContext that records the gain nodes and every tone started.
 function fakeAudio() {
   const gains: { gain: { value: number } }[] = [];
   const started: number[] = [];
+  const connectMedia = vi.fn();
   const param = () => ({
     value: 0,
     setValueAtTime() {},
@@ -15,6 +16,7 @@ function fakeAudio() {
     state: "running",
     destination: {},
     resume: async () => {},
+    createMediaElementSource: () => ({ connect: connectMedia }),
     createGain() {
       const node = { gain: param(), connect() {} };
       gains.push(node);
@@ -33,7 +35,7 @@ function fakeAudio() {
   // The first two gains made are the music and sfx channels.
   const manager = new SoundManager(() => context as unknown as AudioContext);
   manager.unlock();
-  return { manager, music: gains[0].gain, sfx: gains[1].gain, started };
+  return { manager, music: gains[0].gain, sfx: gains[1].gain, started, musicNode: gains[0], connectMedia };
 }
 
 describe("sound channels", () => {
@@ -71,13 +73,62 @@ describe("sound channels", () => {
     expect(started.length).toBeGreaterThan(0);
   });
 
-  it("starts and stops background music", () => {
-    const { manager, started } = fakeAudio();
-    manager.startMusic();
-    expect(manager.musicPlaying).toBe(true);
-    expect(started.length).toBeGreaterThan(0);
-    manager.stopMusic();
-    expect(manager.musicPlaying).toBe(false);
+  it("switches from the menu track to the looping match track and stops it at the end", () => {
+    const { manager, connectMedia } = fakeAudio();
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+
+    try {
+      manager.startMenuMusic();
+      const audio = play.mock.contexts[0] as HTMLAudioElement;
+      expect(audio.src).toContain("menu-theme.mp3");
+
+      manager.startMusic();
+      manager.stopMenuMusic();
+      expect(manager.musicPlaying).toBe(true);
+      expect(audio.src).toContain("match-theme.mp3");
+      expect(audio.loop).toBe(true);
+      expect(connectMedia).toHaveBeenCalledOnce();
+      expect(pause).not.toHaveBeenCalled();
+
+      manager.stopMusic();
+      expect(manager.musicPlaying).toBe(false);
+      expect(pause).toHaveBeenCalledOnce();
+    } finally {
+      play.mockRestore();
+      pause.mockRestore();
+    }
+  });
+
+  it("loops menu music through the music channel and retries blocked autoplay on interaction", () => {
+    const { manager, music, sfx, musicNode, connectMedia } = fakeAudio();
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play")
+      .mockRejectedValueOnce(new Error("Autoplay blocked"))
+      .mockResolvedValue(undefined);
+    const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+
+    try {
+      manager.startMenuMusic();
+      manager.unlock();
+      expect(play).toHaveBeenCalledTimes(2);
+      expect(play.mock.contexts[0]).toHaveProperty("loop", true);
+      expect(connectMedia).toHaveBeenCalledOnce();
+      expect(connectMedia).toHaveBeenCalledWith(musicNode);
+
+      manager.setChannel("music", 30, false);
+      expect(music.value).toBe(0.3);
+      manager.setChannel("music", 30, true);
+      expect(music.value).toBe(0);
+      expect(sfx.value).toBe(0.8);
+
+      manager.stopMenuMusic();
+      manager.unlock();
+      expect(pause).toHaveBeenCalledOnce();
+      expect(play).toHaveBeenCalledTimes(2);
+    } finally {
+      play.mockRestore();
+      pause.mockRestore();
+    }
   });
 
   it("picks a sound for each match action", () => {

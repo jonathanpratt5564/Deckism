@@ -77,8 +77,8 @@ function GameSettingsPanel() {
             <button
               type="button"
               onClick={() => {
-                if (soundManager.musicPlaying) soundManager.stopMusic();
-                else soundManager.startMusic();
+                if (soundManager.menuMusicPlaying) soundManager.stopMenuMusic();
+                else soundManager.startMenuMusic();
               }}
             >
               PLAY / STOP MUSIC

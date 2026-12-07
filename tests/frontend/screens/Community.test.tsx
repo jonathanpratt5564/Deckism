@@ -6,7 +6,7 @@
 
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { apiFetchMock } = vi.hoisted(() => ({ apiFetchMock: vi.fn() }));
@@ -28,6 +28,27 @@ function response(data: unknown = {}) {
 function renderCommunity() {
   return render(<MemoryRouter><Community /></MemoryRouter>);
 }
+
+function CodeDestination() {
+  return <p>{useLocation().pathname}</p>;
+}
+
+it.each(["match", "replay"])("opens a shared %s from Social Hub", async (type) => {
+  apiFetchMock.mockImplementation(() => response());
+  const user = userEvent.setup();
+  render(
+    <MemoryRouter>
+      <Routes>
+        <Route path="/" element={<Community />} />
+        <Route path="/match-code/:code" element={<CodeDestination />} />
+        <Route path="/replay-code/:code" element={<CodeDestination />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  await user.type(screen.getByLabelText(`View ${type}`), " ABC+123 ");
+  await user.click(screen.getByRole("button", { name: `Open ${type}` }));
+  expect(screen.getByText(`/${type}-code/ABC%2B123`)).toBeInTheDocument();
+});
 
 describe("Community friends", () => {
   beforeEach(() => apiFetchMock.mockReset());

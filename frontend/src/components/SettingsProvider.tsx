@@ -12,7 +12,10 @@ import { soundManager } from "../lib/sound";
 
 const SAVE_DELAY_MS = 400;
 
-function SettingsProvider({ children }: { children: ReactNode }) {
+function SettingsProvider({ children, playMenuMusic = false }: {
+  children: ReactNode;
+  playMenuMusic?: boolean;
+}) {
   const [settings, setSettings] = useState<GameSettings>(DEFAULT_GAME_SETTINGS);
   const [loaded, setLoaded] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -40,6 +43,12 @@ function SettingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     soundManager.applySettings(settings);
   }, [settings]);
+
+  useEffect(() => {
+    if (!loaded || !playMenuMusic) return;
+    soundManager.startMenuMusic();
+    return () => soundManager.stopMenuMusic();
+  }, [loaded, playMenuMusic]);
 
   // Browsers block audio until the first click or key press.
   useEffect(() => {

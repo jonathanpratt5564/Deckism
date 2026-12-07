@@ -50,6 +50,8 @@ function App() {
   const location = useLocation();
   const navigate = useNavigate();
   const passwordCheckKey = "deckism-password-check-in-progress";
+  const inMenus = !loading && !!session &&
+    !/^\/(match|matches|replay|reset-password)(\/|$)/.test(location.pathname);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -100,7 +102,7 @@ function App() {
     return <Login />;
   }
   return (
-    <SettingsProvider key={session.user.id}>
+    <SettingsProvider key={session.user.id} playMenuMusic={inMenus}>
     <Routes>
       <Route path="/" element={<Home onLogout={() => signOut()} />} />
       <Route path="/lobbies" element={<Lobbies />} />

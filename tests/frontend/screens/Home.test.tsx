@@ -6,12 +6,23 @@
 
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "../../../frontend/src/screens/Home";
 import { DEFAULT_GAME_SETTINGS, SettingsContext } from "../../../frontend/src/lib/gameSettings";
 
 vi.mock("../../../frontend/src/lib/points", () => ({ fetchPointsBalance: vi.fn(async () => 100) }));
+vi.mock("../../../frontend/src/lib/api", () => ({
+  apiFetch: vi.fn(async (path: string) => ({
+    json: async () => path === "/game-deck" ? { selectedDeckId: null } : {},
+  })),
+  cardImageUrl: vi.fn(),
+}));
+
+function LobbyPreview() {
+  const { hash, state } = useLocation();
+  return <p>{state?.autoQueue ? "Quick queue" : "Lobby mode"} {hash.slice(1)}</p>;
+}
 
 function renderHome({ tutorialSeen, loaded = true }: { tutorialSeen: boolean; loaded?: boolean }) {
   const updateSettings = vi.fn();
@@ -21,6 +32,7 @@ function renderHome({ tutorialSeen, loaded = true }: { tutorialSeen: boolean; lo
         <Routes>
           <Route path="/" element={<Home onLogout={() => {}} />} />
           <Route path="/tutorial" element={<p>Tutorial page</p>} />
+          <Route path="/lobbies" element={<LobbyPreview />} />
         </Routes>
       </MemoryRouter>
     </SettingsContext.Provider>,
@@ -54,5 +66,23 @@ describe("tutorial on Home", () => {
   it("waits for saved settings before offering", () => {
     renderHome({ tutorialSeen: false, loaded: false });
     expect(screen.queryByRole("dialog", { name: "New to Deckism?" })).not.toBeInTheDocument();
+  });
+});
+
+describe("illustrated menu", () => {
+  it("previews each destination's art on hover and keyboard focus", async () => {
+    const { user } = renderHome({ tutorialSeen: true });
+    expect(screen.getByRole("heading", { name: "Quick Play" })).toBeInTheDocument();
+    await user.hover(screen.getByRole("button", { name: "LEADERBOARD" }));
+    expect(screen.getByRole("heading", { name: "LEADERBOARD" })).toBeInTheDocument();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "PLAY" })).toHaveFocus();
+    expect(screen.getByRole("heading", { name: "Quick Play" })).toBeInTheDocument();
+  });
+
+  it.each(["ranked", "casual"])("opens the lobby with a %s quick queue request", async (mode) => {
+    const { user } = renderHome({ tutorialSeen: true });
+    await user.click(screen.getByRole("button", { name: new RegExp(`^${mode}$`, "i") }));
+    expect(screen.getByText(`Quick queue ${mode}`)).toBeInTheDocument();
   });
 });

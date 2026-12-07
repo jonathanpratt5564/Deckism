@@ -1,5 +1,4 @@
-// Deckism's sound system. Everything is generated with the Web Audio API,
-// so there are no audio files to host and no copyright to worry about.
+// Deckism's sound system mixes recorded music and synthesized effects.
 //
 //   sound effects -> sfx gain ---\
 //                                  > speakers
@@ -9,6 +8,8 @@
 // sound effects and the other way round.
 import type { MatchAction } from "../../../shared/src/match";
 import type { GameSettings } from "./gameSettings";
+import menuThemeUrl from "../assets/audio/menu-theme.mp3";
+import matchThemeUrl from "../assets/audio/match-theme.mp3";
 
 export type SoundChannel = "music" | "sfx";
 export type SfxName =
@@ -42,14 +43,8 @@ const SFX: Record<SfxName, { wave: OscillatorType; notes: [number, number, numbe
   defeat: { wave: "triangle", notes: [[392, 0, 0.2], [330, 0.2, 0.2], [262, 0.4, 0.5]] },
 };
 
-// A slow, quiet four-chord loop (A minor, F, C, G) for background music.
-const MUSIC_CHORDS = [
-  [220, 262, 330],
-  [175, 220, 262],
-  [131, 196, 262],
-  [196, 247, 294],
-];
-const BAR_SECONDS = 2.4;
+const MUSIC_TRACKS = { menu: menuThemeUrl, match: matchThemeUrl };
+type MusicTrack = keyof typeof MUSIC_TRACKS;
 
 export class SoundManager {
   private context: AudioContext | null = null;
@@ -58,8 +53,8 @@ export class SoundManager {
     music: { volume: 60, muted: false },
     sfx: { volume: 80, muted: false },
   };
-  private musicTimer: ReturnType<typeof setInterval> | null = null;
-  private musicBar = 0;
+  private musicAudio: HTMLAudioElement | null = null;
+  private musicTrack: MusicTrack | null = null;
   private readonly createContext: ContextFactory;
 
   constructor(createContext: ContextFactory = browserContext) {
@@ -89,6 +84,7 @@ export class SoundManager {
   unlock() {
     const context = this.ensureContext();
     if (context?.state === "suspended") void context.resume().catch(() => {});
+    this.playMusic();
   }
 
   playSfx(name: SfxName) {
@@ -102,36 +98,58 @@ export class SoundManager {
   }
 
   get musicPlaying() {
-    return this.musicTimer !== null;
+    return this.musicTrack === "match";
   }
 
   startMusic() {
-    if (this.musicTimer) return;
-    const context = this.ensureContext();
-    if (!context) return;
-    this.musicBar = 0;
-    this.playBar();
-    this.musicTimer = setInterval(() => this.playBar(), BAR_SECONDS * 1000);
+    this.startTrack("match");
   }
 
   stopMusic() {
-    if (this.musicTimer) clearInterval(this.musicTimer);
-    this.musicTimer = null;
+    this.stopTrack("match");
   }
 
-  private playBar() {
-    const context = this.context;
-    if (!context || !this.gains) return;
-    const chord = MUSIC_CHORDS[this.musicBar % MUSIC_CHORDS.length];
-    this.musicBar += 1;
-    const start = context.currentTime + 0.05;
-    // A soft pad holding the chord, plus a gentle arpeggio on top.
-    for (const frequency of chord) {
-      this.tone(context, this.gains.music, "sine", frequency, start, BAR_SECONDS, 0.08);
+  get menuMusicPlaying() {
+    return this.musicTrack === "menu";
+  }
+
+  startMenuMusic() {
+    this.startTrack("menu");
+  }
+
+  stopMenuMusic() {
+    this.stopTrack("menu");
+  }
+
+  private startTrack(track: MusicTrack) {
+    if (!this.musicAudio) {
+      const context = this.ensureContext();
+      if (!context || !this.gains) return;
+      const audio = new Audio();
+      audio.loop = true;
+      context.createMediaElementSource(audio).connect(this.gains.music);
+      this.musicAudio = audio;
     }
-    chord.forEach((frequency, index) => {
-      this.tone(context, this.gains!.music, "triangle", frequency * 2, start + index * 0.6, 0.5, 0.06);
-    });
+
+    const url = MUSIC_TRACKS[track];
+    if (this.musicAudio.getAttribute("src") !== url) {
+      this.musicAudio.src = url;
+    }
+    this.musicTrack = track;
+    this.playMusic();
+  }
+
+  private stopTrack(track: MusicTrack) {
+    if (this.musicTrack !== track || !this.musicAudio) return;
+    this.musicTrack = null;
+    this.musicAudio.pause();
+    if (track === "match") this.musicAudio.currentTime = 0;
+  }
+
+  private playMusic() {
+    if (!this.musicTrack || !this.musicAudio?.paused) return;
+    // If autoplay is blocked, unlock() retries on the next user interaction.
+    void this.musicAudio.play().catch(() => {});
   }
 
   private tone(

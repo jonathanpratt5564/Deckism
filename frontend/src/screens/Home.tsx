@@ -1,63 +1,54 @@
-import { useState , useEffect, type CSSProperties } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { fetchPointsBalance } from "../lib/points";
+﻿import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { cardsById } from "../../../shared/src/cards/index";
+import { getPlayableDeckErrors, type SavedDeck } from "../../../shared/src/savedDeck";
+import { jjkBlueSukunaStarterDeck } from "../../../shared/src/starterDecks/jjkBlueSukunaStarterDeck";
+import { apiFetch, cardImageUrl } from "../lib/api";
 import { useGameSettings } from "../lib/gameSettings";
+import type { MatchHistoryItem } from "../lib/matchSummary";
+import { fetchPointsBalance } from "../lib/points";
 import TutorialOffer from "../components/TutorialOffer";
-import "./Home.css"
+import "./Home.css";
 
-type MenuItem = { label: string; path: string };
+const menuGroups = [
+    [{ label: "PLAY", path: "/lobbies", art: "play" }],
+    [
+        { label: "DECKS", path: "/decks", art: "decks" },
+        { label: "CARDS", path: "/cards", art: "cards" },
+        { label: "STORE", path: "/store", art: "store" },
+    ],
+    [
+        { label: "SOCIAL HUB", path: "/community", art: "community" },
+        { label: "LEADERBOARD", path: "/leaderboard", art: "leaderboard" },
+        { label: "PROFILE", path: "/account", art: "profile" },
+    ],
+    [
+        { label: "TUTORIAL", path: "/tutorial", art: "tutorial" },
+        { label: "SETTINGS", path: "/settings", art: "settings" },
+        { label: "LOG OUT", path: "/logout", art: "logout" },
+    ],
+] as const;
 
-// The menu is grouped by what the player is doing; the stage names the item
-// under the pointer or keyboard focus.
-const menuGroups: { id: string; label: string; items: MenuItem[] }[] = [
-    {
-        id: "play",
-        label: "Play",
-        items: [{ label: "PLAY", path: "/lobbies" }],
-    },
-    {
-        id: "collection",
-        label: "Collection",
-        items: [
-            { label: "DECKS", path: "/decks" },
-            { label: "CARDS", path: "/cards" },
-            { label: "STORE", path: "/store" },
-        ],
-    },
-    {
-        id: "social",
-        label: "Players",
-        items: [
-            { label: "COMMUNITY", path: "/community" },
-            { label: "LEADERBOARD", path: "/leaderboard" },
-            { label: "PROFILE", path: "/account" },
-        ],
-    },
-    {
-        id: "system",
-        label: "Help and account",
-        items: [
-            { label: "TUTORIAL", path: "/tutorial" },
-            { label: "SETTINGS", path: "/settings" },
-            { label: "LOG OUT", path: "/logout" },
-        ],
-    },
-];
-const menuItems = menuGroups.flatMap((group) => group.items);
+const playItem = menuGroups[0][0];
+type MenuItem = typeof menuGroups[number][number];
 
-function Home({ onLogout } : {onLogout: () => void}) {
+type HomeProfile = {
+    username: string;
+    avatar?: { image_url: string } | null;
+    rank?: { name: string | null } | null;
+};
+
+function Home({ onLogout }: { onLogout: () => void }) {
     const navigate = useNavigate();
     const [showSplash, setShowSplash] = useState(
         () => sessionStorage.getItem("deckism-splash-seen") !== "true",
     );
-    const [activePath, setActivePath] = useState(menuItems[0].path);
+    const [activeItem, setActiveItem] = useState<MenuItem>(playItem);
     const [pointsBalance, setPointsBalance] = useState<number | null>(null);
-    const [matchCode, setMatchCode] = useState("");
-    const [replayCode, setReplayCode] = useState("");
-    const activeMenuItem = menuItems.find((item) => item.path === activePath) ?? menuItems[0];
+    const [profile, setProfile] = useState<HomeProfile | null>(null);
+    const [selectedDeck, setSelectedDeck] = useState<SavedDeck | typeof jjkBlueSukunaStarterDeck | null>(null);
+    const [recentMatches, setRecentMatches] = useState<MatchHistoryItem[] | null>(null);
     const { settings, loaded, updateSettings } = useGameSettings();
-    // Offer the tutorial until the player has skipped or finished it once.
-    const offerTutorial = loaded && !settings.tutorialSeen;
 
     useEffect(() => {
         if (!showSplash) return;
@@ -67,12 +58,45 @@ function Home({ onLogout } : {onLogout: () => void}) {
     }, [showSplash]);
 
     useEffect(() => {
-        let current = true;
+        const controller = new AbortController();
+        const { signal } = controller;
+        function report(error: unknown) {
+            if (!signal.aborted) console.error("Could not load main menu data:", error);
+        }
+
         fetchPointsBalance()
-            .then((balance) => { if (current) setPointsBalance(balance); })
-            .catch((error: unknown) => console.error("Could not load points balance:", error));
-        return () => { current = false; };
+            .then((balance) => { if (!signal.aborted) setPointsBalance(balance); })
+            .catch(report);
+        apiFetch("/profile", { signal })
+            .then((response) => response.json())
+            .then((data: HomeProfile) => { if (!signal.aborted) setProfile(data); })
+            .catch(report);
+        apiFetch("/profile/match-history?limit=5", { signal })
+            .then((response) => response.json())
+            .then((data: { matches?: MatchHistoryItem[] }) => {
+                if (!signal.aborted) setRecentMatches(data.matches ?? []);
+            })
+            .catch(report);
+        apiFetch("/game-deck", { signal })
+            .then((response) => response.json())
+            .then(async ({ selectedDeckId }: { selectedDeckId: string | null }) => {
+                if (signal.aborted || !selectedDeckId) return;
+                if (selectedDeckId === jjkBlueSukunaStarterDeck.id) {
+                    setSelectedDeck(jjkBlueSukunaStarterDeck);
+                    return;
+                }
+                const response = await apiFetch("/decks", { signal });
+                const { decks }: { decks: SavedDeck[] } = await response.json();
+                if (!signal.aborted) {
+                    const deck = decks.find((item) => item.id === selectedDeckId && !item.isArchived);
+                    setSelectedDeck(deck && getPlayableDeckErrors(deck).length === 0 ? deck : null);
+                }
+            })
+            .catch(report);
+
+        return () => controller.abort();
     }, []);
+
     if (showSplash) {
         return (
             <div className="splash">
@@ -82,7 +106,7 @@ function Home({ onLogout } : {onLogout: () => void}) {
     }
 
     function openItem(item: MenuItem) {
-        if (item.label === "LOG OUT") {
+        if (item.art === "logout") {
             sessionStorage.removeItem("deckism-splash-seen");
             onLogout();
             return;
@@ -90,66 +114,99 @@ function Home({ onLogout } : {onLogout: () => void}) {
         navigate(item.path);
     }
 
+    const deckCoverId = selectedDeck?.cards.find(({ cardId }) => cardsById[cardId]?.imageUrl)?.cardId;
+
     return (
-        <div className="home">
-            {offerTutorial && (
-	                <TutorialOffer
-	                    onStart={() => navigate("/tutorial")}
-	                    onSkip={() => updateSettings({ tutorialSeen: true })}
-	                />
-	            )}
-            <header className="home-top">
-                <h1 className="home-wordmark">DECKISM</h1>
-            </header>
-
-            <nav className="home-menu" aria-label="Main menu">
-                {menuGroups.map((group) => (
-                    <div key={group.id} className={`home-group home-group-${group.id}`}>
-                        {group.id !== "play" && <h2 className="home-group-label">{group.label}</h2>}
-                        <ul>
-                            {group.items.map((item) => (
-                                <li key={item.path}>
-                                    <button
-                                        type="button"
-                                        className={"nav-button" + (item.path === activePath ? " active" : "")}
-                                        onMouseEnter={() => setActivePath(item.path)}
-                                        onFocus={() => setActivePath(item.path)}
-                                        onClick={() => openItem(item)}
-                                    >
-                                        {item.label === "STORE" ? (
-                                            <span className="store-button-content">
-                                                <span>{item.label}</span>
-                                                <span className="points-amount" aria-label={`${pointsBalance ?? "Loading"} schmeckles`}>
-                                                    <span className="points-coin" aria-hidden="true">S</span>
-                                                    {pointsBalance?.toLocaleString() ?? "—"}
+        <main className="home">
+            {loaded && !settings.tutorialSeen && (
+                <TutorialOffer
+                    onStart={() => navigate("/tutorial")}
+                    onSkip={() => updateSettings({ tutorialSeen: true })}
+                />
+            )}
+            <div className="home-shell">
+                <div className="home-sidebar">
+                    <h1 className="home-wordmark">DECKISM</h1>
+                    <nav className="home-menu" aria-label="Main menu">
+                        {menuGroups.map((group) => (
+                            <ul className="home-menu-group" key={group[0].art}>
+                                {group.map((item) => (
+                                    <li key={item.art}>
+                                        <button
+                                            type="button"
+                                            className="home-nav-button"
+                                            data-art={item.art}
+                                            data-highlighted={item.art === activeItem.art}
+                                            onMouseEnter={() => setActiveItem(item)}
+                                            onFocus={() => setActiveItem(item)}
+                                            onClick={() => openItem(item)}
+                                        >
+                                            <span>{item.label}</span>
+                                            {item.art === "store" && pointsBalance !== null && (
+                                                <span className="home-points" aria-label={`${pointsBalance} schmeckles`}>
+                                                    {pointsBalance.toLocaleString()}
                                                 </span>
-                                            </span>
-                                        ) : item.label}
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
+                                            )}
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        ))}
+                    </nav>
+                </div>
+
+                <div className="home-main">
+                    <section className="home-stage" aria-label="Featured menu art">
+                        <div key={activeItem.art} className="home-stage-art" data-art={activeItem.art} aria-hidden="true" />
+                        <header className="home-account-bar">
+                            <button type="button" className="home-account-chip" onClick={() => navigate("/account")}>
+                                {profile?.avatar?.image_url && <img src={profile.avatar.image_url} alt="" />}
+                                <span>{profile?.username || "Profile"}{profile?.rank?.name && <small>{profile.rank.name}</small>}</span>
+                            </button>
+                        </header>
+                        <div className="home-stage-content">
+                            <h2 key={activeItem.art}>{activeItem.art === "play" ? "Quick Play" : activeItem.label}</h2>
+                            <div className="home-modes" aria-label="Matchmaking modes">
+                                <button type="button" className="home-mode" data-art="ranked" onClick={() => navigate("/lobbies#ranked", { state: { autoQueue: true } })}>
+                                    <span>Ranked</span><span aria-hidden="true">›</span>
+                                </button>
+                                <button type="button" className="home-mode" data-art="casual" onClick={() => navigate("/lobbies#casual", { state: { autoQueue: true } })}>
+                                    <span>Casual</span><span aria-hidden="true">›</span>
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <div className="home-summary">
+                        <button type="button" className="home-deck" data-art="decks" onClick={() => navigate("/lobbies")}>
+                            {deckCoverId && <img src={cardImageUrl(deckCoverId)} alt="" />}
+                            <span><small>Gameplay deck</small><strong>{selectedDeck?.name ?? "Choose a deck"}</strong></span>
+                            <span className="home-summary-arrow" aria-hidden="true">›</span>
+                        </button>
+                        <section className="home-recent" aria-labelledby="home-recent-title">
+                            <h2 id="home-recent-title">Recent matches</h2>
+                            {recentMatches?.length ? (
+                                <ul>
+                                    {recentMatches.map((match) => (
+                                        <li key={match.id}>
+                                            <button
+                                                type="button"
+                                                title={`${match.result} vs ${match.opponent.username}`}
+                                                aria-label={`Match summary: ${match.result} vs ${match.opponent.username}`}
+                                                onClick={() => navigate(`/matches/${match.id}`)}
+                                            >
+                                                {match.opponent.avatarUrl && <img src={match.opponent.avatarUrl} alt="" />}
+                                                <span data-result={match.result}>{match.result.charAt(0).toUpperCase()}</span>
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : <button type="button" className="home-history-link" onClick={() => navigate("/account")}>Match history <span aria-hidden="true">›</span></button>}
+                        </section>
                     </div>
-                ))}
-            </nav>
-
-            <div className="stage" aria-hidden="true">
-                <span
-                    className="stage-label"
-                    key={activeMenuItem.path}
-                    style={{ "--chars": activeMenuItem.label.length } as CSSProperties}
-                >{activeMenuItem.label}</span>
+                </div>
             </div>
-
-            <section className="home-codes" aria-label="Open a shared match">
-                <form className="share-code-entry" onSubmit={(event) => { event.preventDefault(); if (matchCode.trim()) navigate(`/match-code/${encodeURIComponent(matchCode.trim())}`); }}>
-                    <label htmlFor="view-match-code">View match</label><input id="view-match-code" value={matchCode} onChange={(event) => setMatchCode(event.target.value)} placeholder="Paste match code" /><button type="submit">Open</button>
-                </form>
-                <form className="share-code-entry" onSubmit={(event) => { event.preventDefault(); if (replayCode.trim()) navigate(`/replay-code/${encodeURIComponent(replayCode.trim())}`); }}>
-                    <label htmlFor="view-replay-code">View replay</label><input id="view-replay-code" value={replayCode} onChange={(event) => setReplayCode(event.target.value)} placeholder="Paste replay code" /><button type="submit">Open</button>
-                </form>
-            </section>
-        </div>
+        </main>
     );
 }
 

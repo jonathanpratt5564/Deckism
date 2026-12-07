@@ -46,7 +46,7 @@ function Store() {
 
   return (
     <main className="store-screen">
-      <h1>COSMETIC SHOP</h1>
+      <h1>STORE</h1>
       <div className="store-topbar">
         <div className="store-points" aria-label={`Current schmeckles balance: ${pointsBalance ?? "loading"}`}>
           <span className="points-coin" aria-hidden="true">S</span>

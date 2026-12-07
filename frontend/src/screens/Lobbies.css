@@ -62,6 +62,10 @@
   color: #fff;
 }
 
+.queue-button[data-preferred="true"] {
+  border-color: var(--red);
+}
+
 .queue-button.practice {
   grid-column: 1 / -1;
   background: transparent;
