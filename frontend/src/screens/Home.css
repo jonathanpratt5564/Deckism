@@ -207,6 +207,38 @@
   background: var(--menu-art) var(--menu-crop, center) / cover no-repeat;
 }
 
+.home-stage-art:is([data-art="store"], [data-art="tutorial"]) {
+  container-type: size;
+  background: #000;
+  --panel-width: 72;
+}
+
+.home-stage-art[data-art="tutorial"] {
+  --panel-width: 96;
+}
+
+.home-stage-art:is([data-art="store"], [data-art="tutorial"])::before,
+.home-stage-art:is([data-art="store"], [data-art="tutorial"])::after {
+  --art-height: min(100cqh, 115cqw);
+  --panel-half: calc(var(--art-height) * var(--panel-width) / 200);
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 calc(50% - var(--panel-half));
+  width: 100%;
+  background: var(--menu-art) right center / auto var(--art-height) no-repeat;
+}
+
+.home-stage-art:is([data-art="store"], [data-art="tutorial"])::before {
+  inset: 0 calc(50% - var(--panel-half)) 0 auto;
+  mask-image: linear-gradient(to left, transparent, #000 4cqh);
+}
+
+.home-stage-art:is([data-art="store"], [data-art="tutorial"])::after {
+  transform: scaleX(-1);
+  clip-path: inset(0 calc(2 * var(--panel-half) - 4cqh) 0 0);
+  mask-image: linear-gradient(to left, transparent calc(2 * var(--panel-half) - 4cqh), #000 calc(2 * var(--panel-half)));
+}
+
 .home-stage::before,
 .home-stage::after {
   content: "";
