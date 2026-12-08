@@ -30,6 +30,7 @@ import { matchIdFromCode } from "./lib/matchShare";
 import ResetPassword from "./screens/ResetPassword";
 import Tutorial from "./screens/Tutorial";
 import SettingsProvider from "./components/SettingsProvider";
+import ScreenBackdrop from "./components/ScreenBackdrop";
 
 function SharedMatchRedirect() {
   const { code = "" } = useParams();
@@ -103,6 +104,7 @@ function App() {
   }
   return (
     <SettingsProvider key={session.user.id} playMenuMusic={inMenus}>
+    <ScreenBackdrop />
     <Routes>
       <Route path="/" element={<Home onLogout={() => signOut()} />} />
       <Route path="/lobbies" element={<Lobbies />} />

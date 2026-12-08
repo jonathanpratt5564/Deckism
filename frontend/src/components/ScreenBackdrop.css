@@ -1,0 +1,110 @@
+/* =====================================================================
+   Screen backdrop: the menu panel the player picked on Home, faded in
+   behind the top-right of every other menu screen, plus the Home stage's
+   wine glow and a manga screentone that fills the lower page.
+   ===================================================================== */
+
+#root {
+  position: relative;
+  isolation: isolate;
+}
+
+.screen-backdrop {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Glow and screentone stay put while the page scrolls. */
+.screen-backdrop::before,
+.screen-backdrop::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+}
+
+.screen-backdrop::before {
+  background:
+    radial-gradient(ellipse 75% 60% at 82% 0%, #2b141c 0%, transparent 72%),
+    radial-gradient(ellipse 55% 45% at 0% 100%, #1f0f15 0%, transparent 70%);
+}
+
+/* Screentone: halftone dots that thicken toward the bottom-left corner. */
+.screen-backdrop::after {
+  background: radial-gradient(circle, #ffffff17 0 1px, transparent 1.6px) 0 0 / 7px 7px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 65% at 0% 100%, #000 0%, transparent 100%);
+  mask-image: radial-gradient(ellipse 70% 65% at 0% 100%, #000 0%, transparent 100%);
+}
+
+.screen-backdrop-art {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: min(66vw, 70rem);
+  height: min(74vh, 44rem);
+  background: var(--menu-art) var(--menu-crop, center 25%) / cover no-repeat;
+  --art-opacity: 0.36;
+  opacity: var(--art-opacity);
+  filter: grayscale(0.15) contrast(1.05);
+  -webkit-mask-image:
+    linear-gradient(90deg, transparent 0%, #000 48%),
+    linear-gradient(180deg, #000 30%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(90deg, transparent 0%, #000 48%),
+    linear-gradient(180deg, #000 30%, transparent 100%);
+  mask-composite: intersect;
+  animation: screen-art-in 420ms var(--ease) both;
+}
+
+/* The Home stage's red slash, cutting across the panel's fade. */
+.screen-backdrop-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(118deg, transparent 0 34%, #ff1535 34% 34.6%, transparent 34.6% 37%, #ff153566 37% 37.3%, transparent 37.3%);
+  mix-blend-mode: screen;
+}
+
+@keyframes screen-art-in {
+  from { opacity: 0; transform: translateX(2rem); }
+  to { opacity: var(--art-opacity); transform: none; }
+}
+
+.screen-backdrop-art[data-art="play"] { --menu-art: url("../assets/menu/play.webp"); --menu-crop: center 40%; }
+.screen-backdrop-art[data-art="ranked"] { --menu-art: url("../assets/menu/play-color.webp"); --menu-crop: center 30%; }
+.screen-backdrop-art[data-art="decks"] { --menu-art: url("../assets/menu/decks.webp"); --menu-crop: 66% 30%; }
+.screen-backdrop-art[data-art="cards"] { --menu-art: url("../assets/menu/cards.webp"); --menu-crop: center 20%; --art-opacity: 0.24; }
+.screen-backdrop-art[data-art="store"] { --menu-art: url("../assets/menu/store.webp"); --menu-crop: center 30%; --art-opacity: 0.26; }
+.screen-backdrop-art[data-art="community"] { --menu-art: url("../assets/menu/community.webp"); --menu-crop: center 30%; }
+.screen-backdrop-art[data-art="leaderboard"] { --menu-art: url("../assets/menu/leaderboard-wide.png"); --menu-crop: 63% 24%; }
+.screen-backdrop-art[data-art="profile"] { --menu-art: url("../assets/menu/profile.webp"); --menu-crop: center 35%; }
+.screen-backdrop-art[data-art="tutorial"] { --menu-art: url("../assets/menu/tutorial.webp"); --menu-crop: center 15%; }
+.screen-backdrop-art[data-art="settings"] { --menu-art: url("../assets/menu/settings.webp"); --menu-crop: center 12%; }
+
+/* Screens that painted their own flat background let the backdrop through. */
+#root :is(.account-screen, .ranked-leaderboard-screen, .lobbies, .settings-screen, .tutorial-page) {
+  background: transparent;
+}
+
+/* Page titles share the Home stage's slanted title. */
+#root :is(.decks-screen > h1, .cards-screen > h1, .store-screen > h1, .gacha-header h1, .lobby-title, .settings-heading h1, .ranked-leaderboard-heading h1) {
+  font: italic 700 clamp(2.25rem, 4.8vw, 3.75rem)/0.95 var(--font-display);
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+  text-shadow: 0 4px 18px #000, 3px 2px #8b1830;
+}
+
+@media (max-width: 700px) {
+  .screen-backdrop-art {
+    width: 100%;
+    height: 22rem;
+    --art-opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-backdrop-art { animation: none; }
+}
