@@ -13,6 +13,8 @@
 .ranked-leaderboard-heading {
   display: flex;
   align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
   margin-bottom: 1.5rem;
 }
 
@@ -132,7 +134,13 @@
 .ranked-viewer div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .ranked-viewer span { padding: 0.3rem 0.6rem; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--bg-2); color: var(--text-2); font-size: var(--fs-sm); }
 .ranked-viewer .current { border-color: var(--red); color: var(--text-1); }
-.ranked-show-more { display: flex; margin: 1rem auto 0; }
+.ranked-leaderboard-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
 
 @media (max-width: 560px) {
   .ranked-leaderboard-table th,

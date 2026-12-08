@@ -28,15 +28,15 @@
 }
 
 /* Manga panels and anime stills used throughout the menu. */
-.home [data-art="play"] { --menu-art: url("../assets/menu/play.webp"); --menu-crop: center 44%; }
+.home [data-art="play"] { --menu-art: url("../assets/menu/play.webp"); --menu-crop: center 30%; }
 .home [data-art="decks"] { --menu-art: url("../assets/menu/decks.webp"); --menu-crop: 66% center; }
 .home [data-art="cards"] { --menu-art: url("../assets/menu/cards.webp"); --menu-crop: center 23%; }
-.home [data-art="store"] { --menu-art: url("../assets/menu/store.webp"); --menu-crop: center 72%; }
+.home [data-art="store"] { --menu-art: url("../assets/menu/store-wide.png"); --menu-crop: right center; }
 .home [data-art="community"] { --menu-art: url("../assets/menu/community.webp"); }
 .home [data-art="leaderboard"] { --menu-art: url("../assets/menu/leaderboard-wide.png"); --menu-crop: 63% 24%; }
 .home [data-art="profile"] { --menu-art: url("../assets/menu/profile.webp"); --menu-crop: center 38%; }
-.home [data-art="tutorial"] { --menu-art: url("../assets/menu/tutorial.webp"); --menu-crop: center 36%; }
-.home [data-art="settings"] { --menu-art: url("../assets/menu/settings.webp"); --menu-crop: center 37%; }
+.home [data-art="tutorial"] { --menu-art: url("../assets/menu/tutorial-wide.png"); --menu-crop: right top; }
+.home [data-art="settings"] { --menu-art: url("../assets/menu/settings-wide.png"); --menu-crop: right top; }
 .home [data-art="logout"] { --menu-art: url("../assets/menu/logout.webp"); --menu-crop: center 64%; }
 .home [data-art="ranked"] { --menu-art: url("../assets/menu/play-color.webp"); --menu-crop: center 34%; }
 .home [data-art="casual"] { --menu-art: url("../assets/menu/ocean.webp"); --menu-crop: center 44%; }
@@ -200,42 +200,12 @@
   animation: home-art-in 180ms ease-out both;
 }
 
-.home-stage-art::before,
-.home-stage-art::after {
+.home-stage-art::before {
   content: "";
   position: absolute;
-}
-
-/* Wide panels fill the stage. */
-.home-stage-art::before {
   inset: 0;
   background: var(--menu-art) var(--menu-crop, center) / cover no-repeat;
 }
-
-/* Tall or square panels would lose heads and get blown up as a cover crop.
-   Show them whole, docked right at full stage height, over a blurred,
-   darkened copy of the same panel that fills the rest of the stage. */
-.home-stage-art:is([data-art="cards"], [data-art="store"], [data-art="tutorial"], [data-art="settings"])::before {
-  inset: -3rem;
-  background-position: center;
-  filter: blur(26px) brightness(0.42) saturate(0.85);
-}
-
-.home-stage-art:is([data-art="cards"], [data-art="store"], [data-art="tutorial"], [data-art="settings"])::after {
-  top: 0;
-  right: 0;
-  height: 100%;
-  max-width: 100%;
-  aspect-ratio: var(--art-ratio);
-  background: var(--menu-art) center / cover no-repeat;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%);
-  mask-image: linear-gradient(90deg, transparent, #000 18%);
-}
-
-.home-stage-art[data-art="cards"] { --art-ratio: 1; }
-.home-stage-art[data-art="store"] { --art-ratio: 477 / 643; }
-.home-stage-art[data-art="tutorial"] { --art-ratio: 749 / 857; }
-.home-stage-art[data-art="settings"] { --art-ratio: 961 / 850; }
 
 .home-stage::before,
 .home-stage::after {

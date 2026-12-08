@@ -21,13 +21,21 @@ function Leaderboard() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [initialCount, setInitialCount] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [pageError, setPageError] = useState("");
 
   useEffect(() => {
     let isCurrent = true;
     apiFetch(`/leaderboard/ranked?offset=0&limit=${LEADERBOARD_PAGE_SIZE}`)
       .then((response) => response.json() as Promise<{ players?: RankedPlayer[]; total?: number; viewer?: (RankedPlayer & { nearby: RankedPlayer[] }) | null }>)
       .then((result) => {
-        if (isCurrent) { setPlayers(result.players ?? []); setTotal(result.total ?? 0); setViewer(result.viewer ?? null); }
+        if (isCurrent) {
+          setPlayers(result.players ?? []);
+          setInitialCount(result.players?.length ?? 0);
+          setTotal(result.total ?? 0);
+          setViewer(result.viewer ?? null);
+        }
       })
       .catch((loadError: unknown) => {
         if (isCurrent) {
@@ -41,12 +49,18 @@ function Leaderboard() {
   }, []);
 
   async function showMore() {
+    setLoadingMore(true);
+    setPageError("");
     try {
       const response = await apiFetch(`/leaderboard/ranked?offset=${players.length}&limit=${LEADERBOARD_PAGE_SIZE}`);
       const result = await response.json() as { players?: RankedPlayer[]; total?: number };
       setPlayers((current) => [...current, ...(result.players ?? [])]);
       setTotal(result.total ?? total);
-    } catch (loadError) { setError(loadError instanceof Error ? loadError.message : "Could not load more players."); }
+    } catch (loadError) {
+      setPageError(loadError instanceof Error ? loadError.message : "Could not load more players.");
+    } finally {
+      setLoadingMore(false);
+    }
   }
 
   return (
@@ -101,7 +115,20 @@ function Leaderboard() {
             <div>{viewer.nearby.map((player) => <span key={player.id} className={player.id === viewer.id ? "current" : ""}>#{player.place} {player.username} · {player.rankedPoints.toLocaleString()} RP</span>)}</div>
           </section>
         )}
-        {!loading && !error && players.length < total && <button className="ranked-show-more" type="button" onClick={() => void showMore()}>SHOW MORE</button>}
+        {pageError && <p className="ranked-leaderboard-state error" role="alert">{pageError}</p>}
+        {!loading && !error && (players.length < total || players.length > initialCount) && (
+          <div className="ranked-leaderboard-pagination">
+            {players.length < total && (
+              <button type="button" disabled={loadingMore} onClick={() => void showMore()}>SHOW MORE</button>
+            )}
+            {players.length > initialCount && (
+              <button type="button" disabled={loadingMore} onClick={() => {
+                setPlayers((current) => current.slice(0, initialCount));
+                setPageError("");
+              }}>SHOW LESS</button>
+            )}
+          </div>
+        )}
       </section>
     </main>
   );

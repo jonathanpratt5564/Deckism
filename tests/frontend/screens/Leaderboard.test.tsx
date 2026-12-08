@@ -39,14 +39,19 @@ describe("ranked leaderboard", () => {
     expect(screen.getByText("#2 Above · 1,210 RP")).toBeInTheDocument();
   });
 
-  it("loads another page when Show More is clicked", async () => {
-    apiFetchMock.mockResolvedValueOnce({ json: async () => ({ total: 6, viewer: null, players: [{ place: 1, id: "one", username: "One", rankedPoints: 1200, tier: 13, tierName: "Champion", tierImageUrl: "" }] }) })
-      .mockResolvedValueOnce({ json: async () => ({ total: 6, players: [{ place: 6, id: "six", username: "Six", rankedPoints: 1100, tier: 12, tierName: "Obsidian", tierImageUrl: "" }] }) });
+  it("shows less after expanding, including on the final page", async () => {
+    apiFetchMock.mockResolvedValueOnce({ json: async () => ({ total: 2, viewer: null, players: [{ place: 1, id: "one", username: "One", rankedPoints: 1200, tier: 13, tierName: "Champion", tierImageUrl: "" }] }) })
+      .mockResolvedValueOnce({ json: async () => ({ total: 2, players: [{ place: 2, id: "two", username: "Two", rankedPoints: 1100, tier: 12, tierName: "Obsidian", tierImageUrl: "" }] }) });
     const user = userEvent.setup();
     render(<MemoryRouter><Leaderboard /></MemoryRouter>);
     await screen.findByText("One");
+    expect(screen.queryByRole("button", { name: "SHOW LESS" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "SHOW MORE" }));
     await waitFor(() => expect(apiFetchMock).toHaveBeenCalledWith("/leaderboard/ranked?offset=1&limit=5"));
-    expect(await screen.findByText("Six")).toBeInTheDocument();
+    expect(await screen.findByText("Two")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "SHOW MORE" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "SHOW LESS" }));
+    expect(screen.queryByText("Two")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "SHOW MORE" })).toBeInTheDocument();
   });
 });
