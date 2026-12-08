@@ -28,6 +28,7 @@ export function getLegalGameActions(
   const player = game[playerId],
     phaseOwner = playerId === game.firstPlayer ? "FirstPlayer" : "SecondPlayer";
   legal.apDraw =
+    game.gamePhase === `draw${phaseOwner}` &&
     !!game.apDrawAvailable &&
     player.ap.some((card) => card.faceUp && card.active) &&
     player.deck.length > 0;

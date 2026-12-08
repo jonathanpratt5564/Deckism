@@ -45,6 +45,23 @@ export type GameActionResult =
   | { ok: true; gameState: GameState; events: string[] }
   | { ok: false; gameState: GameState; error: string; events: string[] };
 
+function resolveTurnDraw(game: GameState): boolean {
+  if (game.gamePhase !== "drawFirstPlayer" && game.gamePhase !== "drawSecondPlayer") return false;
+  const player = game[game.activePlayer];
+  const handSize = player.hand.length;
+  startTurn(game, player);
+  if (
+    player.hand.length > handSize &&
+    player.ap.some((card) => card.faceUp && card.active) &&
+    player.deck.length > 0
+  ) {
+    game.apDrawAvailable = true;
+  } else {
+    nextPhase(game);
+  }
+  return true;
+}
+
 //Main entry point for a requested game action.
 //The match service passes a cloned state and commits it only when this function returns true.
 export function processGameAction(
@@ -55,8 +72,10 @@ export function processGameAction(
   try {
     if (gameState.gamePhase === "gameOver")
       throw new Error("This game has ended.");
+    delete gameState.effects?.lifeReveals;
     refreshContinuousEffects(gameState);
     if (action?.type === "resolveEffect") {
+      let drawPhaseResolved = false;
       const discardedIds = action.choice?.targetInstanceIds;
       resumeAbilityResolution(gameState, playerId, action.choice);
       if (
@@ -68,18 +87,9 @@ export function processGameAction(
           endTurn(gameState[playerId], gameState, discardedIds);
         }
         nextPhase(gameState);
-        if (
-          gameState.gamePhase === "drawFirstPlayer" ||
-          gameState.gamePhase === "drawSecondPlayer"
-        ) {
-          const drawer = gameState[gameState.activePlayer];
-          const handBefore = drawer.hand.length;
-          startTurn(gameState, drawer);
-          if (drawer.hand.length > handBefore) gameState.apDrawAvailable = true;
-          nextPhase(gameState);
-        }
+        drawPhaseResolved = resolveTurnDraw(gameState);
       }
-      return { ok: true, gameState, events: [] };
+      return { ok: true, gameState, events: drawPhaseResolved ? ["Draw phase resolved."] : [] };
     }
     if (gameState.effects?.pending)
       return {
@@ -239,7 +249,8 @@ export function processGameAction(
   if (action?.type === "apDraw") {
     const player = gameState[playerId];
     const hasActiveAp = player.ap.some((card) => card.faceUp && card.active);
-    if (gameState.activePlayer !== playerId || !gameState.apDrawAvailable)
+    const drawPhase = playerId === gameState.firstPlayer ? "drawFirstPlayer" : "drawSecondPlayer";
+    if (gameState.activePlayer !== playerId || gameState.gamePhase !== drawPhase || !gameState.apDrawAvailable)
       return {
         ok: false,
         gameState,
@@ -509,8 +520,7 @@ export function processGameAction(
 
     try {
       const previousPhase = gameState.gamePhase;
-      let drawPhaseResolved = false;
-      // AP Draw is only offered in the first phase after drawing; leaving it ends the chance.
+      // Passing the draw phase gives up the option to spend AP on an extra card.
       delete gameState.apDrawAvailable;
       if (previousPhase.startsWith("end")) {
         if (gameState[playerId].hand.length > 8) {
@@ -531,23 +541,7 @@ export function processGameAction(
       }
       nextPhase(gameState);
 
-      // Draw phases are automatic: resolve the draw, then enter move or main phase.
-      if (
-        gameState.gamePhase === "drawFirstPlayer" ||
-        gameState.gamePhase === "drawSecondPlayer"
-      ) {
-        const drawer = gameState[gameState.activePlayer];
-        const handBefore = drawer.hand.length;
-        startTurn(gameState, drawer);
-        // Only offer AP Draw if a card was actually drawn (not on the very first turn).
-        drawPhaseResolved = true;
-        const canApDraw =
-          drawer.hand.length > handBefore &&
-          drawer.ap.some((card) => card.faceUp && card.active) &&
-          drawer.deck.length > 0;
-        if (canApDraw) gameState.apDrawAvailable = true;
-        else nextPhase(gameState);
-      }
+      const drawPhaseResolved = resolveTurnDraw(gameState);
 
       return {
         ok: true,

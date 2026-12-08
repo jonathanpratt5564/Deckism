@@ -5,6 +5,8 @@ import { apiFetch } from "../lib/api";
 import GameSettingsPanel from "../components/GameSettingsPanel";
 import "./Settings.css";
 
+const MIN_PASSWORD_LENGTH = 8;
+
 function Settings() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
@@ -97,6 +99,10 @@ function Settings() {
     event.preventDefault();
     setPasswordError("");
     setPasswordStatus("");
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      setPasswordError(`Use at least ${MIN_PASSWORD_LENGTH} characters.`);
+      return;
+    }
     if (newPassword !== confirmPassword) {
       setPasswordError("The passwords do not match.");
       return;
@@ -175,9 +181,9 @@ function Settings() {
           </div>
           <form className="settings-form" onSubmit={updatePassword}>
             <label htmlFor="settings-new-password">NEW PASSWORD</label>
-            <input id="settings-new-password" type="password" autoComplete="new-password" minLength={6} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
+            <input id="settings-new-password" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
             <label htmlFor="settings-confirm-password">CONFIRM NEW PASSWORD</label>
-            <input id="settings-confirm-password" type="password" autoComplete="new-password" minLength={6} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
+            <input id="settings-confirm-password" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
             {passwordError && <p className="settings-message error" role="alert">{passwordError}</p>}
             {passwordStatus && <p className="settings-message success" role="status">{passwordStatus}</p>}
             <button type="submit" disabled={savingPassword || !newPassword || !confirmPassword}>{savingPassword ? "UPDATING..." : "UPDATE PASSWORD"}</button>

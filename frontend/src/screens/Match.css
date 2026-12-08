@@ -1,4 +1,5 @@
 .match {
+  position: relative;
   /* Board palette, mapped onto the app tokens. */
   --m-bg: var(--bg-0);
   --m-surface: var(--bg-1);
@@ -31,6 +32,16 @@
   font-size: 0.8rem;
   border-left: 1px solid var(--m-border);
   border-right: 1px solid var(--m-border);
+}
+
+.match.match-your-turn::after {
+  content: "";
+  position: absolute;
+  z-index: 8;
+  inset: 0;
+  pointer-events: none;
+  border: 2px solid #ff455b;
+  box-shadow: inset 0 0 13px #f3274b80, inset 0 0 27px #c91b3533;
 }
 
 .match .topbar {
@@ -139,13 +150,81 @@
 }
 
 .match .main {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: grid;
   grid-template-columns: 1fr var(--m-sidebar-w);
 }
 
+.match-life-reveal {
+  position: absolute;
+  z-index: 1100;
+  top: 0.65rem;
+  left: 50%;
+  display: grid;
+  grid-template-columns: clamp(3.75rem, 9vw, 5rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 0.55rem 0.85rem;
+  width: min(24rem, calc(100% - 2rem));
+  padding: 0.7rem 0.85rem 0.9rem;
+  overflow: hidden;
+  transform: translateX(-50%);
+  border: 1px solid #84414d;
+  border-radius: 0;
+  background: linear-gradient(145deg, #331b24, #151117 70%);
+  box-shadow: 0 0.5rem 1.75rem #000b;
+  pointer-events: none;
+  animation: life-reveal-fade var(--life-reveal-fade) ease-out var(--life-reveal-time) forwards;
+}
+
+.life-reveal-title {
+  grid-column: 1 / -1;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid #60343e;
+  color: #fff5f6;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.life-reveal-art {
+  aspect-ratio: 5 / 7;
+}
+
+.life-reveal-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.life-reveal-trigger {
+  margin: 0;
+  color: #f7eef0;
+  font-size: 0.83rem;
+  line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.life-reveal-countdown {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: #ff3d54;
+  transform-origin: left;
+  animation: life-reveal-countdown var(--life-reveal-time) linear forwards;
+}
+
+@keyframes life-reveal-countdown { to { transform: scaleX(0); } }
+@keyframes life-reveal-fade { to { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .life-reveal-countdown { animation-timing-function: steps(5, end); }
+}
+
 .match .board {
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -551,6 +630,8 @@
 
 /* ---------- Sidebar ---------- */
 .match .sidebar {
+  position: relative;
+  z-index: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
   display: flex;
@@ -639,6 +720,85 @@
   overflow-y: auto;
 }
 
+.match .mslot.actionable {
+  outline: 1px solid #e85a6d;
+  outline-offset: 2px;
+}
+
+.match .panel.card-action-preview {
+  flex: 0 0 auto;
+  padding: 0.9rem;
+  border-color: #834552;
+  border-radius: 12px 0;
+  background: linear-gradient(155deg, #311923, #151117 48%);
+  animation: match-action-in 160ms ease-out both;
+}
+
+.match .card-action-preview .panel-title {
+  color: #f3a5b0;
+}
+
+.match .card-action-preview .inspect-card {
+  float: right;
+  width: 72px;
+  margin: 0 0 0.6rem 0.65rem;
+}
+
+.match .card-action-preview .inspect-name {
+  margin: 0;
+  font-size: 1.1rem;
+  text-align: left;
+}
+
+.match .card-action-preview .inspect-stats {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.match .card-action-preview .inspect-effect,
+.match .card-action-details {
+  clear: both;
+  padding-top: 0.55rem;
+  border-top: 1px solid #53323d;
+  white-space: pre-line;
+}
+
+.match .card-action-details {
+  margin-top: 0.6rem;
+  font-size: 0.76rem;
+}
+
+.match .card-action-details p {
+  margin: 0.35rem 0 0;
+  color: var(--m-text-dim);
+}
+
+.match .card-action-controls {
+  display: grid;
+  gap: 0.4rem;
+  clear: both;
+  margin-top: 0.8rem;
+}
+
+.match .card-action-controls .mbtn.primary {
+  border-color: #f05b6c;
+  background: linear-gradient(110deg, #a0152e, #d92a42 54%, #89162e);
+  color: #fff;
+}
+
+.match .card-action-controls .mbtn.primary:hover:not(:disabled) {
+  filter: brightness(1.16);
+}
+
+@keyframes match-action-in {
+  from { opacity: 0; transform: translateX(0.55rem); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .match .panel.card-action-preview { animation: none; }
+}
+
 .match .inspect-card {
   width: 62%;
   aspect-ratio: 5 / 7;
@@ -716,9 +876,13 @@
   color: var(--m-text-faint);
 }
 
+.match .log-disclosure {
+  flex-shrink: 0;
+  margin-top: auto;
+}
+
 .match .panel.log {
-  flex: 1 1 140px;
-  min-height: 140px;
+  margin-top: 0.5rem;
   display: flex;
   flex-direction: column;
 }
@@ -750,8 +914,7 @@
 
 .match .log-list {
   list-style: none;
-  flex: 1;
-  min-height: 0;
+  max-height: 12rem;
   overflow-y: auto;
   display: flex;
   flex-direction: column;

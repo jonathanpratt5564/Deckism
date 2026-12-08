@@ -32,6 +32,7 @@ export function EffectPrompt({
     onSubmit,
     selectedIds,
     onSelectionChange,
+    directChoiceIds = [],
     heading = "Ability choice",
     confirmLabel = "Confirm selection",
     skipLabel = "Skip",
@@ -53,6 +54,7 @@ export function EffectPrompt({
     onSubmit: (choice: EffectChoice) => void;
     selectedIds?: string[];
     onSelectionChange?: (ids: string[]) => void;
+    directChoiceIds?: readonly string[];
     heading?: string;
     confirmLabel?: string;
     skipLabel?: string;
@@ -80,9 +82,10 @@ export function EffectPrompt({
         const definition = cardId(id);
         return definition ? `${cardsById[definition]?.name ?? definition} (${definition})` : id;
     };
-    const shownCards =
+    const shownCards = (
         prompt.choiceCards ??
-        (prompt.targetInstanceIds ?? []).map((instanceId) => ({ instanceId, cardId: undefined }));
+        (prompt.targetInstanceIds ?? []).map((instanceId) => ({ instanceId, cardId: undefined }))
+    ).filter((card) => !directChoiceIds.includes(card.instanceId));
     return (
         <section className={"panel prompt" + (urgent ? " urgent" : "")} aria-label="Ability choice">
             <div className="panel-title">{heading}</div>
@@ -161,7 +164,7 @@ export function EffectPrompt({
                 </>
             ) : prompt.status === "requiresTarget" ? (
                 <>
-                    <div className="effect-card-list">
+                    {shownCards.length > 0 && <div className="effect-card-list">
                         {shownCards.map((card, i) => {
                             const eligible =
                                 prompt.targetInstanceIds?.includes(card.instanceId) ?? false;
@@ -189,7 +192,7 @@ export function EffectPrompt({
                                 </button>
                             );
                         })}
-                    </div>
+                    </div>}
                     {max > 0 && (
                         <p>
                             Selected {selected.length}; choose {min} to {max}.

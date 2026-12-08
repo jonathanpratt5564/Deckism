@@ -375,13 +375,6 @@ it("completes the match and releases its players after lethal combat", async () 
     action: { type: "attack", instanceId: "source" },
   });
   expect(attack.ok).toBe(true);
-  const damage = await service.processPlayerAction("two", {
-    matchId: match.id,
-    requestId: "damage",
-    expectedVersion: 1,
-    action: { type: "resolveEffect", choice: { targetInstanceIds: [] } },
-  });
-  expect(damage.ok).toBe(true);
   expect(match.status).toBe("completed");
   expect(match.result).toEqual({
     winnerId: "one",
@@ -436,12 +429,6 @@ it("saves the start time, turn count, a copy of both decks, and each player's st
     requestId: "attack",
     expectedVersion: 0,
     action: { type: "attack", instanceId: "source" },
-  });
-  await service.processPlayerAction("two", {
-    matchId: match.id,
-    requestId: "damage",
-    expectedVersion: 1,
-    action: { type: "resolveEffect", choice: { targetInstanceIds: [] } },
   });
   expect(saved).toHaveLength(1);
   expect(Date.parse(saved[0].startedAt)).not.toBeNaN();
@@ -518,15 +505,7 @@ it("adds round-based schmeckles to both balances once when a match completes", a
     expectedVersion: 0,
     action: { type: "attack", instanceId: "source" },
   };
-  const damageRequest = {
-    matchId: match.id,
-    requestId: "award-damage",
-    expectedVersion: 1,
-    action: { type: "resolveEffect", choice: { targetInstanceIds: [] } },
-  };
-
-  await service.processPlayerAction("one", attackRequest);
-  const completion = await service.processPlayerAction("two", damageRequest);
+  const completion = await service.processPlayerAction("one", attackRequest);
 
   expect(completion.ok).toBe(true);
   expect(awardCalls).toHaveLength(2);
@@ -549,7 +528,7 @@ it("adds round-based schmeckles to both balances once when a match completes", a
     outcome: "defeat",
   });
 
-  await service.processPlayerAction("two", damageRequest);
+  await service.processPlayerAction("one", attackRequest);
   expect(awardCalls).toHaveLength(2);
   expect(balances).toEqual(
     new Map([
@@ -734,17 +713,11 @@ it("records a normally completed starter match without saving built-in IDs as UU
     player.deckId = jjkBlueSukunaStarterDeck.id;
   match.gameState.effects = undefined;
   match.gameState.gamePhase = "attackFirstPlayer";
-  await service.processPlayerAction("one", {
+  const result = await service.processPlayerAction("one", {
     matchId: match.id,
     requestId: "attack",
     expectedVersion: 0,
     action: { type: "attack", instanceId: "source" },
-  });
-  const result = await service.processPlayerAction("two", {
-    matchId: match.id,
-    requestId: "damage",
-    expectedVersion: 1,
-    action: { type: "resolveEffect", choice: { targetInstanceIds: [] } },
   });
   expect(result.ok).toBe(true);
   expect(saved).toHaveLength(1);

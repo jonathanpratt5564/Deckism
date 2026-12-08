@@ -639,6 +639,22 @@ describe("ability interpreter", () => {
 
 // Combat and phase transitions must wait for choices created by abilities.
 describe("ability integration", () => {
+    it("deals life damage immediately when the only blocker is resting", () => {
+        const g = game();
+        const attacker = card("attacker");
+        const restingCharacter = card("resting");
+        restingCharacter.active = false;
+        put(g.player1.frontLine, attacker);
+        put(g.player2.frontLine, restingCharacter);
+        put(g.player2.life, card("remaining"), card("revealed", [], { trigger: "get" }));
+        g.gamePhase = "attackFirstPlayer";
+
+        processGameAction(g, "player1", { type: "attack", instanceId: "attacker" });
+
+        expect(runtime(g).pending).toBeUndefined();
+        expect(g.player2.life).toHaveLength(1);
+        expect(g.player2.hand[0].instanceId).toBe("revealed");
+    });
     it("lets the defender block and resolves Impact through life triggers", () => {
         const g = game(),
             attacker = card("attacker", [], { numericModifiers: new Map([[Modifier.Impact, 1]]) }),

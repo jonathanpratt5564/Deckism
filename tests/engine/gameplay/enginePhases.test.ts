@@ -18,6 +18,7 @@ import { createGame } from '../../../engine/src/game.js'
 import { nextPhase } from '../../../engine/src/phases.js'
 import { endTurn } from '../../../engine/src/gameActions.js'
 import { processGameAction } from '../../../engine/src/actionProcessor.js'
+import { getLegalGameActions } from '../../../engine/src/legalActions.js'
 
 function createCharacter(instanceId: string, active = false): CardInstance {
   const card: Card = {
@@ -133,6 +134,48 @@ describe('engine phase progression', () => {
   })
 
   describe('endTurn hand limit discard', () => {
+    it.each(['apDraw', 'advancePhase'] as const)(
+      'stays in draw after the previous player discards, then enters main after %s',
+      (type) => {
+        const game = createTestGame()
+        game.gamePhase = 'endFirstPlayer'
+        for (let index = 0; index < 9; index++) {
+          const card = createCharacter(`hand-${index}`)
+          card.location = game.player1.hand
+          game.player1.hand.push(card)
+        }
+        for (const id of ['extra-draw', 'turn-draw']) {
+          const card = createCharacter(id)
+          card.location = game.player2.deck
+          game.player2.deck.push(card)
+        }
+        const apCard = createCharacter('ap', true)
+        apCard.card.type = 'AP'
+        apCard.location = game.player2.ap
+        game.player2.ap.push(apCard)
+        const attacker = createCharacter('attacker', true)
+        attacker.location = game.player2.frontLine
+        game.player2.frontLine.push(attacker)
+
+        expect(processGameAction(game, 'player1', { type: 'advancePhase' }).ok).toBe(true)
+        expect(processGameAction(game, 'player1', {
+          type: 'resolveEffect',
+          choice: { targetInstanceIds: ['hand-0'] },
+        }).ok).toBe(true)
+        expect(game.gamePhase).toBe('drawSecondPlayer')
+        expect(game.player2.hand).toHaveLength(1)
+        expect(getLegalGameActions(game, 'player2').apDraw).toBe(true)
+
+        expect(processGameAction(game, 'player2', { type }).ok).toBe(true)
+        expect(game.gamePhase).toBe('mainSecondPlayer')
+        expect(game.player2.hand).toHaveLength(type === 'apDraw' ? 2 : 1)
+        expect(apCard.active).toBe(type !== 'apDraw')
+        game.apDrawAvailable = true // A stale flag must never offer or accept AP Draw in Main.
+        expect(getLegalGameActions(game, 'player2').apDraw).toBe(false)
+        expect(processGameAction(game, 'player2', { type: 'apDraw' }).ok).toBe(false)
+      },
+    )
+
     it('does not discard when hand has 8 or fewer cards', () => {
       const game = createTestGame()
       for (let i = 0; i < 8; i++) {

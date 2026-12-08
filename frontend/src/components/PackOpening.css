@@ -36,130 +36,144 @@
   border-color: var(--red);
 }
 
-/* ---------- The sealed pack ---------- */
-
+/* Foil texture, strip exit, and spotlight adapted from
+   https://github.com/samoyedscript/card-pack-animations (MIT).
+   License: /pack-opening-license.txt */
 .pack-stage {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1.25rem;
-}
-
-.pack {
   position: relative;
-  width: 220px;
-  height: 330px;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: grab;
-  touch-action: none;
-  animation: po-float 2.6s ease-in-out infinite;
-}
-.pack:active {
-  cursor: grabbing;
-}
-.pack:focus-visible {
-  outline: 2px solid var(--red);
-  outline-offset: 6px;
-  border-radius: var(--r-lg);
+  display: grid;
+  justify-items: center;
+  gap: 1.4rem;
 }
 
-.pack-top,
-.pack-body {
+.foil-pack {
+  --seal: 16%;
+  --foil-tint: #a6344a;
+  position: relative;
+  width: min(13rem, 64vw, 29dvh);
+  aspect-ratio: 1 / 1.67;
+  isolation: isolate;
+  perspective: 850px;
+}
+
+.foil-pack.featured {
+  --foil-tint: #c49341;
+}
+
+.pack-body,
+.pack-strip {
   position: absolute;
-  left: 0;
-  right: 0;
-  border: 2px solid rgba(255, 255, 255, 0.25);
+  inset: 0;
+  border-radius: 0.36rem;
   background:
-    linear-gradient(
-        115deg,
-        transparent 30%,
-        rgba(255, 255, 255, 0.18) 45%,
-        transparent 60%
-      )
-      0 0 / 250% 100%,
-    linear-gradient(160deg, #e11d2a, #5c0f16 55%, #1a0508);
-  animation: po-sheen 3.2s linear infinite;
-}
-
-.pack.featured .pack-top,
-.pack.featured .pack-body {
-  border-color: rgba(245, 182, 66, 0.7);
-  background:
-    linear-gradient(
-        115deg,
-        transparent 30%,
-        rgba(255, 240, 200, 0.35) 45%,
-        transparent 60%
-      )
-      0 0 / 250% 100%,
-    linear-gradient(160deg, #f5b642, #b4471c 45%, #2a0a12);
-}
-
-.pack-top {
-  top: 0;
-  height: 46px;
-  border-radius: 12px 12px 4px 4px;
-  transform-origin: 10% 100%;
-}
-
-.pack-tear-line {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: -2px;
-  border-bottom: 2px dashed rgba(255, 255, 255, 0.55);
+    linear-gradient(105deg, #ffffff08, color-mix(in srgb, var(--foil-tint) 34%, transparent)),
+    url("../assets/pack-opening/foil-wrapper.svg") center / 100% 100%;
+  background-color: #b4bac1;
 }
 
 .pack-body {
-  top: 44px;
-  bottom: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.6rem;
-  border-radius: 4px 4px 12px 12px;
-  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.6);
+  gap: 0.4rem;
+  padding: var(--seal) 0.6rem 0;
+  color: #fff;
+  text-align: center;
+  clip-path: polygon(0 16%, 8% 15%, 17% 17%, 26% 15%, 36% 17%, 46% 15%, 55% 17%, 63% 15%, 73% 17%, 83% 15%, 92% 17%, 100% 16%, 100% 100%, 0 100%);
+}
+
+.pack-body::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 28% 7% 19%;
+  border: 1px solid #ffffff7a;
+  background: linear-gradient(152deg, var(--foil-tint), #22131a 72%);
+  clip-path: polygon(0 14%, 12% 0, 100% 0, 100% 86%, 88% 100%, 0 100%);
+}
+
+.pack-strip {
+  clip-path: polygon(0 0, 100% 0, 100% 16%, 92% 17%, 83% 15%, 73% 17%, 63% 15%, 55% 17%, 46% 15%, 36% 17%, 26% 15%, 17% 17%, 8% 15%, 0 16%);
+  transform: translate(calc(var(--tear) * 10px), calc(var(--tear) * -20px)) rotate(calc(var(--tear) * -4deg));
+  transform-origin: 100% 15%;
 }
 
 .pack-logo {
-  font: 700 1.5rem var(--font-display);
-  letter-spacing: 0.35rem;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  font: italic 800 clamp(1.05rem, 4vw, 1.5rem)/1 var(--font-display);
+  letter-spacing: 0.08em;
 }
 
-.pack-name {
-  padding: 0 1rem;
-  font: 600 0.85rem var(--font-display);
-  letter-spacing: 0.12rem;
-  text-align: center;
-  text-transform: uppercase;
-}
-
+.pack-name,
 .pack-count {
-  padding: 0.15rem 0.6rem;
-  border-radius: 999px;
-  color: var(--text-1);
-  background: rgba(0, 0, 0, 0.45);
-  font: 600 0.7rem var(--font-display);
-  letter-spacing: 0.15rem;
+  font: 700 0.7rem/1.15 var(--font-display);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
 
-/* Light that pours out of the opening, in the color of the best card inside */
-.pack-light {
+.pack-count { color: #f3cdd1; }
+
+.pack-seam {
   position: absolute;
-  top: 30px;
-  left: 50%;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%; corner-shape: round;
-  opacity: 0;
-  pointer-events: none;
-  background: var(--best);
-  box-shadow: 0 0 60px 30px var(--best);
+  z-index: 2;
+  top: var(--seal);
+  left: -0.4rem;
+  right: -0.4rem;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: translateY(-50%);
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.pack-seam::before,
+.pack-seam::after {
+  position: absolute;
+  top: 50%;
+  height: 2px;
+  content: "";
+}
+
+.pack-seam::before {
+  left: 0.5rem;
+  right: 0.5rem;
+  border-top: 2px dashed #303641;
+}
+
+.pack-seam::after {
+  left: 0.5rem;
+  right: 0.5rem;
+  background: #fff2f4;
+  transform: scaleX(var(--tear));
+  transform-origin: left;
+}
+
+.pack-seam span {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: calc(0.5rem + (100% - 1rem) * var(--tear));
+  width: 1.35rem;
+  aspect-ratio: 1;
+  border: 2px solid #43212a;
+  border-radius: 50%;
+  corner-shape: round;
+  background: #fff6f7;
+  box-shadow: 0 0 0 3px #30202855;
   transform: translate(-50%, -50%);
+}
+
+.pack-seam:focus-visible {
+  outline: none;
+}
+
+.pack-seam:focus-visible span {
+  outline: 2px solid #fff2f4;
+  outline-offset: 3px;
 }
 
 .pack-hint {
@@ -167,21 +181,52 @@
   margin: 0;
   color: var(--text-2);
   font: 0.85rem var(--font-display);
-  letter-spacing: 0.08rem;
   text-align: center;
 }
 
-/* ---------- Tearing ---------- */
+.pack-stack {
+  position: absolute;
+  inset: 18% 11% 11%;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--best);
+  border-radius: 0.5rem;
+  background: radial-gradient(ellipse at 50% 33%, #482330, #141017 72%);
+  box-shadow: 0 0 2rem color-mix(in srgb, var(--best) 50%, transparent);
+  color: #f8e5ea;
+  font: italic 800 3rem var(--font-display);
+}
 
-.pack.torn {
-  cursor: default;
-  animation: po-shake 0.35s ease-in-out 2;
+.pack-spotlight {
+  position: absolute;
+  inset: -48% -95% -10%;
+  z-index: -1;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    conic-gradient(from 146deg at 50% 0%, transparent 0deg, #fff5 16deg, transparent 23deg, #fff7 33deg, transparent 44deg, #fff3 55deg, transparent 69deg),
+    radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--best) 48%, transparent), transparent 63%);
+  filter: blur(13px);
+  transform-origin: 50% 0;
 }
-.pack.torn .pack-top {
-  animation: po-rip 0.6s cubic-bezier(0.3, 0, 0.7, 1) forwards;
+
+.stage-tearing .pack-seam { visibility: hidden; }
+
+.stage-tearing .pack-strip {
+  animation: pack-strip-out calc(var(--tear-ms) * .58) ease-in both;
 }
-.pack.torn .pack-light {
-  animation: po-light 0.75s ease-out forwards;
+
+.stage-tearing .pack-body {
+  animation: pack-wrapper-exit calc(var(--tear-ms) * .65) ease-in both;
+  animation-delay: calc(var(--tear-ms) * .3);
+}
+
+.stage-tearing .pack-stack {
+  animation: pack-stack-rise var(--tear-ms) cubic-bezier(.18, .72, .27, 1) both;
+}
+
+.stage-tearing .pack-spotlight {
+  animation: pack-spotlight-in var(--tear-ms) ease-out both;
 }
 
 /* ---------- Dealt cards ---------- */
@@ -450,7 +495,8 @@
 .pull-summary-grid {
   display: grid;
   width: 100%;
-  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(118px, 140px));
+  justify-content: center;
   gap: 0.6rem;
   margin: 0;
   padding: 0;
@@ -513,65 +559,25 @@
     opacity: 1;
   }
 }
-@keyframes po-float {
-  0%,
-  100% {
-    transform: translateY(0) rotate(-1.5deg);
-  }
-  50% {
-    transform: translateY(-10px) rotate(1.5deg);
-  }
+@keyframes pack-strip-out {
+  to { transform: translate(85px, -50px) rotate(22deg); opacity: 0; }
 }
-@keyframes po-sheen {
-  from {
-    background-position:
-      100% 0,
-      0 0;
-  }
-  to {
-    background-position:
-      -150% 0,
-      0 0;
-  }
+
+@keyframes pack-wrapper-exit {
+  from { opacity: 1; translate: 0 0; }
+  to { opacity: 0; translate: 0 35px; }
 }
-@keyframes po-shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  25% {
-    transform: translateX(-6px) rotate(-1deg);
-  }
-  75% {
-    transform: translateX(6px) rotate(1deg);
-  }
+
+@keyframes pack-stack-rise {
+  0%, 15% { transform: translateY(0) rotateX(18deg) scale(.9); }
+  74% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-40%) rotateX(0) scale(1.15); }
 }
-@keyframes po-rip {
-  0% {
-    transform: none;
-    opacity: 1;
-  }
-  35% {
-    transform: translate(8px, -6px) rotate(-6deg);
-  }
-  100% {
-    transform: translate(140px, -160px) rotate(-55deg);
-    opacity: 0;
-  }
-}
-@keyframes po-light {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.2);
-  }
-  60% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(3);
-  }
-  100% {
-    opacity: 0.9;
-    transform: translate(-50%, -50%) scale(14);
-  }
+
+@keyframes pack-spotlight-in {
+  0%, 20% { opacity: 0; transform: scaleX(.2); }
+  68% { opacity: .9; }
+  100% { opacity: 0; transform: scaleX(1); }
 }
 @keyframes po-deal {
   from {
@@ -639,9 +645,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pack,
-  .pack-top,
-  .pack-body,
+  .pack-opening,
+  .pack-stage *,
+  .pull-summary,
   .pull-slot,
   .pull-back,
   .pull-card.burst,

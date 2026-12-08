@@ -1,8 +1,9 @@
 // One interaction surface for practice, casual, ranked and private matches.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cardsById } from "../../../shared/src/cards/index";
 import { cardImageUrl } from "../lib/api";
 import type { LegalGameActions, MatchAction } from "../../../shared/src/match";
+import type { LifeReveal } from "../../../shared/src/effectTypes";
 import type {
   MatchView,
   MatchPrompt,
@@ -26,6 +27,7 @@ interface Highlights {
   pickedIds: string[];
   dropLines: Line[];
   movableIds: string[];
+  actionableIds: string[];
 }
 
 type Hover = (id: string | null) => void;
@@ -86,15 +88,17 @@ function CardSlot({
   if (!slot.active) cls += " rested";
   if (hl.selectedId === slot.instanceId) cls += " selected";
   else if (hl.movableIds.includes(slot.instanceId)) cls += " movable";
+  else if (hl.actionableIds.includes(slot.instanceId)) cls += " actionable";
   if (hl.targeting) {
     if (hl.pickedIds.includes(slot.instanceId)) cls += " picked";
     else if (hl.targetIds.includes(slot.instanceId)) cls += " target";
-    else cls += " dim";
+    else if (hl.selectedId !== slot.instanceId) cls += " dim";
   }
 
   return (
     <div
       className={cls}
+      data-inspect-card={slot.instanceId}
       role="button"
       tabIndex={0}
       aria-label={`Select ${cardsById[slot.cardId]?.name ?? slot.cardId} (${slot.cardId}) on the ${kind === "energy" ? "energy" : "front"} line`}
@@ -421,6 +425,8 @@ function SidelineModal({
 
 interface MatchBoardProps {
   view: MatchView;
+  lifeReveal?: LifeReveal;
+  onLifeRevealDone?: (id: number) => void;
   legal: LegalGameActions;
   prompt?: MatchPrompt;
   waitingForEffect?: boolean;
@@ -428,7 +434,6 @@ interface MatchBoardProps {
   canAct: boolean;
   error?: string;
   status?: string;
-  showDrawPhase?: boolean;
   onAction: (action: MatchAction) => void;
   onConcede: () => void;
   onReset?: () => void;
@@ -451,8 +456,44 @@ export interface MatchOutcome {
   detail: string;
 }
 
+const LIFE_REVEAL_MS = 2500;
+const LIFE_REVEAL_FADE_MS = 260;
+
+function LifeRevealBanner({ reveal, onDone }: {
+  reveal: LifeReveal;
+  onDone: (id: number) => void;
+}) {
+  const card = cardsById[reveal.cardId];
+  const trigger = card?.triggerText?.trim();
+  useEffect(() => {
+    const timer = window.setTimeout(() => onDone(reveal.id), LIFE_REVEAL_MS + LIFE_REVEAL_FADE_MS);
+    return () => window.clearTimeout(timer);
+  }, [onDone, reveal.id]);
+
+  return (
+    <div
+      className="match-life-reveal"
+      role="status"
+      aria-label="Life card revealed"
+      style={{
+        "--life-reveal-time": `${LIFE_REVEAL_MS}ms`,
+        "--life-reveal-fade": `${LIFE_REVEAL_FADE_MS}ms`,
+      } as CSSProperties}
+    >
+      <h2 className="life-reveal-title">{card?.name ?? reveal.cardId}</h2>
+      <div className="life-reveal-art">
+        <CardArt cardId={reveal.cardId} className="life-reveal-image" />
+      </div>
+      {trigger && trigger !== "-" && <p className="life-reveal-trigger">{trigger}</p>}
+      <span className="life-reveal-countdown" aria-hidden="true" />
+    </div>
+  );
+}
+
 export function MatchBoard({
   view,
+  lifeReveal,
+  onLifeRevealDone,
   legal,
   prompt,
   waitingForEffect = false,
@@ -460,7 +501,6 @@ export function MatchBoard({
   canAct,
   error,
   status,
-  showDrawPhase,
   onAction,
   onConcede,
   onReset,
@@ -507,18 +547,26 @@ export function MatchBoard({
     key: "",
     ids: [],
   });
-  const [abilitySource, setAbilitySource] = useState<string | null>(null);
+  const [snipeTarget, setSnipeTarget] = useState<string | null>(null);
   const [logOpen, setLogOpen] = useState(false);
+  const [logPreviewOpen, setLogPreviewOpen] = useState(false);
   const activeSide = controlOpponent ? view.opponent : view.you;
   const otherSide = controlOpponent ? view.you : view.opponent;
-  const allSlots = [
-    ...view.you.hand,
-    ...view.opponent.hand,
+  const fieldSlots = [
     ...view.you.frontLine,
     ...view.you.energyLine,
     ...view.opponent.frontLine,
     ...view.opponent.energyLine,
   ];
+  const allSlots = [...view.you.hand, ...view.opponent.hand, ...fieldSlots];
+  const fieldIds = fieldSlots.map((slot) => slot.instanceId);
+  const handIds = activeSide.hand.map((slot) => slot.instanceId);
+  const directChoiceIds =
+    prompt?.status === "requiresTarget" && !prompt.arrange
+      ? [fieldIds, handIds]
+          .filter((ids) => prompt.targetInstanceIds?.some((id) => ids.includes(id)))
+          .flat()
+      : undefined;
   const promptKey = JSON.stringify(prompt);
   const picked = choiceSelection.key === promptKey ? choiceSelection.ids : [];
   const setPicked = (ids: string[]) =>
@@ -530,26 +578,44 @@ export function MatchBoard({
     (play) => play.instanceId === selectedHand?.instanceId,
   );
   const selectedMover = legal.moves.includes(selected ?? "");
-  const attack = legal.attacks.find((attack) => attack.instanceId === selected);
   const ordinaryActions = canAct && !waitingForEffect && !prompt && !completed;
-  const sourceAbilities = legal.abilities.filter(
-    (ability) => ability.instanceId === abilitySource,
-  );
-  const localPrompt: MatchPrompt | undefined =
-    ordinaryActions && sourceAbilities.length
-      ? {
-          status: "requiresChoice",
-          message: "Activate this card's main ability?",
-          choices: [
-            ...sourceAbilities.map((ability) => ({
-              id: String(ability.abilityIndex),
-              label: ability.label,
-            })),
-            { id: "cancel", label: "Cancel" },
-          ],
-        }
-      : undefined;
-  const activePrompt = prompt ?? localPrompt;
+  const attack = ordinaryActions ? legal.attacks.find((action) => action.instanceId === selected) : undefined;
+  const sourceAbilities = ordinaryActions ? legal.abilities.filter((ability) => ability.instanceId === selected) : [];
+  const reviewedTarget = attack?.snipeTargetIds.find((id) => id === snipeTarget);
+  const attackAction: MatchAction | undefined = attack && {
+    type: "attack",
+    instanceId: attack.instanceId,
+    ...(reviewedTarget && { targetInstanceId: reviewedTarget }),
+  };
+  const attackConfirmation = attackAction && confirmationFor(attackAction, settings, view.phase);
+  const reviewingCardAction = Boolean(attack || sourceAbilities.length);
+  const previewTitle = attack ? "Attack preview" : sourceAbilities.length ? "Ability preview" : "Card inspect";
+  const sidebar = useRef<HTMLElement>(null);
+  const board = useRef<HTMLDivElement>(null);
+  const cardInspect = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const boardElement = board.current;
+    if (!boardElement) return;
+
+    function scrollInspect(event: WheelEvent) {
+      const preview = cardInspect.current;
+      const card = event.target instanceof Element && event.target.closest("[data-inspect-card]");
+      if (!preview || !card || card.getAttribute("data-inspect-card") !== preview.dataset.previewCard ||
+          event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX) ||
+          preview.scrollHeight <= preview.clientHeight) return;
+
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? preview.clientHeight : 1;
+      event.preventDefault();
+      preview.scrollTop += event.deltaY * unit;
+    }
+
+    boardElement.addEventListener("wheel", scrollInspect, { passive: false });
+    return () => boardElement.removeEventListener("wheel", scrollInspect);
+  }, []);
+  useEffect(() => {
+    if (reviewingCardAction && sidebar.current) sidebar.current.scrollTop = 0;
+  }, [selected, reviewingCardAction]);
   const isBlock = prompt?.abilityIndex === -2;
   const shownPrompt: MatchPrompt | undefined =
     isBlock && prompt && !(prompt.targetInstanceIds ?? []).length
@@ -558,7 +624,7 @@ export function MatchBoard({
           message:
             "You're being attacked, and none of your characters can block.",
         }
-      : activePrompt;
+      : prompt;
   const regularPhase = ["draw", "move", "main", "attack", "end"].some((phase) =>
     view.phase.startsWith(phase),
   );
@@ -600,23 +666,26 @@ export function MatchBoard({
     selectedId: selected,
     targeting: prompt?.status === "requiresTarget" || targetIds.length > 0,
     targetIds,
-    pickedIds: picked,
+    pickedIds: reviewedTarget ? [reviewedTarget] : picked,
     dropLines:
-      ordinaryActions && !localPrompt
+      ordinaryActions
         ? selectedMover
           ? ["frontLine"]
           : (play?.lines ?? [])
         : [],
     movableIds: ordinaryActions ? legal.moves : [],
+    actionableIds: ordinaryActions
+      ? [...legal.abilities.map((ability) => ability.instanceId), ...legal.attacks.map((action) => action.instanceId)]
+      : [],
   };
   const inspected = allSlots.find(
-    (card) => card.instanceId === (hovered ?? selected),
+    (card) => card.instanceId === (reviewingCardAction ? selected : hovered ?? selected),
   );
   const definition = inspected ? cardsById[inspected.cardId] : undefined;
   const dispatch = (action: MatchAction) => {
     if (!canAct) return;
     setSelected(null);
-    setAbilitySource(null);
+    setSnipeTarget(null);
     setPicked([]);
     soundManager.playSfx(sfxForAction(action));
     onAction(action);
@@ -646,15 +715,16 @@ export function MatchBoard({
       toggleTarget(slot.instanceId);
       return;
     }
-    if (!ordinaryActions || localPrompt) return;
+    if (!ordinaryActions) return;
+    setSnipeTarget(null);
     setSelected(selected === slot.instanceId ? null : slot.instanceId);
   }
-  function clickBoard(slot: SlotView, mine: boolean) {
+  function clickBoard(slot: SlotView) {
     if (prompt?.status === "requiresTarget") {
       toggleTarget(slot.instanceId);
       return;
     }
-    if (!ordinaryActions || localPrompt) return;
+    if (!ordinaryActions) return;
     if (selectedHand && play?.raidTargetIds.includes(slot.instanceId)) {
       requestAction({
         type: "playCard",
@@ -664,19 +734,20 @@ export function MatchBoard({
       return;
     }
     if (attack?.snipeTargetIds.includes(slot.instanceId)) {
-      requestAction({
-        type: "attack",
-        instanceId: attack.instanceId,
-        targetInstanceId: slot.instanceId,
-      });
+      if (settings.confirmAttack) {
+        setSnipeTarget(reviewedTarget === slot.instanceId ? null : slot.instanceId);
+      } else {
+        dispatch({ type: "attack", instanceId: attack.instanceId, targetInstanceId: slot.instanceId });
+      }
       return;
     }
-    setSelected(slot.instanceId);
-    if (
-      mine !== controlOpponent &&
-      legal.abilities.some((ability) => ability.instanceId === slot.instanceId)
-    )
-      setAbilitySource(slot.instanceId);
+    const clickedAttack = legal.attacks.find((action) => action.instanceId === slot.instanceId);
+    if (!settings.confirmAttack && clickedAttack && !clickedAttack.snipeTargetIds.length) {
+      dispatch({ type: "attack", instanceId: slot.instanceId });
+      return;
+    }
+    setSnipeTarget(null);
+    setSelected(selected === slot.instanceId ? null : slot.instanceId);
   }
   function drop(line: Line) {
     if (!ordinaryActions || !hl.dropLines.includes(line)) return;
@@ -687,21 +758,6 @@ export function MatchBoard({
   }
   function submit(choice: MatchChoice) {
     if (prompt) dispatch({ type: "resolveEffect", choice });
-    else if (localPrompt) {
-      if (choice.option === "cancel") {
-        setAbilitySource(null);
-        return;
-      }
-      const ability = sourceAbilities.find(
-        (ability) => String(ability.abilityIndex) === choice.option,
-      );
-      if (ability)
-        dispatch({
-          type: "activateAbility",
-          instanceId: ability.instanceId,
-          abilityIndex: ability.abilityIndex,
-        });
-    }
   }
   const hint =
     selectedHand && ordinaryActions
@@ -717,7 +773,6 @@ export function MatchBoard({
         : "";
   const canAdvance =
     ordinaryActions &&
-    !localPrompt &&
     (controlOpponent || view.yourTurn) &&
     ["draw", "move", "main", "attack", "end"].some((phase) =>
       view.phase.startsWith(phase),
@@ -756,7 +811,7 @@ export function MatchBoard({
     else if (outcome === "defeat") soundManager.playSfx("defeat");
   }, [readOnly, completed, outcome]);
   return (
-    <div className="match">
+    <div className={view.yourTurn && !completed && !readOnly ? "match match-your-turn" : "match"}>
       <div className="topbar">
         <div className="tb-left">
           <span className="brand">DECKISM</span>
@@ -788,7 +843,7 @@ export function MatchBoard({
             key={phase}
             className={
               "ph" +
-              ((showDrawPhase ? phase === "draw" : view.phase.startsWith(phase))
+              (view.phase.startsWith(phase)
                 ? " on"
                 : "")
             }
@@ -809,7 +864,10 @@ export function MatchBoard({
         )}
       </div>
       <div className="main">
-        <div className="board">
+        {lifeReveal && onLifeRevealDone && !readOnly && (
+          <LifeRevealBanner key={lifeReveal.id} reveal={lifeReveal} onDone={onLifeRevealDone} />
+        )}
+        <div className="board" ref={board}>
           <div className="arena">
             <Band
               side={view.opponent}
@@ -817,7 +875,7 @@ export function MatchBoard({
               canControl={controlOpponent}
               look={looks?.opponent}
               hl={hl}
-              onCard={(slot) => clickBoard(slot, false)}
+              onCard={clickBoard}
               onHover={setHovered}
               onDrop={drop}
               onViewSideline={() => setSidelineOf("opponent")}
@@ -829,7 +887,7 @@ export function MatchBoard({
               canControl={!controlOpponent}
               look={looks?.you}
               hl={hl}
-              onCard={(slot) => clickBoard(slot, true)}
+              onCard={clickBoard}
               onHover={setHovered}
               onDrop={drop}
               onViewSideline={() => setSidelineOf("you")}
@@ -845,6 +903,7 @@ export function MatchBoard({
               {activeSide.hand.map((slot) => (
                 <div
                   key={slot.instanceId}
+                  data-inspect-card={slot.instanceId}
                   className={
                     "hcard" +
                     (selected === slot.instanceId ? " selected" : "") +
@@ -865,6 +924,7 @@ export function MatchBoard({
                   role="button"
                   tabIndex={0}
                   aria-label={`Select ${cardsById[slot.cardId]?.name} (${slot.cardId}) from ${activeSide.name} hand`}
+                  aria-pressed={prompt?.status === "requiresTarget" && targetIds.includes(slot.instanceId) ? picked.includes(slot.instanceId) : undefined}
                   onClick={() => clickHand(slot)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
@@ -881,7 +941,7 @@ export function MatchBoard({
             </div>
           </div>
         </div>
-        <aside className="sidebar">
+        <aside className="sidebar" ref={sidebar}>
           {shownPrompt && (
             <fieldset
               disabled={!canAct}
@@ -893,6 +953,7 @@ export function MatchBoard({
                 onSubmit={submit}
                 selectedIds={picked}
                 onSelectionChange={setPicked}
+                directChoiceIds={directChoiceIds}
                 {...(isBlock && {
                   heading: "You're being attacked",
                   confirmLabel: "Block",
@@ -917,7 +978,81 @@ export function MatchBoard({
               {error}
             </p>
           )}
-          {hint && !activePrompt && <p className="hint">{hint}</p>}
+          <section
+            className={`panel inspect${reviewingCardAction ? " card-action-preview" : ""}${definition ? "" : " empty"}`}
+            aria-label={previewTitle}
+            ref={cardInspect}
+            data-preview-card={inspected?.instanceId}
+          >
+            <div className="panel-title">
+              {previewTitle}
+            </div>
+            {definition && inspected ? (
+              <>
+                <div key={inspected.instanceId} className="inspect-card">
+                  <CardArt cardId={definition.id} className="inspect-img" />
+                </div>
+                <div className="inspect-name">{definition.name}</div>
+                <div className="inspect-stats">
+                  <span>BP {inspected.bp}</span>
+                  <span>AP {inspected.apCost ?? definition.baseAp ?? 0}</span>
+                  <span>
+                    Energy required{" "}
+                    {inspected.energyRequired ??
+                      definition.baseEnergyRequired ??
+                      0}
+                  </span>
+                  <span>Energy generation {inspected.gen}</span>
+                </div>
+                {definition.abilityText && definition.abilityText !== "-" && (
+                  <p className="inspect-effect">{definition.abilityText}</p>
+                )}
+                {attackAction && (
+                  <div className="card-action-details">
+                    <strong>{reviewedTarget ? `Snipe ${nameOf(reviewedTarget, otherSide.frontLine)}` : "Declare attack"}</strong>
+                    {attackConfirmation && <p>{attackConfirmation.message}</p>}
+                    {attack?.snipeTargetIds.length && !reviewedTarget ? (
+                      <p>Select a highlighted enemy to preview a Snipe attack.</p>
+                    ) : null}
+                  </div>
+                )}
+                {!reviewingCardAction && definition.triggerText && definition.triggerText !== "-" && (
+                  <p className="inspect-effect trigger">
+                    {definition.triggerText}
+                  </p>
+                )}
+                {reviewingCardAction && (
+                  <div className="card-action-controls">
+                    {sourceAbilities.map(({ instanceId, abilityIndex }) => (
+                      <button
+                        key={abilityIndex}
+                        className="mbtn primary"
+                        type="button"
+                        onClick={() => dispatch({ type: "activateAbility", instanceId, abilityIndex })}
+                      >
+                        {sourceAbilities.length === 1 ? "Activate ability" : `Activate ability ${abilityIndex + 1}`}
+                      </button>
+                    ))}
+                    {attackAction && (
+                      <button className="mbtn primary" type="button" onClick={() => dispatch(attackAction)}>
+                        {reviewedTarget ? "Snipe" : "Attack"}
+                      </button>
+                    )}
+                    <button className="mbtn" type="button" onClick={() => {
+                      setSnipeTarget(null);
+                      if (!reviewedTarget) setSelected(null);
+                    }}>Back</button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="inspect-text">
+                Hover or click a card to see its details.
+              </div>
+            )}
+          </section>
+          {hint && !prompt && <p className="hint">{hint}</p>}
+          {(onReset || extraActions || (ordinaryActions && (play?.event || play?.raidTargetIds.length))) ? (
           <section className="panel">
             <div className="panel-title">
               {onReset ? "Local effect testing" : "Match actions"}
@@ -925,7 +1060,7 @@ export function MatchBoard({
             {onReset && (
               <p>You control both players. Current turn: {activeSide.name}.</p>
             )}
-            {ordinaryActions && !localPrompt && (
+            {ordinaryActions && (
               <>
                 {play?.event && selectedHand && (
                   <button
@@ -959,52 +1094,6 @@ export function MatchBoard({
                     )}
                   </button>
                 ))}
-                {legal.abilities.map((ability) => (
-                  <button
-                    className="mbtn"
-                    key={`${ability.instanceId}:${ability.abilityIndex}`}
-                    onClick={() =>
-                      dispatch({
-                        type: "activateAbility",
-                        instanceId: ability.instanceId,
-                        abilityIndex: ability.abilityIndex,
-                      })
-                    }
-                  >
-                    {ability.label}
-                  </button>
-                ))}
-                {legal.attacks.map((attack) => (
-                  <div key={attack.instanceId}>
-                    <button
-                      className="mbtn"
-                      onClick={() =>
-                        requestAction({
-                          type: "attack",
-                          instanceId: attack.instanceId,
-                        })
-                      }
-                    >
-                      Attack with{" "}
-                      {nameOf(attack.instanceId, activeSide.frontLine)}
-                    </button>
-                    {attack.snipeTargetIds.map((id) => (
-                      <button
-                        className="mbtn"
-                        key={id}
-                        onClick={() =>
-                          requestAction({
-                            type: "attack",
-                            instanceId: attack.instanceId,
-                            targetInstanceId: id,
-                          })
-                        }
-                      >
-                        Snipe {nameOf(id, otherSide.frontLine)}
-                      </button>
-                    ))}
-                  </div>
-                ))}
               </>
             )}
             {extraActions}
@@ -1013,7 +1102,7 @@ export function MatchBoard({
                 className="mbtn"
                 onClick={() => {
                   setSelected(null);
-                  setAbilitySource(null);
+                  setSnipeTarget(null);
                   setPicked([]);
                   onReset();
                 }}
@@ -1022,68 +1111,7 @@ export function MatchBoard({
               </button>
             )}
           </section>
-          <section className={"panel inspect" + (definition ? "" : " empty")}>
-            <div className="panel-title">Card Inspect</div>
-            {definition && inspected ? (
-              <>
-                <div key={inspected.instanceId} className="inspect-card">
-                  <CardArt cardId={definition.id} className="inspect-img" />
-                </div>
-                <div className="inspect-name">{definition.name}</div>
-                <div className="inspect-stats">
-                  <span>BP {inspected.bp}</span>
-                  <span>AP {inspected.apCost ?? definition.baseAp ?? 0}</span>
-                  <span>
-                    Energy required{" "}
-                    {inspected.energyRequired ??
-                      definition.baseEnergyRequired ??
-                      0}
-                  </span>
-                  <span>Energy generation {inspected.gen}</span>
-                </div>
-                {definition.abilityText && definition.abilityText !== "-" && (
-                  <p className="inspect-effect">{definition.abilityText}</p>
-                )}
-                {definition.triggerText && definition.triggerText !== "-" && (
-                  <p className="inspect-effect trigger">
-                    {definition.triggerText}
-                  </p>
-                )}
-              </>
-            ) : (
-              <div className="inspect-text">
-                Hover or click a card to see its details.
-              </div>
-            )}
-          </section>
-          <section className="panel log">
-            {summary && <p className="match-log-summary">{summary}</p>}
-            <div className="panel-title log-header">
-              <span>Match Log</span>
-              <button
-                className="log-toggle-btn"
-                onClick={() => setLogOpen(true)}
-              >
-                Open Log
-              </button>
-            </div>
-            {summary && <p className="match-log-summary">{summary}</p>}
-            <ul className="log-list">
-              {view.log.map((entry, i) => (
-                <li
-                  key={i}
-                  className={
-                    entry.includes("Event played:") ? "log-event" : undefined
-                  }
-                  onClick={onReplayLogSelect ? () => onReplayLogSelect(i) : undefined}
-                  role={onReplayLogSelect ? "button" : undefined}
-                  tabIndex={onReplayLogSelect ? 0 : undefined}
-                >
-                  {entry}
-                </li>
-              ))}
-            </ul>
-          </section>
+          ) : null}
           {readOnly ? null : completed ? (
             !showResult && finishedActions
           ) : (
@@ -1118,6 +1146,40 @@ export function MatchBoard({
               </button>
             </div>
           )}
+          <div className="log-disclosure">
+            <button
+              type="button"
+              className="log-toggle-btn"
+              aria-expanded={logPreviewOpen}
+              onClick={() => setLogPreviewOpen(!logPreviewOpen)}
+            >
+              Match Log
+            </button>
+            {logPreviewOpen && (
+              <section className="panel log" aria-label="Match log preview">
+                <div className="panel-title log-header">
+                  <span>Match Log</span>
+                  <button type="button" className="log-toggle-btn" onClick={() => setLogOpen(true)}>
+                    Open Log
+                  </button>
+                </div>
+                {summary && <p className="match-log-summary">{summary}</p>}
+                <ul className="log-list">
+                  {view.log.map((entry, i) => (
+                    <li
+                      key={i}
+                      className={entry.includes("Event played:") ? "log-event" : undefined}
+                      onClick={onReplayLogSelect ? () => onReplayLogSelect(i) : undefined}
+                      role={onReplayLogSelect ? "button" : undefined}
+                      tabIndex={onReplayLogSelect ? 0 : undefined}
+                    >
+                      {entry}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
         </aside>
       </div>
       {pendingConfirm && !completed && (

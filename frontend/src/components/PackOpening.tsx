@@ -19,11 +19,10 @@ import "./PackOpening.css";
 type Stage = "sealed" | "tearing" | "dealing" | "reveal" | "summary";
 
 // How long each animation step lasts (ms). Tests pass speed={0} to skip the waiting.
-const TEAR_MS = 750;
+const TEAR_MS = 820;
 const DEAL_MS = 650;
 const DEAL_STAGGER_MS = 70;
 const REVEAL_ALL_STAGGER_MS = 160;
-const TEAR_DRAG_PX = 70;
 
 function prefersReducedMotion() {
   return (
@@ -83,9 +82,22 @@ export default function PackOpening({
   const scale = prefersReducedMotion() ? 0 : speed;
   const [stage, setStage] = useState<Stage>("sealed");
   const [revealed, setRevealed] = useState<Set<number>>(new Set());
-  const [dragStart, setDragStart] = useState<number | null>(null);
+  const [tearProgress, setTearProgress] = useState(0);
+  const drag = useRef<{ pointerId: number; startX: number; distance: number } | null>(null);
+  const suppressClick = useRef(false);
+  const tearStarted = useRef(false);
   const timers = useRef<number[]>([]);
   const best = bestRarity(cards);
+
+  const tearButton = useRef<HTMLButtonElement>(null);
+  const firstCard = useRef<HTMLButtonElement>(null);
+  const doneButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (stage === "sealed") tearButton.current?.focus();
+    if (stage === "reveal" && document.activeElement === document.body) firstCard.current?.focus();
+    if (stage === "summary") doneButton.current?.focus();
+  }, [stage]);
 
   // Clear any pending animation steps when this closes.
   useEffect(() => {
@@ -99,7 +111,9 @@ export default function PackOpening({
   };
 
   function tear() {
-    if (stage !== "sealed") return;
+    if (stage !== "sealed" || tearStarted.current) return;
+    tearStarted.current = true;
+    setTearProgress(1);
     setStage("tearing");
     later(TEAR_MS, () => {
       setStage("dealing");
@@ -121,23 +135,47 @@ export default function PackOpening({
     );
   }
 
-  // Dragging across the top of the pack also tears it.
-  function onPointerDown(event: PointerEvent) {
-    setDragStart(event.clientX);
+  function showSummary() {
+    timers.current.forEach((timer) => window.clearTimeout(timer));
+    timers.current.length = 0;
+    setStage("summary");
   }
-  function onPointerMove(event: PointerEvent) {
-    if (
-      dragStart !== null &&
-      Math.abs(event.clientX - dragStart) > TEAR_DRAG_PX
-    ) {
-      setDragStart(null);
-      tear();
-    }
+
+  // Directional tear adapted from samoyedscript/card-pack-animations (MIT).
+  function onPointerDown(event: PointerEvent<HTMLButtonElement>) {
+    if (stage !== "sealed" || tearStarted.current || drag.current || event.button !== 0) return;
+    suppressClick.current = false;
+    drag.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      distance: event.currentTarget.clientWidth * 0.72,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function onPointerMove(event: PointerEvent<HTMLButtonElement>) {
+    const active = drag.current;
+    if (active?.pointerId !== event.pointerId || tearStarted.current || active.distance <= 0) return;
+    const offset = event.clientX - active.startX;
+    if (Math.abs(offset) > 5) suppressClick.current = true;
+    const progress = Math.min(1, Math.max(0, offset / active.distance));
+    setTearProgress(progress);
+    if (progress === 1) tear();
+  }
+
+  function endDrag(event: PointerEvent<HTMLButtonElement>) {
+    if (drag.current?.pointerId !== event.pointerId) return;
+    drag.current = null;
+    if (!tearStarted.current) setTearProgress(0);
   }
 
   const allRevealed = revealed.size === cards.length;
   const newCount = cards.filter((card) => !card.duplicate).length;
-  const glow = { "--best": `var(--rarity-${best})` } as CSSProperties;
+  const effects = {
+    "--best": `var(--rarity-${best})`,
+    "--tear": tearProgress,
+    "--tear-ms": `${TEAR_MS * scale}ms`,
+  } as CSSProperties;
 
   return (
     <div
@@ -149,45 +187,40 @@ export default function PackOpening({
       <button
         className="pack-skip"
         type="button"
-        onClick={() => setStage("summary")}
+        onClick={showSummary}
         hidden={stage === "summary"}
       >
         SKIP
       </button>
 
       {(stage === "sealed" || stage === "tearing") && (
-        <div className="pack-stage" style={glow}>
-          <button
-            type="button"
-            className={
-              "pack" +
-              (featured ? " featured" : "") +
-              (stage === "tearing" ? " torn" : "")
-            }
-            onClick={tear}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={() => setDragStart(null)}
-            onPointerLeave={() => setDragStart(null)}
-            aria-label={`Tear open ${packName}`}
-          >
-            <span className="pack-top" aria-hidden="true">
-              <span className="pack-tear-line" />
-            </span>
-            <span className="pack-body" aria-hidden="true">
+        <div className="pack-stage" style={effects}>
+          <div className={`foil-pack${featured ? " featured" : ""}`}>
+            <div className="pack-spotlight" aria-hidden="true" />
+            <div className="pack-stack" aria-hidden="true"><span>D</span></div>
+            <div className="pack-body" aria-hidden="true">
               <span className="pack-logo">DECKISM</span>
               <span className="pack-name">{packName}</span>
-              <span className="pack-count">
-                {cards.length} {cards.length === 1 ? "CARD" : "CARDS"}
-              </span>
-            </span>
-            <span className="pack-light" aria-hidden="true" />
-          </button>
-          <p className="pack-hint" aria-live="polite">
-            {stage === "sealed"
-              ? "Click the pack, or drag across the top, to tear it open"
-              : " "}
-          </p>
+              <span className="pack-count">{cards.length} {cards.length === 1 ? "CARD" : "CARDS"}</span>
+            </div>
+            <div className="pack-strip" aria-hidden="true" />
+            <button
+              type="button"
+              className="pack-seam"
+              ref={tearButton}
+              onClick={(event) => { if (event.detail === 0 || !suppressClick.current) tear(); }}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+              onLostPointerCapture={endDrag}
+              disabled={stage === "tearing"}
+              aria-label={`Tear open ${packName}`}
+            >
+              <span aria-hidden="true" />
+            </button>
+          </div>
+          <p className="pack-hint">{stage === "sealed" && "Drag the seal right or click to tear"}</p>
         </div>
       )}
 
@@ -206,6 +239,7 @@ export default function PackOpening({
                 <li key={index} className="pull-slot" style={style}>
                   <button
                     type="button"
+                      ref={index === 0 ? firstCard : null}
                     className={
                       `pull-card rarity-${card.rarity}` +
                       (isRevealed ? " flipped" : "") +
@@ -239,7 +273,7 @@ export default function PackOpening({
               <button
                 className="gacha-btn primary"
                 type="button"
-                onClick={() => setStage("summary")}
+                onClick={showSummary}
               >
                 CONTINUE
               </button>
@@ -277,7 +311,7 @@ export default function PackOpening({
             ))}
           </ul>
           <div className="pull-actions">
-            <button className="gacha-btn" type="button" onClick={onClose}>
+            <button className="gacha-btn" type="button" onClick={onClose} ref={doneButton}>
               DONE
             </button>
             <button

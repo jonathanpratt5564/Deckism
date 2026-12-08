@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { MatchAction, LegalGameActions } from "../../../shared/src/match";
+import type { LifeReveal } from "../../../shared/src/effectTypes";
 import { getLegalGameActions } from "../../../engine/src/legalActions";
 import { MatchBoard, type MatchOutcome } from "../game/MatchBoard";
 import type {
@@ -181,8 +182,25 @@ function Match({ viewerId }: { viewerId?: string }) {
   const [rematchRequested, setRematchRequested] = useState(false);
   const [opponentRequestedRematch, setOpponentRequestedRematch] =
     useState(false);
-  const [showDrawPhase, setShowDrawPhase] = useState(false);
-  const [events, setEvents] = useState<string[]>([]);
+  const [lifeReveals, setLifeReveals] = useState<LifeReveal[]>([]);
+  const seenLifeReveals = useRef(new Set<number>());
+  const addLifeReveals = useCallback((reveals: LifeReveal[] = []) => {
+    const fresh = reveals.filter(({ id }) => {
+      if (seenLifeReveals.current.has(id)) return false;
+      seenLifeReveals.current.add(id);
+      return true;
+    });
+    if (fresh.length) setLifeReveals((current) => [...current, ...fresh]);
+  }, []);
+  const dismissLifeReveal = useCallback((id: number) => {
+    setLifeReveals((current) => current.filter((reveal) => reveal.id !== id));
+  }, []);
+  const resetPractice = () => {
+    seenLifeReveals.current.clear();
+    setLifeReveals([]);
+    setPractice(createPracticeMatch());
+    setPracticeError("");
+  };
   const [currentBalance, setCurrentBalance] = useState<number | null>(null);
   const inFlight = useRef(false);
   const activeMatchId = useRef(matchId);
@@ -213,6 +231,8 @@ function Match({ viewerId }: { viewerId?: string }) {
   useEffect(() => {
     activeMatchId.current = matchId;
     inFlight.current = false;
+    seenLifeReveals.current.clear();
+    setLifeReveals([]);
     setBusy(false);
     setServerView(null);
     setServerMatch(null);
@@ -246,7 +266,7 @@ function Match({ viewerId }: { viewerId?: string }) {
     const onGame = (update: MatchGameUpdate) => {
       if (disposed || (update.matchId && update.matchId !== matchId)) return;
       updateView(update.view);
-      setEvents(update.events);
+      addLifeReveals(update.lifeReveals);
     };
     const reconnect = () => {
       setConnection("connecting");
@@ -310,13 +330,7 @@ function Match({ viewerId }: { viewerId?: string }) {
       socket.off("match:rematchStarted", rematchStarted);
       socket.off("match:rematchRequested", rematchRequestedByOpponent);
     };
-  }, [matchId, navigate]);
-  useEffect(() => {
-    setShowDrawPhase(events.includes("Draw phase resolved."));
-    if (!events.includes("Draw phase resolved.")) return;
-    const timer = window.setTimeout(() => setShowDrawPhase(false), 700);
-    return () => window.clearTimeout(timer);
-  }, [events]);
+  }, [addLifeReveals, matchId, navigate]);
 
   // Online clicks send commands only. The board changes when the server acknowledges them.
   function sendAction(action: MatchAction) {
@@ -348,7 +362,7 @@ function Match({ viewerId }: { viewerId?: string }) {
             : current,
         );
       if (!reply.ok) setServerError(reply.error ?? "The action was rejected.");
-      else setEvents(reply.events ?? []);
+      else addLifeReveals(reply.lifeReveals);
     });
   }
   function concede() {
@@ -386,6 +400,8 @@ function Match({ viewerId }: { viewerId?: string }) {
     return (
       <MatchBoard
         view={practice}
+        lifeReveal={lifeReveals[0]}
+        onLifeRevealDone={dismissLifeReveal}
         legal={getLegalGameActions(game, game.activePlayer)}
         prompt={pendingEffect(practice)?.prompt}
         waitingForEffect={!!game.effects?.pending}
@@ -409,10 +425,7 @@ function Match({ viewerId }: { viewerId?: string }) {
           <div className="prompt-actions">
             <button
               className="mbtn primary"
-              onClick={() => {
-                setPractice(createPracticeMatch());
-                setPracticeError("");
-              }}
+              onClick={resetPractice}
             >
               Play again
             </button>
@@ -430,14 +443,12 @@ function Match({ viewerId }: { viewerId?: string }) {
           if (result.error) setPracticeError(result.error);
           else {
             setPractice(result.view);
+            addLifeReveals(result.view.engineState?.effects?.lifeReveals);
             setPracticeError("");
           }
         }}
         onConcede={() => navigate("/")}
-        onReset={() => {
-          setPractice(createPracticeMatch());
-          setPracticeError("");
-        }}
+        onReset={resetPractice}
       />
     );
   }
@@ -517,7 +528,13 @@ function Match({ viewerId }: { viewerId?: string }) {
     );
   const displayReward =
     serverView.reward ?? fallbackRewardFor(serverMatch, serverView);
-  const setup = (
+  const hasSetupActions =
+    serverView.canChooseFirstPlayer ||
+    serverView.canMulligan ||
+    serverView.phase === "decideFirstPlayer" ||
+    serverView.phase.startsWith("mulligan") ||
+    connection === "disconnected";
+  const setup = hasSetupActions ? (
     <>
       {serverView.canChooseFirstPlayer && (
         <div className="prompt-actions">
@@ -580,11 +597,13 @@ function Match({ viewerId }: { viewerId?: string }) {
         </button>
       )}
     </>
-  );
+  ) : null;
   return (
     <MatchBoard
       key={matchId}
       view={onlineBoard(serverView, serverMatch)}
+      lifeReveal={lifeReveals[0]}
+      onLifeRevealDone={dismissLifeReveal}
       legal={serverView.legalActions ?? noActions}
       prompt={
         serverMatch.status === "completed"
@@ -608,7 +627,6 @@ function Match({ viewerId }: { viewerId?: string }) {
             ? "Resolving action..."
             : undefined
       }
-      showDrawPhase={showDrawPhase}
       onAction={sendAction}
       onConcede={concede}
       extraActions={setup}

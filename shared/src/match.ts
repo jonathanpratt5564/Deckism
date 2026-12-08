@@ -152,6 +152,7 @@ export interface MatchGameUpdate {
   matchId?: string;
   view: MatchGameView;
   events: string[];
+  lifeReveals?: import("./effectTypes").LifeReveal[];
 }
 
 export interface MatchActionReply {
@@ -161,6 +162,7 @@ export interface MatchActionReply {
   error?: string;
   view?: MatchGameView;
   events?: string[];
+  lifeReveals?: import("./effectTypes").LifeReveal[];
 }
 
 // Public match metadata and the server-generated match history.

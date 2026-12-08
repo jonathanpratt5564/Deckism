@@ -474,7 +474,7 @@ export class MatchService {
   }
 
   //Used to clean up info before sending
-  publishChange(match, joinSocketIds = [], leaveSocketIds = [], events = []) {
+  publishChange(match, joinSocketIds = [], leaveSocketIds = [], events = [], lifeReveals = []) {
     this.onMatchChanged?.({
       match: this.getMatchState(match),
       joinSocketIds,
@@ -488,6 +488,7 @@ export class MatchService {
             socketIds: [...player.socketIds],
             view: this.getPlayerGameView(match, player.id),
             events,
+            ...(lifeReveals.length && { lifeReveals }),
           },
         ];
       }),
@@ -642,9 +643,10 @@ export class MatchService {
         version: match.gameVersion,
         view: this.getPlayerGameView(match, player.id),
         events: result?.events ?? [],
+        lifeReveals: match.gameState.effects?.lifeReveals ?? [],
       };
       this.rememberAction(match, player.id, requestId, response);
-      this.publishChange(match, [], leaveSocketIds, response.events);
+      this.publishChange(match, [], leaveSocketIds, response.events, response.lifeReveals);
       return response;
     } catch (error) {
       return this.rememberAction(

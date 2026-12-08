@@ -21,6 +21,7 @@ import { processGameAction } from "../../../engine/src/actionProcessor";
 import { move } from "../../../engine/src/gameActions";
 import { resolveCardEffects } from "../../../engine/src/effectResolver";
 import { MatchService } from "../../../server/services/matchService.js";
+import { cardsById } from "../../../shared/src/cards/index";
 import type { MatchActionReply, MatchActionRequest } from "../../../shared/src/match";
 const socketMock = vi.hoisted(() => ({
     connected: true,
@@ -64,7 +65,11 @@ describe("practice match screen", () => {
         await user.click(prompt.getByRole("button", { name: "Confirm order" }));
         prompt = within(screen.getByRole("region", { name: "Ability choice" }));
         expect(prompt.getByText(/from your hand.*bottom of your deck/i)).toBeInTheDocument();
-        await user.click(prompt.getByRole("button", { name: /Select Sukuna's Finger/ }));
+        expect(prompt.queryByRole("img")).not.toBeInTheDocument();
+        const handCard = within(screen.getByRole("group", { name: "You hand" }))
+            .getByRole("button", { name: /Select Sukuna's Finger/ });
+        await user.click(handCard);
+        expect(handCard).toHaveAttribute("aria-pressed", "true");
         await user.click(prompt.getByRole("button", { name: "Confirm selection" }));
         expect(screen.queryByRole("region", { name: "Ability choice" })).not.toBeInTheDocument();
         expect(
@@ -135,6 +140,61 @@ function onlineFixture(
 }
 
 describe("casual match uses the practice board", () => {
+    it("broadcasts a revealed life card to both players and times out its trigger banner", async () => {
+        const fixture = onlineFixture((game) => {
+            game.gamePhase = "attackFirstPlayer";
+            game.player2.life.at(-1)!.card = cardsById["JJK-1-067"];
+        });
+        const { service, match, listeners } = fixture;
+        match.players[0].socketIds.add("one");
+        match.players[1].socketIds.add("two");
+        const broadcast = vi.fn();
+        service.onMatchChanged = broadcast;
+        await service.processPlayerAction("one", {
+            matchId: match.id,
+            requestId: "attack-for-life-preview",
+            expectedVersion: 0,
+            action: { type: "attack", instanceId: match.gameState.player1.frontLine[0].instanceId },
+        });
+        const hit = await service.processPlayerAction("two", {
+            matchId: match.id,
+            requestId: "take-hit-for-life-preview",
+            expectedVersion: 1,
+            action: { type: "resolveEffect", choice: { targetInstanceIds: [] } },
+        });
+        expect(hit.lifeReveals).toEqual([{ id: expect.any(Number), cardId: "JJK-1-067" }]);
+        const updates = broadcast.mock.lastCall?.[0].gameUpdates;
+        expect(updates).toHaveLength(2);
+        for (const update of updates) expect(update.lifeReveals).toEqual(hit.lifeReveals);
+        service.clearPlayTimer(match);
+
+        vi.useFakeTimers();
+        try {
+            act(() => {
+                listeners.get("match:gameUpdated")?.(updates[0]);
+                listeners.get("match:gameUpdated")?.(updates[0]);
+            });
+            const banner = screen.getByRole("status", { name: "Life card revealed" });
+            expect(within(banner).getByRole("heading", { name: "Domain Expansion" })).toBeInTheDocument();
+            expect(within(banner).getByRole("img", { name: "Domain Expansion" })).toBeInTheDocument();
+            expect(within(banner).getByText(/\[FINAL\]/)).toBeInTheDocument();
+            act(() => {
+                listeners.get("match:gameUpdated")?.({
+                    ...updates[0],
+                    lifeReveals: [{ id: hit.lifeReveals![0].id + 1, cardId: "JJK-1-036" }],
+                });
+            });
+            act(() => vi.advanceTimersByTime(2760));
+            const next = screen.getByRole("status", { name: "Life card revealed" });
+            expect(within(next).getByRole("img", { name: "Kiyotaka Ijichi" })).toBeInTheDocument();
+            expect(next).toHaveTextContent(/^Kiyotaka Ijichi$/);
+            act(() => vi.advanceTimersByTime(2760));
+            expect(screen.queryByRole("status", { name: "Life card revealed" })).not.toBeInTheDocument();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it("shows deck art only on revealed AP cards", async () => {
         const { match, service } = onlineFixture((game) => {
             game.player2.ap[0].faceUp = true;
@@ -208,6 +268,7 @@ describe("casual match uses the practice board", () => {
             }),
         );
         const slot = screen.getByRole("button", { name: "Play to energy line slot 1" });
+        expect(screen.queryByText("Match actions")).not.toBeInTheDocument();
         expect(slot).toHaveClass("drop");
         expect(screen.getByRole("button", { name: "Play to front line slot 1" })).toHaveClass(
             "drop",
@@ -236,7 +297,9 @@ describe("casual match uses the practice board", () => {
         await user.click(prompt.getByRole("button", { name: "Confirm order" }));
         await fixture.acknowledge();
         prompt = within(screen.getByRole("region", { name: "Ability choice" }));
-        await user.click(prompt.getByRole("button", { name: /Select Sukuna's Finger/ }));
+        expect(prompt.queryByRole("img")).not.toBeInTheDocument();
+        await user.click(within(screen.getByRole("group", { name: "You hand" }))
+            .getByRole("button", { name: /Select Sukuna's Finger/ }));
         await user.click(prompt.getByRole("button", { name: "Confirm selection" }));
         await fixture.acknowledge();
         expect(screen.queryByRole("region", { name: "Ability choice" })).not.toBeInTheDocument();
@@ -334,6 +397,10 @@ describe("casual match uses the practice board", () => {
             name: "Select Shoko Ieiri (JJK-1-035) on the front line",
         });
         expect(target).toHaveClass("target");
+        const prompt = within(screen.getByRole("region", { name: "Ability choice" }));
+        expect(prompt.queryByRole("button", { name: /Select .*card [0-9]/i })).not.toBeInTheDocument();
+        await user.hover(target);
+        expect(within(screen.getByRole("region", { name: "Card inspect" })).getByText("Shoko Ieiri")).toBeInTheDocument();
         await user.click(target);
         expect(target).toHaveClass("picked");
         await user.click(screen.getByRole("button", { name: "Confirm selection" }));

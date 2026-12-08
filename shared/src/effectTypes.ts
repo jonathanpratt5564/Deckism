@@ -2,6 +2,10 @@
 import type { Ability, CardAction, Step } from "./abilityTypes";
 
 export type PlayerId = "player1" | "player2";
+export interface LifeReveal {
+    id: number;
+    cardId: string;
+}
 export interface EffectChoice {
     targetInstanceIds?: string[];
     option?: string;
@@ -51,6 +55,7 @@ export interface TimedEffect {
     endOfMain?: boolean;
 }
 export interface EffectRuntime {
+    lifeReveals?: LifeReveal[];
     queue: AbilityExecution[];
     pending?: EffectResolution;
     used: string[];

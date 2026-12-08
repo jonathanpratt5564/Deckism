@@ -1193,6 +1193,7 @@ export function resolveLifeTrigger(
         moveWithEffects(source, player.sideline, "top", { game, source, controllerId });
 
     const orderGroup = runtime(game).nextId++;
+    (runtime(game).lifeReveals ??= []).push({ id: orderGroup, cardId: source.card.id });
 
     abilities.forEach((ability, index) => {
         if (!eligible(ability, { game, source, controllerId })) return;
@@ -1315,10 +1316,14 @@ function advanceCombat(game: GameState): void {
             } else delete effects.combat;
             return;
         }
-        combat.stage = "block";
         const blockers = game[combat.defenderId].frontLine.filter(
             (card) => card.card.type === "Character" && card.active,
         );
+        if (!blockers.length) {
+            resolveCombatChoice(game, { targetInstanceIds: [] });
+            return;
+        }
+        combat.stage = "block";
         effects.pending = {
             sourceInstanceId: attacker.instanceId,
             abilityIndex: -2,
