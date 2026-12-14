@@ -39,6 +39,8 @@ type HomeProfile = {
     rank?: { name: string | null; imageUrl?: string | null } | null;
 };
 
+declare const __APP_VERSION__: string;
+
 const HOME_PROFILE_CACHE_KEY = "deckism-home-profile";
 
 function readCachedHomeProfile(): HomeProfile | null {
@@ -196,6 +198,7 @@ function Home({ onLogout }: { onLogout: () => void }) {
                             </ul>
                         ))}
                     </nav>
+                    <p className="home-version">{__APP_VERSION__}</p>
                 </div>
 
                 <div className="home-main">

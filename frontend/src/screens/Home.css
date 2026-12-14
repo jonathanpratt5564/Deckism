@@ -176,6 +176,14 @@
 
 .home-points::before { content: "◉ "; }
 
+.home-version {
+  margin: 0.35rem 0 0;
+  padding: 0 0.85rem;
+  color: rgba(217, 205, 209, 0.45);
+  font: 600 0.68rem/1 var(--font-display);
+  letter-spacing: 0.08em;
+}
+
 .home-main {
   min-width: 0;
   display: grid;
