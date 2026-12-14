@@ -241,7 +241,7 @@ const scripts: Record<string, Ability[]> = {
     ],
     "SAO-1-030": [onPlay([oppFront({ bp: { max: { if: has(alice), then: 5000, else: 3000 } } }, 1), sideline])],
     "SAO-1-031": [onPlay([{ do: "look", n: 5, pick: { filter: { names: [kirito, alice, eugeo] }, max: 2, to: "hand" }, rest: "arrange" }])],
-    "SAO-1-032": [onPlay([{ do: "apActivate", n: 2, min: 0, choose: true }])],
+    "SAO-1-032": [onPlay([{ do: "apActivate", n: 2 }])],
     "SAO-1-033": [
         onPlay([
             chooseOne(
@@ -393,7 +393,7 @@ const scripts: Record<string, Ability[]> = {
             ]),
         ], { condition: count({ ...char, ...aloFilter }) }),
     ],
-    "SAO-1-063": [onPlay([{ do: "apActivate", n: 2, min: 0, choose: true }])],
+    "SAO-1-063": [onPlay([{ do: "apActivate", n: 2 }])],
     "SAO-1-064": [
         onPlay([
             oppFront({
@@ -485,7 +485,7 @@ const scripts: Record<string, Ability[]> = {
             ifThen({ condition: "selectedMatches", filter: { names: [sinon] } }, [key("snipe", SELECTED)]),
         ]),
     ],
-    "SAO-1-098": [onPlay([{ do: "apActivate", n: 2, min: 0, choose: true }])],
+    "SAO-1-098": [onPlay([{ do: "apActivate", n: 2 }])],
     "SAO-1-099": [
         onPlay([
             ownFront({}, 1),
@@ -770,7 +770,7 @@ const scripts: Record<string, Ability[]> = {
             ]),
         ]),
     ],
-    "SAO-2-057": [onPlay([{ do: "apActivate", n: 2, min: 0, choose: true }])],
+    "SAO-2-057": [onPlay([{ do: "apActivate", n: 2 }])],
     "SAO-2-058": [
         onPlay([
             ownFront({}, 1),

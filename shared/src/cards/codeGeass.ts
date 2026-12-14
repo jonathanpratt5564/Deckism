@@ -255,7 +255,7 @@ const TABLES: Record<number, SeriesCardMeta> = {
       26: [onPlay([look(4, fhsOrTohdoh, 1)])],
       27: [entersActive, mainOpt([draw(1), discardCards(1)], [tap])],
       28: [onPlay([{ do: "playFromSideline", filter: { ...unit, colors: ["Purple"], energy: { max: 3 }, ap: { min: 1, max: 1 } }, min: 1, max: 1, line: "field", active: false, chooseLine: true }])],
-      29: [onPlay([apActivate(2)])],
+      29: [onPlay([{ do: "apActivate", n: 2 }])],
       30: [onPlay([
         ...actOppFront(5000, { action: "sideline" }, 1, 1),
         { do: "if", cond: hasField("Lelouch Lamperouge"), then: [apActivate(1)] },

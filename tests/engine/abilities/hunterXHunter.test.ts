@@ -47,10 +47,8 @@ describe("Hunter x Hunter card effects", () => {
         put(g.player1.event, license);
         put(g.player1.ap, ap1, ap2);
 
-        resolveCardEffects(g, "player1", license, "onPlay");
-        resumeAbilityResolution(g, "player1", {
-            targetInstanceIds: [ap1.instanceId, ap2.instanceId],
-        });
+        const prompt = resolveCardEffects(g, "player1", license, "onPlay");
+        expect(prompt[0]).toMatchObject({ status: "resolved" });
 
         expect(ap1.active).toBe(true);
         expect(ap2.active).toBe(true);

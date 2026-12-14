@@ -16,6 +16,7 @@ const allOn: GameSettings = {
   confirmEndTurn: true,
   confirmAttack: true,
   confirmPlayCard: true,
+  confirmEffect: true,
   confirmConcede: true,
 };
 const allOff: GameSettings = {
@@ -24,6 +25,7 @@ const allOff: GameSettings = {
   confirmEndTurn: false,
   confirmAttack: false,
   confirmPlayCard: false,
+  confirmEffect: false,
   confirmConcede: false,
 };
 const nothing: LegalGameActions = {

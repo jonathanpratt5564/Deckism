@@ -66,8 +66,24 @@ function project(view: MatchView, game: GameState): MatchView {
             energyActive: totalEnergy(player, true),
         };
     };
+    const pending = game.effects?.pending;
+    let activeEffect: MatchView["activeEffect"];
+    if (pending) {
+        const all = [
+            ...game.player1.frontLine, ...game.player1.energyLine, ...game.player1.event, ...game.player1.sideline, ...game.player1.removal, ...game.player1.hand, ...game.player1.life,
+            ...game.player2.frontLine, ...game.player2.energyLine, ...game.player2.event, ...game.player2.sideline, ...game.player2.removal, ...game.player2.hand, ...game.player2.life,
+        ];
+        const sourceCard = all.find((c) => c.instanceId === pending.sourceInstanceId);
+        activeEffect = {
+            ...(sourceCard?.card?.id && { sourceCardId: sourceCard.card.id }),
+            actor: pending.choiceController === "player1" ? "you" : "opponent",
+            message: pending.message ?? "Resolving ability",
+        };
+    }
+
     return {
         ...view,
+        activeEffect,
         engineState: game,
         sidelines: game.player1.sideline.length,
         discards: game.player1.removal.length,

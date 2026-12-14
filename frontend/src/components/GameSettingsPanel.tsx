@@ -4,13 +4,14 @@ import { useGameSettings, type GameSettings } from "../lib/gameSettings";
 import { soundManager, type SoundChannel } from "../lib/sound";
 import "./GameSettingsPanel.css";
 
-type ToggleKey = "confirmEndPhase" | "confirmEndTurn" | "confirmAttack" | "confirmPlayCard" | "confirmConcede";
+type ToggleKey = "confirmEndPhase" | "confirmEndTurn" | "confirmAttack" | "confirmPlayCard" | "confirmEffect" | "confirmConcede";
 
 const CONFIRMATIONS: { key: ToggleKey; label: string; hint: string }[] = [
   { key: "confirmEndTurn", label: "End turn", hint: "Ask before ending your turn." },
   { key: "confirmEndPhase", label: "End phase / Skip AP Draw", hint: "Ask before leaving the Draw, Movement, Main or Attack Phase." },
   { key: "confirmAttack", label: "Attack and Snipe", hint: "Ask before declaring an attack." },
   { key: "confirmPlayCard", label: "Play card and Raid", hint: "Ask before paying to play a card." },
+  { key: "confirmEffect", label: "Effect choices", hint: "Ask before confirming an effect target or choice." },
   { key: "confirmConcede", label: "Concede", hint: "Ask before conceding the match." },
 ];
 

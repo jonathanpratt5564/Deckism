@@ -9,7 +9,7 @@ export const JJK_1_067: Card = {
   "baseAp": 1,
   "baseEnergyRequired": 3,
   abilities: [
-    onPlay([{ do: "apActivate", n: 2, choose: true }]),
+    onPlay([{ do: "apActivate", n: 2 }]),
   ],
   "trigger": "final",
   "abilityText": "Choose up to two of your AP cards and switch them to active.",

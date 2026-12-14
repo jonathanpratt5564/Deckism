@@ -421,7 +421,7 @@ const cardScripts: Record<string, Ability[]> = {
             bp(SELECTED, 1000),
         ]),
     ])],
-    "SMD-1-039": [onPlay([{ do: "apActivate", n: 2, choose: true }])],
+    "SMD-1-039": [onPlay([{ do: "apActivate", n: 2 }])],
     "SMD-1-040": [
         { zone: "hand", condition: nameOnField("Shin Asakura"), mods: [{ mod: "apReduction", n: 1 }] },
         onPlay([
@@ -496,7 +496,7 @@ const cardScripts: Record<string, Ability[]> = {
     ], { condition: extraDraw, oncePerTurn: true })],
     "SMD-1-055": [
         ...raid("Shishiba", [
-            onPlay([{ do: "if", cond: extraDraw, then: [{ do: "apActivate", n: 2, choose: true, min: 1 }] }], {
+            onPlay([{ do: "if", cond: extraDraw, then: [{ do: "apActivate", n: 2 }] }], {
                 namedOnce: true,
             }),
         ]),
@@ -647,7 +647,7 @@ const cardScripts: Record<string, Ability[]> = {
         act(SELECTED, { action: "grant", mods: [{ mod: "keyword", target: SELECTED, k: "cannotBeBlockedBy4000", v: true }], duration: "turn" }),
     ])],
     "SMD-1-074": [onPlay([look(5, affinity("The Order"), "hand", 2)])],
-    "SMD-1-075": [onPlay([{ do: "apActivate", n: 2, choose: true }])],
+    "SMD-1-075": [onPlay([{ do: "apActivate", n: 2 }])],
     "SMD-1-076": [onPlay([
         drawCards(),
         { do: "if", cond: extraDraw, then: [{ do: "apActivate", n: 1, choose: true }] },

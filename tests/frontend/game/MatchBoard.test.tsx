@@ -56,6 +56,7 @@ const allOff: Partial<GameSettings> = {
   confirmEndTurn: false,
   confirmAttack: false,
   confirmPlayCard: false,
+  confirmEffect: false,
   confirmConcede: false,
 };
 
@@ -365,5 +366,93 @@ describe("viewing sideline and removal", () => {
     await user.click(screen.getByRole("button", { name: "View Rival removal (0 cards)" }));
     const rivalDialog = screen.getByRole("dialog", { name: "Rival removal" });
     expect(within(rivalDialog).getByText("No cards in the removal.")).toBeInTheDocument();
+  });
+});
+
+describe("effect prompts and center banner", () => {
+  it("hides 0-to-1 counter, confirms single targets when confirmEffect is on, and resolves immediately when off", async () => {
+    const board = view("mainFirstPlayer");
+    board.opponent.frontLine = [{ instanceId: "opp-1", cardId: "JJK-1-038", bp: 3000, gen: 1, active: true }];
+    const prompt = {
+      status: "requiresTarget" as const,
+      message: "Choose one opponent character to sideline.",
+      targetInstanceIds: ["opp-1"],
+      minimumTargets: 1,
+      maximumTargets: 1,
+    };
+
+    const user = userEvent.setup();
+    const onActionConfirm = vi.fn();
+    const first = render(
+      <SettingsContext.Provider
+        value={{
+          settings: { ...DEFAULT_GAME_SETTINGS, ...allOff, confirmEffect: true },
+          loaded: true,
+          saveError: "",
+          updateSettings: () => {},
+        }}
+      >
+        <MatchBoard
+          view={board}
+          legal={noActions}
+          canAct
+          prompt={prompt}
+          onAction={onActionConfirm}
+          onConcede={vi.fn()}
+        />
+      </SettingsContext.Provider>,
+    );
+
+    expect(screen.queryByText(/Selected 0; choose 1 to 1/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Select Yuji Itadori/ }));
+    expect(onActionConfirm).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Confirm effect choice?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(onActionConfirm).toHaveBeenCalledWith({
+      type: "resolveEffect",
+      choice: { targetInstanceIds: ["opp-1"] },
+    });
+    first.unmount();
+
+    const onActionImmediate = vi.fn();
+    render(
+      <SettingsContext.Provider
+        value={{
+          settings: { ...DEFAULT_GAME_SETTINGS, ...allOff, confirmEffect: false },
+          loaded: true,
+          saveError: "",
+          updateSettings: () => {},
+        }}
+      >
+        <MatchBoard
+          view={board}
+          legal={noActions}
+          canAct
+          prompt={prompt}
+          onAction={onActionImmediate}
+          onConcede={vi.fn()}
+        />
+      </SettingsContext.Provider>,
+    );
+    await user.click(screen.getByRole("button", { name: /Select Yuji Itadori/ }));
+    expect(onActionImmediate).toHaveBeenCalledWith({
+      type: "resolveEffect",
+      choice: { targetInstanceIds: ["opp-1"] },
+    });
+  });
+
+  it("shows a center-board banner with the card and effect message when an effect is active", () => {
+    const board = view("mainFirstPlayer");
+    board.activeEffect = {
+      sourceCardId: "JJK-1-038",
+      actor: "opponent",
+      message: "Choosing a character to sideline.",
+    };
+    renderBoard("mainFirstPlayer", allOff, noActions, board);
+
+    const banner = screen.getByRole("status");
+    expect(within(banner).getByText("Yuji Itadori")).toBeInTheDocument();
+    expect(within(banner).getByText("Rival")).toBeInTheDocument();
+    expect(within(banner).getByText("Choosing a character to sideline.")).toBeInTheDocument();
   });
 });

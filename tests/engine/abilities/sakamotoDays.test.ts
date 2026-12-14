@@ -286,27 +286,21 @@ describe("Sakamoto Days card effects", () => {
         expect(g.player1.deck).toHaveLength(2);
     });
 
-    it("lets players choose which AP cards to activate", () => {
+    it("automatically activates the first two rested AP cards without prompting", () => {
         const g = game();
         const event = printed("SMD-1-039");
         const ap1 = card("ap-1", [], { type: "AP", color: null });
         const ap2 = card("ap-2", [], { type: "AP", color: null });
         const ap3 = card("ap-3", [], { type: "AP", color: null });
         ap1.active = false;
-        ap2.active = false;
+        ap2.active = true;
+        ap3.active = false;
         put(g.player1.event, event);
         put(g.player1.ap, ap1, ap2, ap3);
 
         const prompt = resolveCardEffects(g, "player1", event, "onPlay");
-        expect(prompt[0]).toMatchObject({
-            status: "requiresTarget",
-            minimumTargets: 0,
-            maximumTargets: 2,
-            targetInstanceIds: [ap1.instanceId, ap2.instanceId],
-        });
-        resumeAbilityResolution(g, "player1", { targetInstanceIds: [ap2.instanceId] });
-
-        expect(ap1.active).toBe(false);
+        expect(prompt[0]).toMatchObject({ status: "resolved" });
+        expect(ap1.active).toBe(true);
         expect(ap2.active).toBe(true);
         expect(ap3.active).toBe(true);
     });
@@ -333,7 +327,7 @@ describe("Sakamoto Days card effects", () => {
         });
     });
 
-    it("requires at least one AP when Shishiba activates one or two resting APs", () => {
+    it("automatically activates Shishiba's resting APs without prompting", () => {
         const g = game();
         const shishiba = printed("SMD-1-055");
         shishiba.raided = true;
@@ -346,15 +340,10 @@ describe("Sakamoto Days card effects", () => {
         runtime(g).extraDraws = [{ side: "player1", turn: g.turn, count: 1 }];
 
         const prompt = resolveCardEffects(g, "player1", shishiba, "onPlay");
-        expect(prompt[0]).toMatchObject({
-            status: "requiresTarget",
-            minimumTargets: 1,
-            maximumTargets: 2,
-        });
-        resumeAbilityResolution(g, "player1", { targetInstanceIds: [ap1.instanceId] });
+        expect(prompt[0]).toMatchObject({ status: "resolved" });
 
         expect(ap1.active).toBe(true);
-        expect(ap2.active).toBe(false);
+        expect(ap2.active).toBe(true);
     });
 
     it("offers Raid for a character played from hand and excludes its attacker as a Raid base", () => {

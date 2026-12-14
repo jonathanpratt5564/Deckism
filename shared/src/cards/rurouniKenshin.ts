@@ -140,7 +140,7 @@ const scripts: Record<string, Ability[]> = {
             { condition: "selectedMatches", filter: { energy: { min: 4 } } },
         ] }, then: [discard()] },
     ])],
-    "027": [onPlay([{ do: "select", side: "self", zones: ["ap"], filter: {}, min: 0, max: 2, prompt: "Choose up to two AP cards", saveAs: "aps" }, { do: "act", target: { ref: "saved", key: "aps" }, action: { action: "activate" } }])],
+    "027": [onPlay([{ do: "apActivate", n: 2 }])],
     "028": [onPlay([
         opposing({ types: ["Character"], bp: { max: { count: { side: "self", zones: ["area"], filter: name("Aoshi Shinomori") }, times: 1000, plus: 3000 } } }, 1),
         A.sideline,
@@ -161,7 +161,7 @@ const scripts: Record<string, Ability[]> = {
         A.sideline,
         { do: "if", cond: hasName("Seijuro Hiko"), then: [own(name("Kenshin Himura"), 0), bp(SELECTED, 1000)] },
     ])],
-    "031": [onPlay([{ do: "apActivate", n: 2, choose: true }])],
+    "031": [onPlay([{ do: "apActivate", n: 2 }])],
     "032": [onPlay([
         own(name("Kenshin Himura"), 1),
         bp(SELECTED, 2000),
@@ -307,12 +307,12 @@ const scripts: Record<string, Ability[]> = {
         main([A.act(SELF, { action: "sideline" })], restCost),
         { timing: "whenSidelined", steps: [{ do: "draw", n: 2 }] },
     ],
-    "063": [onPlay([{ do: "apActivate", n: 2, choose: true }])],
+    "063": [onPlay([{ do: "apActivate", n: 2 }])],
     "064": [onPlay([
         opposing({ types: ["Character"], bp: { max: { if: hasName("Hajime Saito"), then: 5000, else: 3000 } } }, 1),
         A.sideline,
     ])],
-    "065": [onPlay([{ do: "apActivate", n: 2, choose: true }])],
+    "065": [onPlay([{ do: "apActivate", n: 2 }])],
     "066": [onPlay([
         opposing({ types: ["Character"], bp: { max: { count: { side: "self", zones: ["area", "sideline"], filter: trait("Ten Swords") }, times: 1000 } } }, 1),
         A.sideline,
@@ -443,8 +443,8 @@ const scripts: Record<string, Ability[]> = {
         keyword(SELECTED, "impact", 1),
         A.drawCards(),
     ])],
-    "096": [onPlay([{ do: "apActivate", n: 2, choose: true }])],
-    "097": [onPlay([{ do: "apActivate", n: 2, choose: true }])],
+    "096": [onPlay([{ do: "apActivate", n: 2 }])],
+    "097": [onPlay([{ do: "apActivate", n: 2 }])],
     "098": [
         onPlay([opposing(), A.rest]),
         { timing: "whenSidelined", condition: { condition: "sidelinedFromHandByRedKenshin" }, steps: [A.drawCards()] },

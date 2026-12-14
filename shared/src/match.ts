@@ -93,6 +93,11 @@ export interface MatchGameView {
   };
   legalActions?: LegalGameActions;
   waitingForEffect?: boolean;
+  activeEffect?: {
+    sourceCardId?: string;
+    actor: "you" | "opponent";
+    message: string;
+  };
   pendingEffect?: import("./effectTypes").EffectResolution;
   availableAbilities?: {
     instanceId: string;

@@ -46,7 +46,7 @@ const returnOne = onPlay([ifThen(count(cheap), [ownField(cheap, 1), A.bounce], [
 const grant = (ability: Ability, target: TargetRef = SELECTED): Step => ({ do: "grantAbility", target, ability });
 const swap = act(SELECTED, { action: "swapLine" });
 const freeze = act(SELF, { action: "stayStuck" });
-const ap: Step = { do: "apActivate", n: 2, min: 0, choose: true };
+const ap: Step = { do: "apActivate", n: 2 };
 const kill = (condition: Condition, base = 3000): Step[] =>
     [oppFront({ bp: { max: { if: condition, then: 5000, else: base } } }, 1), sideline];
 const fiveBonus = (plus = 0): Value => ({ sidelineGroupsOfFive: true, plus });

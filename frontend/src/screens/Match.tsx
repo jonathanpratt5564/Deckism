@@ -38,6 +38,7 @@ function onlineBoard(view: MatchGameView, match: ServerMatchState): MatchView {
   });
   return {
     revealedUnder: view.revealedUnder,
+    activeEffect: view.activeEffect,
     turn: view.turn,
     phase: view.phase,
     yourTurn: view.yourTurn,

@@ -137,7 +137,7 @@ export const key = (
   duration: Duration = "turn",
   add = false,
 ): Step => act(target, { action: "keyword", k, v, duration, ...(add ? { add: true } : {}) });
-export const finalAp: Ability = A.onPlay([{ do: "apActivate", n: 2, choose: true, min: 0 }]);
+export const finalAp: Ability = A.onPlay([{ do: "apActivate", n: 2 }]);
 export const entersActive: Ability = A.entersActive;
 export const stayStuck: Step = act(SELECTED, { action: "stayStuck" });
 export const topOrBottomLook = (n = 1): Step => ({ do: "look", n, rest: "either" });

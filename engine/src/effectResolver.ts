@@ -2737,11 +2737,14 @@ export function executeStep(
                 break;
             }
             let n = value(step.n);
+            let activated = 0;
             for (const card of player.ap)
                 if (n > 0 && card.faceUp && !card.active) {
                     card.active = true;
                     n--;
+                    activated++;
                 }
+            execution.did = activated > 0;
             break;
         }
         case "select":

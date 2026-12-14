@@ -289,9 +289,7 @@ const scripts: Record<string, Ability[]> = {
         }, 1),
         sideline,
     ])],
-    "HTR-1-032": [onPlay([{
-        do: "select", side: "self", zones: ["ap"], min: 0, max: 2, prompt: "Choose up to two AP cards",
-    }, act(SELECTED, { action: "activate" })])],
+    "HTR-1-032": [onPlay([{ do: "apActivate", n: 2 }])],
     "HTR-1-033": [
         continuous([{ mod: "apReduction", n: 1 }], {
             zone: "hand",
@@ -409,7 +407,7 @@ const scripts: Record<string, Ability[]> = {
         { do: "if", cond: { condition: "selectedMatches", filter: { bp: { min: 3000 } } }, then: [drawCards()] },
         { do: "if", cond: { condition: "selectedMatches", filter: { bp: { max: 2999 } } }, then: [drawCards(), discard()] },
     ])],
-    "HTR-1-062": [onPlay([{ do: "apActivate", n: 2, choose: true }])],
+    "HTR-1-062": [onPlay([{ do: "apActivate", n: 2 }])],
     "HTR-1-063": [onPlay([oppFront({ types: ["Character"] }, 1), bp(SELECTED, -2000)])],
     "HTR-1-064": [onPlay([
         { do: "look", n: 4, pick: { filter: { types: ["Character"], ...troupe }, max: 2, to: "hand" }, rest: "arrange" },
@@ -538,10 +536,7 @@ const scripts: Record<string, Ability[]> = {
         oppFront({ types: ["Character"], bp: { max: { maxBp: { side: "self", zones: ["area"], filter: { types: ["Character"] } } } } }, 1),
         { do: "if", cond: has("Gon Freecss"), then: [sideline], else: [act(SELECTED, { action: "toHand" })] },
     ])],
-    "HTR-1-099": [onPlay([
-        select("self", ["ap"], {}, 0, 2, "Choose up to two AP cards"),
-        act(SELECTED, { action: "activate" }),
-    ])],
+    "HTR-1-099": [onPlay([{ do: "apActivate", n: 2 }])],
     "HTR-1-098": [onPlay([
         select("opponent", ["frontLine"], { types: ["Character"] }, 1, 1, "Choose an opponent's front line character", "frontTarget"),
         select("opponent", ["energyLine"], { types: ["Character"] }, 1, 1, "Choose an opponent's energy line character", "energyTarget"),
@@ -755,7 +750,7 @@ const scripts: Record<string, Ability[]> = {
         select("self", ["sideline"], { traits: ["Razor Attack Team"], types: ["Character"] }, 0, 1, "Choose a Razor Attack Team character"),
         ifDid([act(SELECTED, { action: "playRested", line: "frontLine" })]),
     ])],
-    "HTR-2-036": [onPlay([{ do: "apActivate", n: 2, choose: true }])],
+    "HTR-2-036": [onPlay([{ do: "apActivate", n: 2 }])],
     "HTR-2-037": [onPlay([
         { do: "look", n: 5, pick: { filter: { anyOf: [{ names: ["Razor"] }, nenBeast] }, max: 2, distinctNames: true, to: "hand" }, rest: "arrange" },
     ])],

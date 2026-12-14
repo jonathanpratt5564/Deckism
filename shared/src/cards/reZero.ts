@@ -35,7 +35,7 @@ const boost = (n: number, condition?: Condition): Ability => ({ turn: "self", co
 const generation = (condition: Condition = A.selfIsActive): Ability => ({ condition, mods: [{ mod: "energyGen", n: 1 }] });
 const reduce = (condition: Condition, n = 1): Ability => ({ zone: "hand", condition, mods: [{ mod: "costReduction", n }] });
 const battery = main([A.selfEnergyGen, A.selfSidelineAtEndOfMain], undefined, [{ cost: "restSelf" }]);
-const readyAP = (n = 1): Step => ({ do: "apActivate", n, min: 0, choose: true });
+const readyAP = (n = 1): Step => (n === 2 ? { do: "apActivate", n } : { do: "apActivate", n, min: 0, choose: true });
 const pay = (steps: Step[]) => may("Pay 1 AP?", [{ do: "payAP" }], steps);
 const discard = (steps: Step[]) => may("Discard a card?", [A.discardFromHand()], steps);
 const search = (n: number, ...names: string[]) => onPlay([

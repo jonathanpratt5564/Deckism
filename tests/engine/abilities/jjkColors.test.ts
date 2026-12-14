@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { cards, cardsById, isCardPlayable } from "../../../shared/src/cards";
 import { getCardCopyLimit } from "../../../shared/src/deck";
 import { processGameAction } from "../../../engine/src/actionProcessor";
@@ -131,7 +131,7 @@ describe("JJK printed effects", () => {
                 const after = finishMinimum(g);
                 const ids = allInstances(after).map(card=>card.instanceId);
                 expect(new Set(ids).size).toBe(before);
-                const refreshesAp = s.card.id === "JJK-1-063";
+                const refreshesAp = s.card.id === "JJK-1-063" || s.card.id === "JJK-1-067";
                 expect(after[seat].ap.filter(ap=>!ap.active)).toHaveLength(
                     refreshesAp ? 0 : s.card.baseAp ?? 0,
                 );
@@ -161,8 +161,7 @@ describe("JJK printed effects", () => {
         });
 
         expect(result.ok, result.ok ? "" : result.error).toBe(true);
-        expect(runtime(g).pending?.maximumTargets).toBe(2);
-        resumeAbilityResolution(g, "player1", { targetInstanceIds: ["ap2", "ap3"] });
+        expect(runtime(g).pending).toBeUndefined();
         expect(player.ap.filter(ap => ap.active)).toHaveLength(2);
         expect(player.ap.filter(ap => !ap.active)).toHaveLength(1);
         expect(player.sideline).toContain(domain);

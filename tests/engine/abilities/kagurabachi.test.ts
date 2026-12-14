@@ -184,4 +184,21 @@ describe("Kagurabachi",()=>{
         refreshContinuousEffects(g);
         expect(host.bp).toBe(2000);
     });
+
+    it("plays Togo Shiba from hand active at attack phase start and returns another character to deck",()=>{
+        const g=game(),togo=k(50),chihiro=k(58),hakuri=k(47),e1=k(45),e2=k(46),e3=k(55),e4=k(56);
+        e1.energyGeneration=1; e2.energyGeneration=1; e3.energyGeneration=1; e4.energyGeneration=1;
+        put(g.player1.hand,togo);
+        put(g.player1.frontLine,chihiro,hakuri);
+        put(g.player1.energyLine,e1,e2,e3,e4);
+        refreshContinuousEffects(g);
+        resolveCardEffects(g,"player1",togo,"attackPhaseStart");
+        choose(g,"yes");
+        expect(g.player1.frontLine).toContain(togo);
+        expect(togo.active).toBe(true);
+        pick(g,chihiro);
+        choose(g,"top");
+        expect(g.player1.frontLine).not.toContain(chihiro);
+        expect(g.player1.deck[0]).toBe(chihiro);
+    });
 });

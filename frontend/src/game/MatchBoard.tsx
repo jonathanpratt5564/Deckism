@@ -738,14 +738,16 @@ export function MatchBoard({
   function toggleTarget(id: string) {
     if (!canAct || !prompt?.targetInstanceIds?.includes(id)) return;
     const max = prompt.maximumTargets ?? 1;
+    if (max === 1 && !prompt.arrange) {
+      submit({ targetInstanceIds: [id] });
+      return;
+    }
     setPicked(
       picked.includes(id)
         ? picked.filter((value) => value !== id)
-        : max === 1
-          ? [id]
-          : picked.length < max
-            ? [...picked, id]
-            : picked,
+        : picked.length < max
+          ? [...picked, id]
+          : picked,
     );
   }
   function clickHand(slot: SlotView) {
@@ -795,8 +797,26 @@ export function MatchBoard({
       requestAction({ type: "playCard", instanceId: selectedHand.instanceId, line });
   }
   function submit(choice: MatchChoice) {
-    if (prompt) dispatch({ type: "resolveEffect", choice });
+    if (!prompt) return;
+    const isSkip =
+      (choice.targetInstanceIds && choice.targetInstanceIds.length === 0) ||
+      choice.option === "no";
+    if (settings.confirmEffect && !isSkip) {
+      setPendingConfirm({
+        title: "Confirm effect choice?",
+        message: prompt.message,
+        confirmLabel: "Confirm",
+        action: { type: "resolveEffect", choice },
+      });
+      return;
+    }
+    dispatch({ type: "resolveEffect", choice });
   }
+  const centerEffect = view.activeEffect ?? (prompt ? {
+    actor: controlOpponent ? ("opponent" as const) : ("you" as const),
+    message: prompt.message,
+  } : undefined);
+  const centerEffectCard = centerEffect?.sourceCardId ? cardsById[centerEffect.sourceCardId] : undefined;
   const hint =
     selectedHand && ordinaryActions
       ? play
@@ -919,7 +939,29 @@ export function MatchBoard({
               onViewSideline={() => setPileView({ side: "opponent", zone: "sideline" })}
               onViewRemoval={() => setPileView({ side: "opponent", zone: "removal" })}
             />
-            <div className="combat">Combat Area</div>
+            {centerEffect ? (
+              <div className="center-effect-banner" role="status" aria-live="polite">
+                {centerEffect.sourceCardId && (
+                  <div className="center-effect-art">
+                    <CardArt cardId={centerEffect.sourceCardId} className="center-effect-img" />
+                  </div>
+                )}
+                <div className="center-effect-body">
+                  <div className="center-effect-head">
+                    <strong>{centerEffectCard?.name ?? "Effect"}</strong>
+                    <span>
+                      {centerEffect.actor === "you" ? view.you.name : view.opponent.name}
+                    </span>
+                  </div>
+                  <p className="center-effect-msg">{centerEffect.message}</p>
+                  {centerEffectCard?.abilityText && centerEffectCard.abilityText !== "-" && (
+                    <p className="center-effect-text">{centerEffectCard.abilityText}</p>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="combat">Combat Area</div>
+            )}
             <Band
               side={view.you}
               mine
@@ -1039,26 +1081,10 @@ export function MatchBoard({
             )}
             {definition && inspected ? (
               <>
-                <div key={inspected.instanceId} className="inspect-card">
+                <div key={`art-${inspected.instanceId}`} className="inspect-card">
                   <CardArt cardId={definition.id} className="inspect-img" />
                 </div>
                 <div className="inspect-name">{definition.name}</div>
-                {under.length > 0 && (
-                  <details key={inspected.instanceId} style={{ padding: 8 }}>
-                    <summary style={{ cursor: "pointer" }}>Inspect {under.length} face-down (private)</summary>
-                    {under.map((base, index) => (
-                      <div key={base.instanceId} style={{ paddingBlock: 6 }}>
-                        <CardArt cardId={base.cardId} className="inspect-img" />
-                        <div>{cardsById[base.cardId]?.name} - {base.cardId}</div>
-                        {index > 0 && <button type="button" className="mbtn" onClick={() => {
-                          const ids = under.map(c => c.instanceId);
-                          [ids[index-1], ids[index]] = [ids[index], ids[index-1]];
-                          setUnderOrder(prev => ({ ...prev, [inspected.instanceId]: ids }));
-                        }}>Move up</button>}
-                      </div>
-                    ))}
-                  </details>
-                )}
                 <div className="inspect-stats">
                   <span>BP {inspected.bp}</span>
                   <span>AP {inspected.apCost ?? definition.baseAp ?? 0}</span>
@@ -1109,6 +1135,26 @@ export function MatchBoard({
                       if (!reviewedTarget) setSelected(null);
                     }}>Back</button>
                   </div>
+                )}
+                {under.length > 0 && (
+                  <details key={`under-${inspected.instanceId}`} className="inspect-under">
+                    <summary>Inspect {under.length} face-down (private)</summary>
+                    {under.map((base, index) => (
+                      <div key={base.instanceId} className="inspect-under-entry">
+                        <div className="inspect-under-card">
+                          <CardArt cardId={base.cardId} className="inspect-img" />
+                        </div>
+                        <div className="inspect-under-meta">
+                          <span>{cardsById[base.cardId]?.name} - {base.cardId}</span>
+                          {index > 0 && <button type="button" className="mbtn" onClick={() => {
+                            const ids = under.map(c => c.instanceId);
+                            [ids[index-1], ids[index]] = [ids[index], ids[index-1]];
+                            setUnderOrder(prev => ({ ...prev, [inspected.instanceId]: ids }));
+                          }}>Move up</button>}
+                        </div>
+                      </div>
+                    ))}
+                  </details>
                 )}
               </>
             ) : (

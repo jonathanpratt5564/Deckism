@@ -403,6 +403,34 @@ export class MatchService {
       );
     const energyTotals = (player) => ({ energyActive: totalEnergy(player, true), energyTotal: totalEnergy(player) });
 
+    const pending = match.gameState.effects?.pending;
+    let activeEffect;
+    if (pending) {
+      const publicZones = (state) => [
+        ...state.frontLine,
+        ...state.energyLine,
+        ...state.event,
+        ...state.sideline,
+        ...state.removal,
+      ];
+      const ownZones = [...ownState.hand, ...ownState.life, ...publicZones(ownState)];
+      const visibleCards =
+        pending.choiceController === player.enginePlayerId
+          ? [...ownZones, ...publicZones(opponentState)]
+          : [...publicZones(ownState), ...publicZones(opponentState)];
+      const sourceCard = visibleCards.find(
+        (card) => card.instanceId === pending.sourceInstanceId,
+      );
+      activeEffect = {
+        ...(sourceCard?.card?.id && { sourceCardId: sourceCard.card.id }),
+        actor:
+          pending.choiceController === player.enginePlayerId
+            ? "you"
+            : "opponent",
+        message: pending.message ?? "Resolving ability",
+      };
+    }
+
     return {
       // Only explicit public reveals cross seats. Never include private choice IDs.
       ...(match.gameState.effects?.pending?.publicReveal && {
@@ -415,6 +443,7 @@ export class MatchService {
         player.enginePlayerId
           ? structuredClone(match.gameState.effects.pending)
           : undefined,
+      activeEffect,
       waitingForEffect: !!match.gameState.effects?.pending,
       legalActions:
         match.status === "completed"

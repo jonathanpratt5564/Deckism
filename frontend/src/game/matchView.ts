@@ -34,6 +34,11 @@ export interface PlayerLook {
 
 export interface MatchView {
   revealedUnder?: string[];
+  activeEffect?: {
+    sourceCardId?: string;
+    actor: "you" | "opponent";
+    message: string;
+  };
   engineState?: import("../../../shared/src/gameTypes").GameState;
   turn: number;
   phase: string;

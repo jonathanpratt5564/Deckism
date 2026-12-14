@@ -33,7 +33,7 @@ const grant = (ability:Ability,target:TargetRef=S): Step => ({do:"grantAbility",
 const end = grant({timing:"attackPhaseEnd",turn:"self",steps:[A.sidelineSelf]});
 const power = choose(mode("Impact 1",[key("impact")]),mode("Damage 2",[key("damage")]));
 const ap: Step = {do:"apActivate",n:1,choose:true,min:1};
-const final = P([{do:"apActivate",n:2,choose:true,min:0}]);
+const final = P([{do:"apActivate",n:2}]);
 const attach: Step = {do:"attachTopFaceDown"};
 const shift: Step = {do:"moveLine",side:"opponent",line:"energyLine"};
 const peek: Step = {do:"look",n:1,rest:"arrange"};

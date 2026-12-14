@@ -67,7 +67,7 @@ const bp = (n = 1000, target: TargetRef = SELECTED) => act(target, { action: "bp
 const key = (k: KeywordName, target: TargetRef = SELF) =>
     act(target, { action: "keyword", k, v: k === "impact" ? 1 : true, duration: "turn" });
 const ap: Step = { do: "apActivate", n: 1 },
-    final = onPlay([{ do: "apActivate", n: 2, choose: true, min: 0 }]);
+    final = onPlay([{ do: "apActivate", n: 2 }]);
 const battery = main([A.selfEnergyGen, A.selfSidelineAtEndOfMain], [tap]);
 const generator: Ability = { condition: A.selfIsActive, mods: [A.energyGen()] };
 const cheap: Ability = {
