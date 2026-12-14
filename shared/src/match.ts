@@ -52,7 +52,7 @@ export interface LegalGameActions {
     event: boolean;
   }[];
   moves: string[];
-  abilities: { instanceId: string; abilityIndex: number; label: string }[];
+  abilities: { instanceId: string; abilityIndex: number; label: string; playLine?: "frontLine" | "energyLine" }[];
   attacks: { instanceId: string; snipeTargetIds: string[] }[];
   apDraw?: boolean;
 }

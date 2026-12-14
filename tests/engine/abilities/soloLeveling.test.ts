@@ -435,4 +435,41 @@ describe("Solo Leveling", () => {
         expect(choi.bp).toBe(n>=5 ? 3000 : 1500);
         expect(g.player1.frontLine[1].card.traits).toContain("Japanese Hunters");
     });
+
+    it("plays Shadow Soldiers from sideline resting with Igris (SLG-1-028)", () => {
+        const g = game(), igris = sl(28), soldier = sl(30);
+        put(g.player1.frontLine, igris);
+        put(g.player1.sideline, soldier);
+        onPlay(g, igris);
+        pick(g, soldier);
+        choose(g, "frontLine");
+        expect(g.player1.frontLine).toContain(soldier);
+        expect(soldier.active).toBe(false);
+        expect(g.player1.sideline).not.toContain(soldier);
+    });
+
+    it("plays Shadow Army characters from sideline with Shadow Monarch (SLG-1-039)", () => {
+        const g = game(), monarch = sl(39), tank = sl(32), soldier = sl(30);
+        put(g.player1.event, monarch);
+        put(g.player1.sideline, tank, soldier);
+        onPlay(g, monarch);
+        choose(g, "1");
+        pick(g, tank, soldier);
+        choose(g, "frontLine");
+        choose(g, "energyLine");
+        expect(g.player1.frontLine).toContain(tank);
+        expect(g.player1.energyLine).toContain(soldier);
+        expect(tank.active).toBe(false);
+        expect(soldier.active).toBe(false);
+    });
+
+    it("returns Sung Jinwoo (SLG-1-019) from sideline to hand via main ability", () => {
+        const g = game(), jin = sl(19), cost = sl(30);
+        put(g.player1.sideline, jin);
+        put(g.player1.hand, cost);
+        main(g, jin, 0);
+        pick(g, cost);
+        expect(g.player1.hand).toContain(jin);
+        expect(g.player1.sideline).toContain(cost);
+    });
 });

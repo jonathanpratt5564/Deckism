@@ -53,7 +53,7 @@ const KEYWORD_LABELS: Record<string, string> = {
   impact: "Impact",
   damage: "Damage",
   snipe: "Snipe",
-  nullifyImpact: "Impact Negate",
+  nullifyImpact: "Nullify Impact",
   doubleBlock: "Double Block",
   step: "Step",
   doubleAttack: "Double Attack",
@@ -202,12 +202,14 @@ function Profile({
   side,
   mine,
   look,
+  sidelineActionable,
   onViewSideline,
   onViewRemoval,
 }: {
   side: SideView;
   mine: boolean;
   look?: PlayerLook;
+  sidelineActionable?: boolean;
   onViewSideline: () => void;
   onViewRemoval: () => void;
 }) {
@@ -251,7 +253,7 @@ function Profile({
       </div>
 
       <button
-        className="pstat pbtn"
+        className={`pstat pbtn${sidelineActionable ? " actionable" : ""}`}
         onClick={onViewSideline}
         aria-label={`View ${side.name} sideline (${sidelineCount} cards)`}
       >
@@ -304,6 +306,7 @@ function Band({
   canControl = mine,
   look,
   hl,
+  sidelineActionable,
   onCard,
   onHover,
   onDrop,
@@ -315,6 +318,7 @@ function Band({
   canControl?: boolean;
   look?: PlayerLook;
   hl: Highlights;
+  sidelineActionable?: boolean;
   onCard: (slot: SlotView) => void;
   onHover: Hover;
   onDrop: (line: Line) => void;
@@ -360,6 +364,7 @@ function Band({
         side={side}
         mine={mine}
         look={look}
+        sidelineActionable={sidelineActionable}
         onViewSideline={onViewSideline}
         onViewRemoval={onViewRemoval}
       />
@@ -593,9 +598,14 @@ export function MatchBoard({
   const allSlots = [...view.you.hand, ...view.opponent.hand, ...fieldSlots];
   const fieldIds = fieldSlots.map((slot) => slot.instanceId);
   const handIds = activeSide.hand.map((slot) => slot.instanceId);
+  const sidelineIds = (activeSide.sideline ?? []).map((card) => card.instanceId);
+  const sidelineChoiceCards =
+    prompt?.status === "requiresTarget" && !prompt.arrange
+      ? (prompt.choiceCards ?? []).filter((card) => sidelineIds.includes(card.instanceId))
+      : [];
   const directChoiceIds =
     prompt?.status === "requiresTarget" && !prompt.arrange
-      ? [fieldIds, handIds]
+      ? [fieldIds, handIds, sidelineIds]
           .filter((ids) => prompt.targetInstanceIds?.some((id) => ids.includes(id)))
           .flat()
       : undefined;
@@ -696,6 +706,9 @@ export function MatchBoard({
           ? play.raidTargetIds
           : (attack?.snipeTargetIds ?? [])
         : [];
+  const abilityDropLines = sourceAbilities
+    .map((ability) => ability.playLine)
+    .filter((line): line is "frontLine" | "energyLine" => Boolean(line));
   const hl: Highlights = {
     selectedId: selected,
     targeting: prompt?.status === "requiresTarget" || targetIds.length > 0,
@@ -705,7 +718,9 @@ export function MatchBoard({
       ordinaryActions
         ? selectedMover
           ? [moveDestination]
-          : (play?.lines ?? [])
+          : abilityDropLines.length
+            ? abilityDropLines
+            : (play?.lines ?? [])
         : [],
     movableIds: ordinaryActions ? legal.moves : [],
     actionableIds: ordinaryActions
@@ -791,7 +806,10 @@ export function MatchBoard({
   }
   function drop(line: Line) {
     if (!ordinaryActions || !hl.dropLines.includes(line)) return;
-    if (selectedMover && selected)
+    const abilityForLine = sourceAbilities.find((ability) => ability.playLine === line);
+    if (abilityForLine)
+      dispatch({ type: "activateAbility", instanceId: abilityForLine.instanceId, abilityIndex: abilityForLine.abilityIndex });
+    else if (selectedMover && selected)
       dispatch({ type: moveDestination === "energyLine" ? "moveToEnergy" : "moveToFront", instanceId: selected });
     else if (selectedHand)
       requestAction({ type: "playCard", instanceId: selectedHand.instanceId, line });
@@ -812,20 +830,19 @@ export function MatchBoard({
     }
     dispatch({ type: "resolveEffect", choice });
   }
-  const centerEffect = view.activeEffect ?? (prompt ? {
-    actor: controlOpponent ? ("opponent" as const) : ("you" as const),
-    message: prompt.message,
-  } : undefined);
+  const centerEffect = view.activeEffect;
   const centerEffectCard = centerEffect?.sourceCardId ? cardsById[centerEffect.sourceCardId] : undefined;
   const hint =
     selectedHand && ordinaryActions
-      ? play
-        ? play.event
-          ? `Play ${cardsById[selectedHand.cardId]?.name} using the button below.`
-          : play.lines.length
-            ? `Click a glowing slot to play ${cardsById[selectedHand.cardId]?.name}.`
-            : "Click a glowing character to raid onto it."
-        : "This card cannot be played right now."
+      ? abilityDropLines.length
+        ? `Click a glowing ${abilityDropLines[0] === "frontLine" ? "front-line" : "energy-line"} slot to activate ${cardsById[selectedHand.cardId]?.name}.`
+        : play
+          ? play.event
+            ? `Play ${cardsById[selectedHand.cardId]?.name} using the button below.`
+            : play.lines.length
+              ? `Click a glowing slot to play ${cardsById[selectedHand.cardId]?.name}.`
+              : "Click a glowing character to raid onto it."
+          : "This card cannot be played right now."
       : selectedMover && ordinaryActions
         ? fullDestination ? "Choose how to make room on the other line." : moveDestination === "frontLine" ? "Click a glowing front-line slot to move this character." : "Click a glowing energy-line slot to use Step."
         : "";
@@ -968,6 +985,7 @@ export function MatchBoard({
               canControl={!controlOpponent}
               look={looks?.you}
               hl={hl}
+              sidelineActionable={ordinaryActions && legal.abilities.some((ability) => view.you.sideline?.some((card) => card.instanceId === ability.instanceId))}
               onCard={clickBoard}
               onHover={setHovered}
               onDrop={drop}
@@ -994,6 +1012,9 @@ export function MatchBoard({
                       (play) => play.instanceId === slot.instanceId,
                     )
                       ? " playable"
+                      : "") +
+                    (hl.actionableIds.includes(slot.instanceId)
+                      ? " actionable"
                       : "") +
                     (hl.targeting
                       ? targetIds.includes(slot.instanceId)
@@ -1115,7 +1136,7 @@ export function MatchBoard({
                 )}
                 {reviewingCardAction && (
                   <div className="card-action-controls">
-                    {sourceAbilities.map(({ instanceId, abilityIndex }) => (
+                    {sourceAbilities.filter((ability) => !ability.playLine).map(({ instanceId, abilityIndex }) => (
                       <button
                         key={abilityIndex}
                         className="mbtn primary"
@@ -1477,6 +1498,58 @@ export function MatchBoard({
               View final board
             </button>
             </>}
+          </div>
+        </div>
+      )}
+      {sidelineChoiceCards.length > 0 && prompt && canAct && !pendingConfirm && (
+        <div className="log-modal-overlay">
+          <div className="log-modal sideline-picker-modal" role="dialog" aria-modal aria-label={prompt.message}>
+            <div className="log-modal-header">
+              <span className="log-modal-title">{prompt.message}</span>
+              {prompt.optional && (prompt.maximumTargets ?? 1) > 0 && (
+                <button className="log-toggle-btn" type="button" onClick={() => submit({ targetInstanceIds: [] })}>
+                  Skip
+                </button>
+              )}
+            </div>
+            <div className="sideline-grid">
+              {sidelineChoiceCards.map((card) => {
+                const eligible = prompt.targetInstanceIds?.includes(card.instanceId) ?? false;
+                const isPicked = picked.includes(card.instanceId);
+                const name = (card.cardId ? cardsById[card.cardId]?.name : undefined) ?? card.instanceId;
+                return (
+                  <button
+                    key={card.instanceId}
+                    type="button"
+                    disabled={!eligible}
+                    aria-pressed={isPicked}
+                    aria-label={`Select ${name} from sideline`}
+                    className={`sideline-card sideline-picker-card${isPicked ? " selected" : ""}`}
+                    onClick={() => toggleTarget(card.instanceId)}
+                  >
+                    <div className="sideline-art">
+                      {card.cardId ? <CardArt cardId={card.cardId} className="cart" /> : <span>{name}</span>}
+                    </div>
+                    <span>{name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {(prompt.maximumTargets ?? 1) > 1 && (
+              <div className="sideline-picker-actions">
+                <span className="sideline-picker-count">
+                  Selected {picked.length} of {prompt.minimumTargets ?? 0}–{prompt.maximumTargets}
+                </span>
+                <button
+                  type="button"
+                  className="mbtn primary"
+                  disabled={picked.length < (prompt.minimumTargets ?? 0) || picked.length > (prompt.maximumTargets ?? 1)}
+                  onClick={() => submit({ targetInstanceIds: picked })}
+                >
+                  Confirm selection
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

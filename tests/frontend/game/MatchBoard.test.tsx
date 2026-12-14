@@ -455,4 +455,92 @@ describe("effect prompts and center banner", () => {
     expect(within(banner).getByText("Rival")).toBeInTheDocument();
     expect(within(banner).getByText("Choosing a character to sideline.")).toBeInTheDocument();
   });
+
+  it("shows a visual sideline picker GUI for sideline-play prompts and marks sideline button actionable", async () => {
+    const board = view("mainFirstPlayer");
+    board.you.sideline = [{ instanceId: "side-1", cardId: "SLG-1-030" }];
+    board.you.sidelineCount = 1;
+    const onAction = vi.fn();
+    const user = userEvent.setup();
+
+    const first = render(
+      <SettingsContext.Provider
+        value={{
+          settings: { ...DEFAULT_GAME_SETTINGS, ...allOff, confirmEffect: false },
+          loaded: true,
+          saveError: "",
+          updateSettings: () => {},
+        }}
+      >
+        <MatchBoard
+          view={board}
+          legal={{ ...noActions, abilities: [{ instanceId: "side-1", abilityIndex: 0, label: "Return to hand" }] }}
+          canAct
+          onAction={onAction}
+          onConcede={vi.fn()}
+        />
+      </SettingsContext.Provider>,
+    );
+    expect(screen.getByRole("button", { name: "View You sideline (1 cards)" })).toHaveClass("actionable");
+    first.unmount();
+
+    render(
+      <SettingsContext.Provider
+        value={{
+          settings: { ...DEFAULT_GAME_SETTINGS, ...allOff, confirmEffect: false },
+          loaded: true,
+          saveError: "",
+          updateSettings: () => {},
+        }}
+      >
+        <MatchBoard
+          view={board}
+          legal={noActions}
+          canAct
+          prompt={{
+            status: "requiresTarget",
+            message: "Choose a card to play from your sideline",
+            targetInstanceIds: ["side-1"],
+            choiceCards: [{ instanceId: "side-1", cardId: "SLG-1-030" }],
+            minimumTargets: 0,
+            maximumTargets: 1,
+            optional: true,
+          }}
+          onAction={onAction}
+          onConcede={vi.fn()}
+        />
+      </SettingsContext.Provider>,
+    );
+
+    const picker = screen.getByRole("dialog", { name: "Choose a card to play from your sideline" });
+    await user.click(within(picker).getByRole("button", { name: "Select Shadow Soldiers from sideline" }));
+    expect(onAction).toHaveBeenCalledWith({
+      type: "resolveEffect",
+      choice: { targetInstanceIds: ["side-1"] },
+    });
+  });
+
+  it("glows actionable hand cards and lights up drop slots when activating a playLine ability", async () => {
+    const board = view("attackFirstPlayer");
+    board.you.hand = [{ instanceId: "togo-1", cardId: "KGR-1-050", bp: 4000, gen: 1, active: true }];
+    const { user, onAction } = renderBoard(
+      "attackFirstPlayer",
+      allOff,
+      {
+        ...noActions,
+        abilities: [{ instanceId: "togo-1", abilityIndex: 0, label: "Activate Togo Shiba (ability 1)", playLine: "frontLine" }],
+      },
+      board,
+    );
+
+    const togoBtn = screen.getByRole("button", { name: /Select Togo Shiba \(KGR-1-050\) from You hand/ });
+    expect(togoBtn).toHaveClass("actionable");
+    await user.click(togoBtn);
+    await user.click(screen.getByRole("button", { name: "Play to front line slot 1" }));
+    expect(onAction).toHaveBeenCalledWith({
+      type: "activateAbility",
+      instanceId: "togo-1",
+      abilityIndex: 0,
+    });
+  });
 });

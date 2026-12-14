@@ -783,9 +783,11 @@
   overflow-y: auto;
 }
 
-.match .mslot.actionable {
-  outline: 1px solid #e85a6d;
+.match .mslot.actionable,
+.match .hcard.actionable {
+  outline: 2px solid #ff3b52;
   outline-offset: 2px;
+  box-shadow: 0 0 12px rgba(255, 59, 82, 0.75);
 }
 
 .match .panel.card-action-preview {
@@ -1693,4 +1695,36 @@
 .match .sideline-art,
 .match img {
   corner-shape: round;
+}
+
+.match .pstat.pbtn.actionable {
+  border-color: #e85a6d;
+  box-shadow: 0 0 0 1px rgba(232, 90, 109, 0.45);
+}
+
+.match .sideline-picker-card {
+  border: 1px solid var(--m-border);
+  border-radius: var(--m-radius);
+  padding: 0.35rem;
+  background: var(--m-surface-2);
+  color: var(--m-text);
+  cursor: pointer;
+}
+
+.match .sideline-picker-card.selected {
+  border-color: #e85a6d;
+  box-shadow: 0 0 0 2px rgba(232, 90, 109, 0.55);
+}
+
+.match .sideline-picker-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.85rem;
+}
+
+.match .sideline-picker-count {
+  font-size: 0.8rem;
+  color: var(--m-text-dim);
 }

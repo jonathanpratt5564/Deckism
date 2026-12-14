@@ -112,6 +112,24 @@ export function getLegalGameActions(
       });
   }
   if (game.gamePhase === `attack${phaseOwner}`) {
+    for (const source of [...player.frontLine, ...player.energyLine, ...player.sideline, ...player.hand])
+      availableAbilities(source, game.turn).forEach((ability, abilityIndex) => {
+        if (
+          ability.timing === "attackPhase" &&
+          (!ability.playLine || (ability.playLine === "frontLine" ? player.frontLine.length < 4 : player.energyLine.length < 4)) &&
+          canActivateAbility(source, abilityIndex, {
+            game,
+            source,
+            controllerId: playerId,
+          })
+        )
+          legal.abilities.push({
+            instanceId: source.instanceId,
+            abilityIndex,
+            label: `Activate ${source.card.name} (ability ${abilityIndex + 1})`,
+            ...(ability.playLine && { playLine: ability.playLine }),
+          });
+      });
     for (const source of [...player.frontLine, ...player.energyLine])
       if (
         source.card.type === "Character" &&

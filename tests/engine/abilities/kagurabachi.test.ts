@@ -185,20 +185,121 @@ describe("Kagurabachi",()=>{
         expect(host.bp).toBe(2000);
     });
 
-    it("plays Togo Shiba from hand active at attack phase start and returns another character to deck",()=>{
+    it("plays Togo Shiba from hand active during attack phase and returns another character to deck",()=>{
         const g=game(),togo=k(50),chihiro=k(58),hakuri=k(47),e1=k(45),e2=k(46),e3=k(55),e4=k(56);
         e1.energyGeneration=1; e2.energyGeneration=1; e3.energyGeneration=1; e4.energyGeneration=1;
+        g.gamePhase="attackFirstPlayer";
         put(g.player1.hand,togo);
         put(g.player1.frontLine,chihiro,hakuri);
         put(g.player1.energyLine,e1,e2,e3,e4);
         refreshContinuousEffects(g);
-        resolveCardEffects(g,"player1",togo,"attackPhaseStart");
-        choose(g,"yes");
+        const legal=getLegalGameActions(g,"player1");
+        expect(legal.abilities).toContainEqual(expect.objectContaining({instanceId:togo.instanceId,playLine:"frontLine"}));
+        activateAbility(g,"player1",togo,0);
         expect(g.player1.frontLine).toContain(togo);
         expect(togo.active).toBe(true);
         pick(g,chihiro);
         choose(g,"top");
         expect(g.player1.frontLine).not.toContain(chihiro);
         expect(g.player1.deck[0]).toBe(chihiro);
+    });
+
+    it("handles Chihiro KGR-1-058 blocking combat with discard 2 -> +2000 BP and storeOnWin", () => {
+        const g = game();
+        const chihiro = k(58);
+        const attacker = card("att", [], { type: "Character", baseBp: 4000 });
+        const h1 = k(45), h2 = k(46), topDeck = k(49);
+        put(g.player1.frontLine, attacker);
+        put(g.player2.frontLine, chihiro);
+        put(g.player2.hand, h1, h2);
+        put(g.player2.deck, k(4), topDeck);
+        put(g.player1.life, k(5));
+        refreshContinuousEffects(g);
+
+        const r1 = resolveCardEffects(g, "player1", attacker, "whenAttacking");
+        expect(r1).toBeDefined();
+        // Simulate full attack -> block -> may("yes") -> discard 2 -> battle
+        const effects = runtime(g);
+        effects.combat = { controllerId: "player1", defenderId: "player2", attackerId: attacker.instanceId, stage: "block" };
+        effects.pending = {
+            sourceInstanceId: attacker.instanceId,
+            abilityIndex: -2,
+            status: "requiresTarget",
+            message: "Block?",
+            targetInstanceIds: [chihiro.instanceId],
+            choiceController: "player2",
+        };
+        resumeAbilityResolution(g, "player2", { targetInstanceIds: [chihiro.instanceId] });
+        expect(runtime(g).pending?.message).toBe("Discard two to gain 2000 BP?");
+        resumeAbilityResolution(g, "player2", { option: "yes" });
+        expect(runtime(g).pending?.status).toBe("requiresTarget");
+        resumeAbilityResolution(g, "player2", { targetInstanceIds: [h1.instanceId, h2.instanceId] });
+
+        expect(runtime(g).pending).toBeUndefined();
+        expect(g.player2.sideline).toEqual(expect.arrayContaining([h1, h2]));
+        expect(g.player1.frontLine).toContain(attacker);
+        expect(g.player2.frontLine).toContain(chihiro);
+        expect(chihiro.stackedInstances).toEqual([topDeck]);
+        expect(chihiro.bp).toBe(3000);
+    });
+
+    it("does not gain BP or storeOnWin when Chihiro KGR-1-058 declines discard 2", () => {
+        const g = game();
+        const chihiro = k(58);
+        const attacker = card("att", [], { type: "Character", baseBp: 4000 });
+        const h1 = k(45), h2 = k(46), topDeck = k(49);
+        put(g.player1.frontLine, attacker);
+        put(g.player2.frontLine, chihiro);
+        put(g.player2.hand, h1, h2);
+        put(g.player2.deck, k(4), topDeck);
+        refreshContinuousEffects(g);
+
+        const effects = runtime(g);
+        effects.combat = { controllerId: "player1", defenderId: "player2", attackerId: attacker.instanceId, stage: "block" };
+        effects.pending = {
+            sourceInstanceId: attacker.instanceId,
+            abilityIndex: -2,
+            status: "requiresTarget",
+            message: "Block?",
+            targetInstanceIds: [chihiro.instanceId],
+            choiceController: "player2",
+        };
+        resumeAbilityResolution(g, "player2", { targetInstanceIds: [chihiro.instanceId] });
+        resumeAbilityResolution(g, "player2", { option: "no" });
+
+        expect(runtime(g).pending).toBeUndefined();
+        expect(g.player2.sideline).toContain(chihiro);
+        expect(chihiro.stackedInstances ?? []).toHaveLength(0);
+    });
+
+    it("does not storeOnWin when Chihiro KGR-1-058 discards 2 but still loses or ties the battle", () => {
+        const g = game();
+        const chihiro = k(58);
+        const attacker = card("att", [], { type: "Character", baseBp: 5000 });
+        const h1 = k(45), h2 = k(46), topDeck = k(49);
+        put(g.player1.frontLine, attacker);
+        put(g.player2.frontLine, chihiro);
+        put(g.player2.hand, h1, h2);
+        put(g.player2.deck, k(4), topDeck);
+        refreshContinuousEffects(g);
+
+        const effects = runtime(g);
+        effects.combat = { controllerId: "player1", defenderId: "player2", attackerId: attacker.instanceId, stage: "block" };
+        effects.pending = {
+            sourceInstanceId: attacker.instanceId,
+            abilityIndex: -2,
+            status: "requiresTarget",
+            message: "Block?",
+            targetInstanceIds: [chihiro.instanceId],
+            choiceController: "player2",
+        };
+        resumeAbilityResolution(g, "player2", { targetInstanceIds: [chihiro.instanceId] });
+        resumeAbilityResolution(g, "player2", { option: "yes" });
+        resumeAbilityResolution(g, "player2", { targetInstanceIds: [h1.instanceId, h2.instanceId] });
+
+        expect(runtime(g).pending).toBeUndefined();
+        expect(g.player2.sideline).toContain(chihiro);
+        expect(chihiro.stackedInstances ?? []).toHaveLength(0);
+        expect(g.player2.deck).toContain(topDeck);
     });
 });

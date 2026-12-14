@@ -997,15 +997,17 @@ export function activateAbility(
     index: number,
 ): EffectResolution[] {
     const context = { game, controllerId, source };
+    const ability = availableAbilities(source, game.turn)[index];
+    const validPhase =
+        (ability?.timing === "main" && game.gamePhase.startsWith("main")) ||
+        (ability?.timing === "attackPhase" && game.gamePhase.startsWith("attack"));
     if (
         runtime(game).queue.length ||
-        availableAbilities(source, game.turn)[index]?.timing !== "main" ||
-        !game.gamePhase.startsWith("main") ||
+        !validPhase ||
         game.activePlayer !== controllerId ||
         !canActivateAbility(source, index, context)
     )
         throw new Error("This ability cannot be activated now.");
-    const ability = availableAbilities(source, game.turn)[index];
     const execution: AbilityExecution = {
         sourceInstanceId: source.instanceId,
         controllerId,
@@ -1461,6 +1463,7 @@ export function applyCardAction(
             case "energyGen":
             case "grant":
                 addTimedEffect(card, action, action.duration, context);
+                refreshContinuousEffects(context.game);
                 break;
         }
     }
@@ -2005,8 +2008,10 @@ export function executeStep(
                 moveWithEffects(card, player[line], "top", context);
                 card.active = step.active ?? false;
                 card.playedTurn = context.game.turn;
+                card.playedFromSidelineTurn = context.game.turn;
                 card.playedFromAbilityTurn = context.game.turn;
                 card.playedFromAbilitySourceType = context.source.card.type;
+                (runtime(context.game).playedFromSideline ??= {})[context.controllerId] = context.game.turn;
                 notifyCardPlayed(card, context.controllerId, context.game);
                 queueTriggeredAbilities(context.game, context.controllerId, card, "onPlay");
                 execution.did = true;

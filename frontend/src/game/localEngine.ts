@@ -68,7 +68,7 @@ function project(view: MatchView, game: GameState): MatchView {
     };
     const pending = game.effects?.pending;
     let activeEffect: MatchView["activeEffect"];
-    if (pending) {
+    if (pending && pending.abilityIndex >= 0) {
         const all = [
             ...game.player1.frontLine, ...game.player1.energyLine, ...game.player1.event, ...game.player1.sideline, ...game.player1.removal, ...game.player1.hand, ...game.player1.life,
             ...game.player2.frontLine, ...game.player2.energyLine, ...game.player2.event, ...game.player2.sideline, ...game.player2.removal, ...game.player2.hand, ...game.player2.life,

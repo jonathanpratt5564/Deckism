@@ -310,7 +310,7 @@ export type ContinuousMod =
     | { mod: "cannotAttack" }
     | { mod: "alsoEnergy"; n: number };
 
-export type AbilityTiming = "allyPlayed" | "whenChosenByNichirin" | "oppFrontSidelined" | "allyRestedByOwnAbility" | "oppActivateMain" | "whenRaided" | "lifeNoTriggerSidelined" | "whenLeavesField" | "ownDiscard" | "ichigoDiscard" | "turnStart" | "whenMoved" | "allyMoved" | "recoveredToHand" | "allySidelined" | "milledByOwner" | "allyDiscard" | "redChihiroDiscard" | "enemyAttacking" | "onPlay" | "whenAttacking" | "whenSidelined" | "main" | "trigger" | "whenBlocking" | "whenBlocked" | "endAttack" | "whenAttacksAndWins" | "allyWins" | "allyLosesBattle" | "whenAttacksAndLoses" | "whenUnblocked" | "whenBpIncreased" | "endPhaseStart" | "attackPhaseStart" | "opponentAttackEnd" | "attackPhaseEnd" | "allyAttacking" | "allyAttackEnd" | "allyMain" | "whenRestedByAbility" | "returnedToHand";
+export type AbilityTiming = "allyPlayed" | "whenChosenByNichirin" | "oppFrontSidelined" | "allyRestedByOwnAbility" | "oppActivateMain" | "whenRaided" | "lifeNoTriggerSidelined" | "whenLeavesField" | "ownDiscard" | "ichigoDiscard" | "turnStart" | "whenMoved" | "allyMoved" | "recoveredToHand" | "allySidelined" | "milledByOwner" | "allyDiscard" | "redChihiroDiscard" | "enemyAttacking" | "onPlay" | "whenAttacking" | "whenSidelined" | "main" | "attackPhase" | "trigger" | "whenBlocking" | "whenBlocked" | "endAttack" | "whenAttacksAndWins" | "allyWins" | "allyLosesBattle" | "whenAttacksAndLoses" | "whenUnblocked" | "whenBpIncreased" | "endPhaseStart" | "attackPhaseStart" | "opponentAttackEnd" | "attackPhaseEnd" | "allyAttacking" | "allyAttackEnd" | "allyMain" | "whenRestedByAbility" | "returnedToHand";
 
 export type HistoryKey = "handToSideline" | "sidelineToHand" | "deckToSideline" | "fieldToSideline";
 
@@ -326,6 +326,7 @@ export interface Ability {
     namedOnce?: boolean;
     requiresRaid?: boolean;      // only abilities explicitly gated by a successful raid
     timing?: AbilityTiming;     // omit for continuous
+    playLine?: "frontLine" | "energyLine";
     zone?: "hand" | "sideline";              // "while in hand"
     turn?: "self" | "opponent"; // [During Your / Opponent's Turn]
     oncePerTurn?: boolean;      // [Once Per Turn]

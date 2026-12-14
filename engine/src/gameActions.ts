@@ -346,6 +346,24 @@ export function state(
 
 // End Turn
 
+function readyPlayerCards(player: PlayerState): void {
+    for (const card of player.energyLine) {
+        if (!card.active && !card.readyLockedBy) {
+            state(card, "active");
+        }
+    }
+    for (const card of player.frontLine) {
+        if (!card.active && !card.readyLockedBy) {
+            state(card, "active");
+        }
+    }
+    for (const card of player.ap) {
+        if (card.faceUp && !card.active) {
+            state(card, "active");
+        }
+    }
+}
+
 export function endTurn(
     player: PlayerState,
     gameOrCards?: GameState | (CardInstance | string)[],
@@ -361,27 +379,7 @@ export function endTurn(
     }
 
     if (game) expireTimedEffects(game, "end");
-    // Active any cards in energy line that are resting and not frozen
-    for (const card of player.energyLine) {
-        if (!card.active && !card.readyLockedBy) {
-            state(card, "active");
-        }
-    }
-
-    // Active any cards in front line that are resting and not frozen
-
-    for (const card of player.frontLine) {
-        if (!card.active && !card.readyLockedBy) {
-            state(card, "active");
-        }
-    }
-
-    // Active any AP that are resting
-    for (const card of player.ap) {
-        if (card.faceUp && !card.active) {
-            state(card, "active");
-        }
-    }
+    readyPlayerCards(player);
 
     const handLimit = player.maxHandSize ?? 8;
     if (player.hand.length > handLimit) {
@@ -416,6 +414,8 @@ export function startTurn(
 
     // check if it's the first turn of the game, if so, don't draw or flip AP
     if (game.round === 1 && game.turn === 1) return;
+
+    readyPlayerCards(player);
 
     // draw
     if (options.drawCard !== false) draw(player, 1);

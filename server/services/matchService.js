@@ -9,7 +9,7 @@ const MAX_PLAYERS = 2;
 // A disconnected player gets 60 seconds to reconnect, then the regular
 // 60-second timeout before auto-conceding (120 seconds total).
 const DISCONNECT_GRACE_MS = 30 * 1000;
-const PLAY_TIMER_MS = 30 * 1000;
+const PLAY_TIMER_MS = 60 * 1000;
 const MAX_DISCONNECT_COUNT = 5;
 // Ranked searches begin near a player's hidden MMR and widen their window over time.
 const RANKED_INITIAL_RANGE = 100;
@@ -405,7 +405,7 @@ export class MatchService {
 
     const pending = match.gameState.effects?.pending;
     let activeEffect;
-    if (pending) {
+    if (pending && pending.abilityIndex >= 0) {
       const publicZones = (state) => [
         ...state.frontLine,
         ...state.energyLine,

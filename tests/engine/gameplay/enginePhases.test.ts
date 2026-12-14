@@ -261,5 +261,33 @@ describe('engine phase progression', () => {
       expect(game.activePlayer).toBe('player2')
       expect(game.gamePhase).toBe('mainSecondPlayer')
     })
+
+    it('sets rested blockers active at the start of their owner next turn while keeping frozen cards rested', () => {
+      const game = createTestGame()
+      game.round = 2
+      game.turn = 3
+      game.gamePhase = 'endFirstPlayer'
+      const nextDraw = createCharacter('next-draw')
+      nextDraw.location = game.player2.deck
+      game.player2.deck.push(nextDraw)
+
+      const blocker = createCharacter('blocker')
+      blocker.active = false
+      blocker.location = game.player2.frontLine
+      game.player2.frontLine.push(blocker)
+
+      const frozen = createCharacter('frozen')
+      frozen.active = false
+      frozen.frozen = true
+      frozen.location = game.player2.frontLine
+      game.player2.frontLine.push(frozen)
+
+      const result = processGameAction(game, 'player1', { type: 'advancePhase' })
+      expect(result.ok).toBe(true)
+      expect(game.activePlayer).toBe('player2')
+      expect(blocker.active).toBe(true)
+      expect(frozen.active).toBe(false)
+      expect(frozen.frozen).toBe(false)
+    })
   })
 })
