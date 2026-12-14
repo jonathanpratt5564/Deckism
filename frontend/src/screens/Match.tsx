@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import type { MatchAction, LegalGameActions } from "../../../shared/src/match";
 import type { LifeReveal } from "../../../shared/src/effectTypes";
-import { getLegalGameActions } from "../../../engine/src/legalActions";
 import { MatchBoard, type MatchOutcome } from "../game/MatchBoard";
 import type {
   MatchView,
@@ -11,11 +10,6 @@ import type {
   PlayerLook,
 } from "../game/matchView";
 import { usePublicProfiles, type PublicProfile } from "../lib/publicProfile";
-import {
-  createPracticeMatch,
-  performAction,
-  pendingEffect,
-} from "../game/localEngine";
 import { fetchPointsBalance } from "../lib/points";
 import { matchSummaryText } from "../lib/matchShare";
 import {
@@ -43,6 +37,7 @@ function onlineBoard(view: MatchGameView, match: ServerMatchState): MatchView {
     handCount: "hand" in player ? player.hand.length : player.handCount,
   });
   return {
+    revealedUnder: view.revealedUnder,
     turn: view.turn,
     phase: view.phase,
     yourTurn: view.yourTurn,
@@ -171,8 +166,6 @@ function lookOf(profile: PublicProfile | undefined): PlayerLook | undefined {
 function Match({ viewerId }: { viewerId?: string }) {
   const navigate = useNavigate();
   const { matchId } = useParams<{ matchId: string }>();
-  const [practice, setPractice] = useState(createPracticeMatch);
-  const [practiceError, setPracticeError] = useState("");
   const [serverMatch, setServerMatch] = useState<ServerMatchState | null>(null);
   const [serverView, setServerView] = useState<MatchGameView | null>(null);
   const [connection, setConnection] = useState("connecting");
@@ -195,12 +188,6 @@ function Match({ viewerId }: { viewerId?: string }) {
   const dismissLifeReveal = useCallback((id: number) => {
     setLifeReveals((current) => current.filter((reveal) => reveal.id !== id));
   }, []);
-  const resetPractice = () => {
-    seenLifeReveals.current.clear();
-    setLifeReveals([]);
-    setPractice(createPracticeMatch());
-    setPracticeError("");
-  };
   const [currentBalance, setCurrentBalance] = useState<number | null>(null);
   const inFlight = useRef(false);
   const activeMatchId = useRef(matchId);
@@ -396,61 +383,7 @@ function Match({ viewerId }: { viewerId?: string }) {
     });
   }
   if (!matchId) {
-    const game = practice.engineState!;
-    return (
-      <MatchBoard
-        view={practice}
-        lifeReveal={lifeReveals[0]}
-        onLifeRevealDone={dismissLifeReveal}
-        legal={getLegalGameActions(game, game.activePlayer)}
-        prompt={pendingEffect(practice)?.prompt}
-        waitingForEffect={!!game.effects?.pending}
-        controlOpponent={!practice.yourTurn}
-        looks={looks}
-        canAct
-        error={practiceError}
-        completed={practice.phase === "gameOver"}
-        result={
-          practice.phase === "gameOver"
-            ? {
-                outcome: "ended",
-                detail:
-                  game.winner === "player1"
-                    ? "You won the practice game."
-                    : "Your opponent won the practice game.",
-              }
-            : undefined
-        }
-        finishedActions={
-          <div className="prompt-actions">
-            <button
-              className="mbtn primary"
-              onClick={resetPractice}
-            >
-              Play again
-            </button>
-            <button className="mbtn" onClick={() => navigate("/")}>
-              Return to Home
-            </button>
-          </div>
-        }
-        onAction={(action) => {
-          const chooser =
-            action.type === "resolveEffect"
-              ? game.effects?.pending?.choiceController
-              : game.activePlayer;
-          const result = performAction(practice, action, chooser);
-          if (result.error) setPracticeError(result.error);
-          else {
-            setPractice(result.view);
-            addLifeReveals(result.view.engineState?.effects?.lifeReveals);
-            setPracticeError("");
-          }
-        }}
-        onConcede={() => navigate("/")}
-        onReset={resetPractice}
-      />
-    );
+    return <Navigate to="/lobbies" replace />;
   }
   const rematch = (
     <>

@@ -1,15 +1,16 @@
-import { jjkBlueSukunaStarterDeck } from "../../../shared/src/starterDecks/jjkBlueSukunaStarterDeck";
+import { cardsById } from "../../../shared/src/cards";
+import { getStarterDeckCoverCardId, starterDecks } from "../../../shared/src/starterDecks/index";
 import { getDeckStatus } from "../../../shared/src/savedDeck";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
 import type { SavedDeck } from "../../../shared/src/savedDeck";
-import { MAX_DECKS } from "../../../shared/src/deckLimits";
-import { apiFetch } from "../lib/api";
+import { apiFetch, cardImageUrl } from "../lib/api";
 import DeckAnalytics from "../components/DeckAnalytics";
+import DeckContentsPreview from "../components/DeckContentsPreview";
 import "./Decks.css";
 
-const deckViews = ["Active", "Favorited", "Archived"] as const;
+const deckViews = ["Active", "Favorited", "Archived", "Starter decks"] as const;
 type DeckView = (typeof deckViews)[number];
 type DeckSettings = Pick<SavedDeck, "isFavorite" | "isArchived">;
 
@@ -30,9 +31,13 @@ function Decks() {
   const [actionId, setActionId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SavedDeck | null>(null);
   const [actionError, setActionError] = useState("");
-  const [analyticsOpen, setAnalyticsOpen] = useState<Set<string>>(new Set());
+  const [analyticsDeckId, setAnalyticsDeckId] = useState<string | null>(null);
+  const [inspectedStarterId, setInspectedStarterId] = useState<string | null>(null);
+  const inspectionRef = useRef<HTMLElement | null>(null);
+  const openAnalyticsRef = useRef<HTMLLIElement | null>(null);
   const busy = saving || renaming || actionId !== null;
-  const atCapacity = decks.length >= MAX_DECKS;
+
+  const inspectedStarter = starterDecks.find((starter) => starter.id === inspectedStarterId) ?? null;
   const visibleDecks = decks.filter((deck) =>
     view === "Archived" ? deck.isArchived : !deck.isArchived && (view === "Active" || deck.isFavorite),
   );
@@ -62,9 +67,21 @@ function Decks() {
     return () => controller.abort();
   }, [reload]);
 
+  useEffect(() => {
+    if (inspectedStarterId) {
+      inspectionRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    }
+  }, [inspectedStarterId]);
+
+  useEffect(() => {
+    if (analyticsDeckId) {
+      openAnalyticsRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    }
+  }, [analyticsDeckId]);
+
   async function createDeck(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || atCapacity) return;
+    if (busy) return;
     const cleanName = name.trim();
     if (!cleanName || [...cleanName].length > 50) {
       setSaveError("Deck name must be 1–50 characters.");
@@ -125,19 +142,22 @@ function Decks() {
     }
   }
 
-  async function duplicateDeck(deck: SavedDeck) {
-    if (busy || atCapacity) return;
+  async function duplicateDeck(deck: Pick<SavedDeck, "id">) {
+    if (busy) return;
     setActionId(deck.id);
     setActionError("");
+    setSettingsFeedback("");
     try {
-      const response = await apiFetch(`/decks/${deck.id}/duplicate`, {
+      const response = await apiFetch(`/decks/${encodeURIComponent(deck.id)}/duplicate`, {
         method: "POST",
       });
       const result: { deck: SavedDeck } = await response.json();
       setDecks((current) =>
         [...current, result.deck].sort((a, b) => a.slot - b.slot),
       );
+      setInspectedStarterId(null);
       setView("Active");
+      setSettingsFeedback(`Saved ${result.deck.name} in slot ${result.deck.slot}.`);
     } catch (error) {
       setActionError(
         error instanceof Error ? error.message : "Could not duplicate deck.",
@@ -214,14 +234,6 @@ function Decks() {
     <main className="decks-screen">
       <Link className="back-link" to="/">← Home</Link>
       <h1>Your decks</h1>
-      {view === "Active" && <ul className="deck-list" aria-label="Built-in decks">
-        <li>
-          <h2>{jjkBlueSukunaStarterDeck.name}</h2>
-          <Link className="deck-edit-link" to="/lobbies">
-            Choose a gameplay deck
-          </Link>
-        </li>
-      </ul>}
       <form className="deck-create-form" onSubmit={createDeck}>
         <label htmlFor="deck-name">Deck name</label>
         <input
@@ -235,16 +247,13 @@ function Decks() {
         <button
           className="btn-primary"
           type="submit"
-          disabled={loading || !!loadError || busy || atCapacity}
+          disabled={loading || !!loadError || busy}
         >
           {saving ? "Saving…" : "Create deck"}
         </button>
         {saveError && <p role="alert">{saveError}</p>}
         {!loading && !loadError && (
-          <p className="deck-capacity">{decks.length} / {MAX_DECKS} decks</p>
-        )}
-        {atCapacity && (
-          <p className="deck-capacity">Deck capacity reached. Delete a deck to make room for another one.</p>
+          <p className="deck-count">{decks.length} saved {decks.length === 1 ? "deck" : "decks"}</p>
         )}
       </form>
       <div className="deck-views" role="group" aria-label="Deck views">
@@ -253,7 +262,8 @@ function Decks() {
             onClick={() => {
               setView(option);
               setEditingId(null);
-              setAnalyticsOpen(new Set());
+              setAnalyticsDeckId(null);
+              setInspectedStarterId(null);
               setSettingsFeedback("");
             }}>
             {option}
@@ -287,7 +297,68 @@ function Decks() {
           </button>
         </section>
       )}
-      {loading ? (
+      {view === "Starter decks" ? (
+        <>
+          {inspectedStarter && (
+            <section ref={inspectionRef} className="deck-inspection-panel decks-starter-inspection" aria-label="Deck inspection">
+              <div className="deck-inspection-header">
+                <h2>{inspectedStarter.name}</h2>
+                <button type="button" onClick={() => setInspectedStarterId(null)}>
+                  Close deck
+                </button>
+              </div>
+              <DeckContentsPreview deck={inspectedStarter} />
+            </section>
+          )}
+          <ul className="deck-list" aria-label="Built-in decks">
+            {starterDecks.map((starter) => {
+              const isInspected = inspectedStarterId === starter.id;
+              const cardCount = starter.cards.reduce((total, card) => total + card.quantity, 0);
+              const coverCardId = getStarterDeckCoverCardId(starter);
+              const coverCard = coverCardId ? cardsById[coverCardId] : undefined;
+              return (
+                <li
+                  key={starter.id}
+                  className={isInspected ? "deck-starter-card is-inspected" : "deck-starter-card"}
+                  onClick={(event) => {
+                    if ((event.target as HTMLElement).closest("a, button")) return;
+                    setInspectedStarterId((current) => (current === starter.id ? null : starter.id));
+                  }}
+                >
+                  {coverCardId && (
+                    <img
+                      className="deck-starter-art"
+                      src={cardImageUrl(coverCardId)}
+                      alt={coverCard?.name ?? starter.name}
+                      loading="lazy"
+                    />
+                  )}
+                  <div className="deck-starter-meta">
+                    <h2>{starter.name}</h2>
+                    <p>{cardCount} cards · Built-in</p>
+                    <div className="deck-starter-actions">
+                      <button
+                        type="button"
+                        aria-expanded={isInspected}
+                        onClick={() => setInspectedStarterId((current) => (current === starter.id ? null : starter.id))}
+                      >
+                        {isInspected ? "Close deck" : "Inspect deck"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy || loading || !!deleteTarget}
+                        onClick={() => void duplicateDeck(starter)}
+                      >
+                        {actionId === starter.id ? "Copying..." : "Make copy"}
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : loading ? (
         <p role="status">Loading decks…</p>
       ) : loadError ? (
         <div role="alert">
@@ -301,8 +372,9 @@ function Decks() {
           {visibleDecks.map((deck) => (
             <li
               key={deck.id}
+              ref={analyticsDeckId === deck.id ? openAnalyticsRef : undefined}
               className={
-                analyticsOpen.has(deck.id) ? "analytics-open" : undefined
+                analyticsDeckId === deck.id ? "analytics-open" : undefined
               }
             >
               {" "}
@@ -311,7 +383,7 @@ function Decks() {
               <p>Slot {deck.slot}</p>
               <p>
                 {deck.cards.reduce((total, card) => total + card.quantity, 0)}{" "}
-                cards · {getDeckStatus(deck)}
+                cards{getDeckStatus(deck) !== "Complete" ? ` · ${getDeckStatus(deck)}` : ""}
               </p>
               <Link className="deck-edit-link" to={`/decks/${deck.id}/edit`}>
                 Edit
@@ -364,7 +436,7 @@ function Decks() {
                 </button>
               )}
               <button
-                disabled={busy || atCapacity || deleteTarget !== null}
+                disabled={busy || deleteTarget !== null}
                 onClick={() => void duplicateDeck(deck)}
               >
                 Duplicate
@@ -388,14 +460,8 @@ function Decks() {
               </button>
               <DeckAnalytics
                 entries={deck.cards}
-                onOpenChange={(open) =>
-                  setAnalyticsOpen((current) => {
-                    const next = new Set(current);
-                    if (open) next.add(deck.id);
-                    else next.delete(deck.id);
-                    return next;
-                  })
-                }
+                open={analyticsDeckId === deck.id}
+                onOpenChange={(open) => setAnalyticsDeckId(open ? deck.id : null)}
               />
             </li>
           ))}

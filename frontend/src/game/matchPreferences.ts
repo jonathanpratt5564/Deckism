@@ -9,9 +9,6 @@ export interface ConfirmationText {
   confirmLabel: string;
 }
 
-// Conceding is never covered by a setting. It always asks first.
-export const CONCEDE_ALWAYS_CONFIRMS = true;
-
 const PHASE_NAMES: Record<string, string> = {
   draw: "Draw",
   move: "Movement",

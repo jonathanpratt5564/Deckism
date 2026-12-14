@@ -4,13 +4,16 @@ import type { CardInstance, ModifierDuration } from "../../shared/src/card.js";
 
 import type { EffectChoice, EffectResolution, PlayerId } from "./effectResolver";
 import {
-    resolveCardEffects,
+    isEventCard, hasName, queueTriggeredAbilities, resolveCardEffects,
     refreshContinuousEffects,
     expireTimedEffects,
     resolveAbilityQueue,
     applyCardAction,
     moveWithEffects,
+    notifyCardPlayed,
     runtime,
+    canRaidTarget,
+    matchesCardFilter,
 } from "./effectResolver.js";
 
 export interface EffectHandlingContext {
@@ -96,6 +99,27 @@ export function move(
     return;
 }
 
+function consumeNextCardApDiscount(card: CardInstance, from: CardInstance[], context: EffectHandlingContext) {
+    if (from !== context.game[context.controllerId].hand) return;
+    const effects = runtime(context.game);
+    if (effects.nextEnergy) effects.nextEnergy = effects.nextEnergy.filter(d =>
+        d.turn === context.game.turn && (d.side !== context.controllerId || (d.filter ? !matchesCardFilter(card, d.filter, { game: context.game, source: card, controllerId: context.controllerId }) : !(d.name && hasName(card, d.name)))));
+    const discounts = runtime(context.game).nextCardApDiscounts ?? [];
+    const index = discounts.findIndex(
+        item =>
+            item.side === context.controllerId &&
+            item.turn === context.game.turn &&
+            (item.baseAp === undefined || item.baseAp === card.card.baseAp) &&
+            (!item.filter ||
+                matchesCardFilter(card, item.filter, {
+                    game: context.game,
+                    source: card,
+                    controllerId: context.controllerId,
+                })),
+    );
+    if (index >= 0) discounts.splice(index, 1);
+}
+
 // Play
 
 export function handleCardEffects(
@@ -130,13 +154,32 @@ export function play(
     active ? state(card, "active") : state(card, "resting");
 
     if (effectContext) {
+        consumeNextCardApDiscount(card, from, effectContext);
+        delete card.battleSidelinedTurn;
+        card.playedTurn = effectContext.game.turn;
+        card.playedFromHand = from === effectContext.game[effectContext.controllerId].hand;
+        if (from === effectContext.game[effectContext.controllerId].sideline) {
+            card.playedFromSidelineTurn = effectContext.game.turn;
+            (runtime(effectContext.game).playedFromSideline ??= {})[effectContext.controllerId] = effectContext.game.turn;
+        } else
+            delete card.playedFromSidelineTurn;
+        delete card.playedFromAbilityTurn;
+        delete card.playedFromAbilitySourceType;
+        if (card.playedFromHand && card.card.traits?.length)
+            (runtime(effectContext.game).usedHandTraits ??= []).push({
+                side: effectContext.controllerId,
+                turn: effectContext.game.turn,
+                traits: [...card.card.traits],
+            });
         refreshContinuousEffects(effectContext.game);
         if (card.playsActive) state(card, "active");
-        if (card.card.type === "Event")
+        if (isEventCard(card,effectContext.game,effectContext.controllerId))
             runtime(effectContext.game).playedEvents.push({
+                name: card.card.name,
                 side: effectContext.controllerId,
                 turn: effectContext.game.turn,
             });
+        notifyCardPlayed(card, effectContext.controllerId, effectContext.game);
     }
     return effectContext ? handleCardEffects(card, "onPlay", effectContext) : [];
 }
@@ -152,11 +195,12 @@ export function raid(
     const context = { game, controllerId, source: card };
     if (
         !card.card.raid ||
-        !card.card.raidTarget ||
-        ![...game[controllerId].frontLine, ...game[controllerId].energyLine].includes(target) ||
-        target.card.name !== card.card.raidTarget
+        !canRaidTarget(game, controllerId, card, target)
     )
         throw new Error("Invalid raid target.");
+    consumeNextCardApDiscount(card, card.location, { game, controllerId });
+    if (card.location===game[controllerId].hand && isEventCard(card,game,controllerId))
+        runtime(game).playedEvents.push({name:card.card.name,side:controllerId,turn:game.turn});
     applyCardAction(
         [card],
         { action: "raidOnto" },
@@ -222,6 +266,23 @@ export function attack(
 ): EffectResolution[] {
     if (!card.active || card.cannotAttack) throw new Error("This character cannot attack.");
     state(card, "resting");
+    card.attacksThisTurn = (card.attacksThisTurn ?? 0) + 1;
+    if (effectContext) {
+        (effectContext.game.effects ??= { queue: [], used: [], history: [], playedEvents: [], timed: [], nextId: 1 }).attackedNames ??= [];
+        effectContext.game.effects.attackedNames.push({
+            side: effectContext.controllerId,
+            turn: effectContext.game.turn,
+            names: [card.card.name, ...(card.card.aliases ?? [])],
+        });
+    }
+    if (card.attacksThisTurn === 1 && card.effectiveKeywords?.doubleAttack) state(card, "active");
+    if (effectContext) refreshContinuousEffects(effectContext.game);
+    if (effectContext) {
+        const enemy = effectContext.controllerId === "player1" ? "player2" : "player1";
+        for (const defender of effectContext.game[enemy].frontLine)
+            queueTriggeredAbilities(effectContext.game, enemy, defender, "enemyAttacking", card);
+    }
+    if (effectContext) for (const ally of [...effectContext.game[effectContext.controllerId].frontLine, ...effectContext.game[effectContext.controllerId].energyLine]) queueTriggeredAbilities(effectContext.game, effectContext.controllerId, ally, "allyAttacking", card);
     return effectContext ? handleCardEffects(card, "whenAttacking", effectContext) : [];
 }
 
@@ -258,6 +319,7 @@ export function state(
 ): void {
     switch (newState) {
         case "active":
+            if(card.heldThroughAttack || card.heldByFront?.length)return;
             if (card.frozen) {
                 card.frozen = false;
                 return;
@@ -301,7 +363,7 @@ export function endTurn(
     if (game) expireTimedEffects(game, "end");
     // Active any cards in energy line that are resting and not frozen
     for (const card of player.energyLine) {
-        if (!card.active) {
+        if (!card.active && !card.readyLockedBy) {
             state(card, "active");
         }
     }
@@ -309,7 +371,7 @@ export function endTurn(
     // Active any cards in front line that are resting and not frozen
 
     for (const card of player.frontLine) {
-        if (!card.active) {
+        if (!card.active && !card.readyLockedBy) {
             state(card, "active");
         }
     }
@@ -321,11 +383,11 @@ export function endTurn(
         }
     }
 
-    // If hand exceeds 8 cards, discard (to removal, not sideline) down to 8
-    if (player.hand.length > 8) {
+    const handLimit = player.maxHandSize ?? 8;
+    if (player.hand.length > handLimit) {
         if (cards) {
             for (const item of cards) {
-                if (player.hand.length <= 8) break;
+                if (player.hand.length <= handLimit) break;
                 const id = typeof item === "string" ? item : item.instanceId;
                 const card = player.hand.find((c) => c.instanceId === id);
                 if (card) {
@@ -333,7 +395,7 @@ export function endTurn(
                 }
             }
         }
-        while (player.hand.length > 8) {
+        while (player.hand.length > handLimit) {
             const card = player.hand[player.hand.length - 1];
             move(card, player.hand, player.removal, "top");
         }

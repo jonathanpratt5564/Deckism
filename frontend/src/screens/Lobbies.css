@@ -1,4 +1,4 @@
-/* Play screen (queue, practice, private lobbies) and the lobby room. */
+/* Play screen (queue and private lobbies) and the lobby room. */
 .lobbies {
   min-height: 100dvh;
   display: flex;
@@ -50,7 +50,7 @@
   letter-spacing: var(--track-caps);
 }
 
-.queue-grid > .queue-button:not(.practice) {
+.queue-grid > .queue-button {
   min-height: 5.5rem;
   font-size: var(--fs-xl);
   font-weight: 700;
@@ -64,12 +64,6 @@
 
 .queue-button[data-preferred="true"] {
   border-color: var(--red);
-}
-
-.queue-button.practice {
-  grid-column: 1 / -1;
-  background: transparent;
-  color: var(--text-2);
 }
 
 .lobby-error {
@@ -274,7 +268,7 @@
 }
 
 @media (max-width: 420px) {
-  .queue-grid > .queue-button:not(.practice) {
+  .queue-grid > .queue-button {
     min-height: 4.25rem;
     font-size: var(--fs-lg);
   }

@@ -1,7 +1,7 @@
 import { apiFetch } from "./api";
 
 export async function fetchPointsBalance(): Promise<number> {
-  const response = await apiFetch("/profile", { cache: "no-store" });
+  const response = await apiFetch("/profile?summary=1", { cache: "no-store" });
   const profile: unknown = await response.json();
   if (
     typeof profile !== "object" ||

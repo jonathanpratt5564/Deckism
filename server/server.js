@@ -2,7 +2,7 @@ import "dotenv/config";
 import express from "express";
 import http from "node:http";
 import { Server } from "socket.io";
-import { authenticate, requireAuth, supabaseAdmin } from "./auth.js";
+import { authenticate, invalidateAuthCache, requireAuth, supabaseAdmin } from "./auth.js";
 import { LobbyService } from "./services/lobbyService.js";
 import { MatchService } from "./services/matchService.js";
 import { applyRankedMatchResult } from "./services/rankedService.js";
@@ -149,21 +149,89 @@ app.get("/api/health", (_req, res) => {
   res.status(200).json({ status: "ok" });
 });
 
+// Bounded in-memory LRU cache + in-flight dedup for relayed card images.
+const CARD_IMAGE_CACHE_MAX_ENTRIES = 300;
+const CARD_IMAGE_CACHE_MAX_BYTES = 25 * 1024 * 1024;
+const cardImageCache = new Map();
+let cardImageCacheBytes = 0;
+const inFlightCardImages = new Map();
+
+function getCachedCardImage(cardId) {
+  const entry = cardImageCache.get(cardId);
+  if (!entry) return null;
+  // Refresh LRU order.
+  cardImageCache.delete(cardId);
+  cardImageCache.set(cardId, entry);
+  return entry;
+}
+
+function setCachedCardImage(cardId, entry) {
+  const existing = cardImageCache.get(cardId);
+  if (existing) {
+    cardImageCacheBytes -= existing.body.length;
+    cardImageCache.delete(cardId);
+  }
+  while (
+    cardImageCache.size >= CARD_IMAGE_CACHE_MAX_ENTRIES ||
+    (cardImageCacheBytes + entry.body.length > CARD_IMAGE_CACHE_MAX_BYTES && cardImageCache.size > 0)
+  ) {
+    const oldestKey = cardImageCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const evicted = cardImageCache.get(oldestKey);
+    if (evicted) cardImageCacheBytes -= evicted.body.length;
+    cardImageCache.delete(oldestKey);
+  }
+  if (entry.body.length <= CARD_IMAGE_CACHE_MAX_BYTES) {
+    cardImageCache.set(cardId, entry);
+    cardImageCacheBytes += entry.body.length;
+  }
+}
+
 // Union Arena sends Cross-Origin-Resource-Policy: same-site, which prevents
 // its otherwise public artwork from being used in an <img> on this app. Relay
 // only known catalog IDs rather than accepting arbitrary remote URLs.
 app.get("/card-images/:cardId", async (req, res) => {
-  const card = cardsById[req.params.cardId];
+  const cardId = req.params.cardId;
+  const card = cardsById[cardId];
   if (!card?.imageUrl) return res.sendStatus(404);
-  try {
-    const upstream = await fetch(card.imageUrl);
-    if (!upstream.ok) return res.sendStatus(502);
-    const contentType = upstream.headers.get("content-type") ?? "image/png";
-    if (!contentType.startsWith("image/")) return res.sendStatus(502);
-    const body = Buffer.from(await upstream.arrayBuffer());
-    res.setHeader("Content-Type", contentType);
+
+  const etag = `W/"${cardId}"`;
+  if (req.headers["if-none-match"] === etag) {
     res.setHeader("Cache-Control", "public, max-age=86400");
-    res.send(body);
+    res.setHeader("ETag", etag);
+    return res.sendStatus(304);
+  }
+
+  const cached = getCachedCardImage(cardId);
+  if (cached) {
+    res.setHeader("Content-Type", cached.contentType);
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    res.setHeader("ETag", etag);
+    return res.send(cached.body);
+  }
+
+  try {
+    let pending = inFlightCardImages.get(cardId);
+    if (!pending) {
+      pending = (async () => {
+        const upstream = await fetch(card.imageUrl);
+        if (!upstream.ok) return { status: 502 };
+        const contentType = upstream.headers.get("content-type") ?? "image/png";
+        if (!contentType.startsWith("image/")) return { status: 502 };
+        const body = Buffer.from(await upstream.arrayBuffer());
+        const entry = { contentType, body };
+        setCachedCardImage(cardId, entry);
+        return { status: 200, ...entry };
+      })();
+      inFlightCardImages.set(cardId, pending);
+      pending.finally(() => inFlightCardImages.delete(cardId));
+    }
+    const result = await pending;
+    if (result.status !== 200) return res.sendStatus(result.status);
+    res.setHeader("Content-Type", result.contentType);
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    res.setHeader("ETag", etag);
+    res.send(result.body);
   } catch (error) {
     console.error("Could not relay card image:", error);
     res.sendStatus(502);
@@ -406,7 +474,7 @@ app.get("/leaderboard/ranked", requireAuth, async (_req, res) => {
 //For getting profile info ie. username, avatar, avalible cosmetics (owned) etc
 app.get("/profile", requireAuth, async (req, res) => {
   try {
-    const profile = await getProfile(req.user.id);
+    const profile = await getProfile(req.user.id, { summary: req.query.summary === "1" });
     res.json(profile);
   } catch (error) {
     console.error("Could not load profile:", error);
@@ -418,6 +486,7 @@ app.patch("/profile", requireAuth, async (req, res) => {
   try {
     //Supplies the account ID and clients cannot choose whose row to edit.
     const profile = await updateProfile(req.user.id, req.body ?? {});
+    invalidateAuthCache(req.user.id);
     //If the user is already in a lobby, update their displayed name
     lobbyService.updateUsername(req.user.id, profile.username);
     res.json(profile);

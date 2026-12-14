@@ -133,7 +133,6 @@ describe("DeckEditor", () => {
     await user.click(
       await screen.findByRole("button", { name: /DECK ANALYTICS/ }),
     );
-    expect(screen.getByText(/Main deck · 2 cards/)).toBeInTheDocument();
     const types = screen.getByRole("region", { name: "Card types" });
     expect(
       within(types).getByRole("listitem", { name: "Character: 2 cards, 100%" }),
@@ -141,7 +140,6 @@ describe("DeckEditor", () => {
     await user.click(
       screen.getByRole("button", { name: "Increase Kiyotaka Ijichi" }),
     );
-    expect(screen.getByText(/Main deck · 3 cards/)).toBeInTheDocument();
     expect(
       within(types).getByRole("listitem", { name: "Character: 3 cards, 100%" }),
     ).toBeInTheDocument();

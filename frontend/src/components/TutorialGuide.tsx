@@ -51,14 +51,13 @@ function BoardSection() {
   );
   return (
     <div className="tutorial-board-section">
-      <p>Every match uses the same board. Click an area on the diagram or in the list to read about it.</p>
+      <p>Click an area on the diagram or list to inspect it.</p>
       <div className="tutorial-board" role="group" aria-label="Labeled board diagram">
         {zone("topbar", "t-top")}
         {zone("phasebar", "t-phase")}
         {zone("player-info", "t-op-info", "Opponent info")}
         {zone("energy-line", "t-op-energy", "Opponent Energy Line")}
         {zone("front-line", "t-op-front", "Opponent Front Line")}
-        {zone("combat", "t-combat")}
         {zone("front-line", "t-you-front", "Your Front Line")}
         {zone("energy-line", "t-you-energy", "Your Energy Line")}
         {zone("player-info", "t-you-info", "Your info")}
@@ -84,7 +83,6 @@ function BoardSection() {
 function ControlsSection() {
   return (
     <div>
-      <p>Everything in a match is done with clicks. Only legal moves glow or show a button.</p>
       <dl className="tutorial-controls">
         {CONTROLS.map((control) => (
           <div key={control.action}>

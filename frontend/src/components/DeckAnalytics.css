@@ -147,9 +147,11 @@
     transition: none;
   }
 }
-/* On the saved deck list, an open panel takes the whole row so the charts have room. */
+/* On the saved deck list, an open panel sits in a consistent full-width spot at the top. */
 .deck-list li.analytics-open {
   grid-column: 1 / -1;
+  order: -1;
+  scroll-margin-top: 4.5rem;
 }
 .deck-list .deck-analytics {
   margin: 14px 0 0;

@@ -65,9 +65,39 @@ export interface Card {
   baseBp?: number;
   baseAp?: number;
   baseEnergyRequired?: number;
+  deckEnergyRequired?: number;
   baseEnergyGeneration?: number;
 
   // raid
+  alsoEvent?: boolean;
+  revealAsCharacterBp?: number;
+  aliases?: string[];
+  cannotPlayToFrontLine?: boolean;
+  cannotPlayToEnergyLine?: boolean;
+  cannotMoveToEnergyLine?: boolean;
+  frontMovement?: "ownAbility" | "anyAbility";
+  canOnlyMoveToFrontLineByAbility?: boolean;
+  minSidelineForFrontLine?: number;
+  frontLineCapacityReduction?: number;
+  leaveFieldReplacement?: { names: string[] };
+  raidOnly?: boolean;
+  raidDiscount?: { energy?: import("./abilityTypes").Value; ap?: number; condition?: import("./abilityTypes").Condition };
+  raidTargetDiscount?: {
+    sourceNames?: string[];
+    sourceTraits?: string[];
+    energy?: number;
+    ap?: number;
+    fromHand?: boolean;
+    targetLine?: "frontLine" | "energyLine";
+  };
+  raidCondition?: import("./abilityTypes").Condition;
+  raidTargetFilter?: import("./abilityTypes").CardFilter;
+  copyRaidBaseAbilities?: boolean;
+  raidTriggerPermission?: boolean;
+  providesFreeExtraDraw?: boolean;
+  faceDownTargetDiscount?: number;
+  discardInsteadOfAP?: boolean;
+  bpReductionImmune?: boolean;
   raid?: boolean; // is this card a raid card
   raidTarget?: string; // normalized character name; Sukuna raids Yuji Itadori
 
@@ -93,8 +123,40 @@ export interface CardInstance {
     Record<import("./abilityTypes").KeywordName, number | boolean>
   >;
   cannotAttack?: boolean;
+  requiresFaceDownTarget?: boolean;
+  movedTurn?: number;
+  playedTurn?: number;
+  playedFromHand?: boolean;
+  playedFromSidelineTurn?: number;
+  playedByTriggerTurn?:number;
+  playedFromAbilityTurn?: number;
+  playedFromAbilitySourceType?: CardType;
+  sidelinedFromDeckTurn?: number;
+  sidelinedFromHandByRedKenshinTurn?: number;
+  heldThroughAttack?: boolean;
+  heldByFront?:string[];
+  baseAbilitiesLostUntil?: "player1"|"player2";
+  attackEndEffect?: {until:"player1"|"player2";effect:"uncover"|"return"};
+  suppressedTurnAbilitiesTurn?: number;
+  paidMainTurn?: number;
+  waivedAPTurn?: number;
+  sidelinedRaidBases?: string[];
+  movedByAbilityTurn?:number;
+  sidelinedByOwnAbility?:boolean;
+  hadFaceDownAtExit?: boolean;
+  faceDownCountAtExit?: number;
+  restedByOwnAbilityTurn?: number;
+  restedByAbilityTurn?: number;
+  battleSidelinedTurn?: number;
+  attacksThisTurn?: number;
+  grantedAbilities?: { turn: number; abilities: Ability[] };
+  readyLockedBy?: string[];
+  copiedMain?: { turn: number; ability: Ability };
   blocksThisTurn?: number;
   playsActive?: boolean;
+  bounceAtBattleEnd?: boolean;
+  chosenByNichirinTurn?: number;
+  sidelinedAllyOnPlayTurn?: number;
   instanceId: string; // instance ID, as in which version of the many that could exist is THIS one
   card: Card; // the base card definition for this instance
 
@@ -107,11 +169,13 @@ export interface CardInstance {
 
   // raid
   raided?: boolean; // has this card been raided
+  raidPermissionTurn?: number;
 
   // basic stats
   bp: number;
   apCost: number;
   energyRequired: number;
+  alsoEnergy?: number[];
   energyGeneration: number;
 
   statModifiers: StatModifier[];

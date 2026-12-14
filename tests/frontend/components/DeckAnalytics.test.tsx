@@ -47,7 +47,7 @@ describe("deck analytics panel", () => {
     expect(
       within(energy).getByRole("listitem", { name: "Cost 1: 3 cards, 75%" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Main deck · 4 cards/)).toBeInTheDocument();
+    expect(screen.queryByText(/Every copy is counted/)).not.toBeInTheDocument();
     expect(screen.getByText("AVG ENERGY COST")).toBeInTheDocument();
     expect(screen.getByText("ENERGY GENERATORS")).toBeInTheDocument();
   });
@@ -55,11 +55,12 @@ describe("deck analytics panel", () => {
     const { rerender } = render(
       <DeckAnalytics defaultOpen entries={[{ cardId: cheap, quantity: 1 }]} />,
     );
-    expect(screen.getByText(/Main deck · 1 cards/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("listitem", { name: "Cost 1: 1 cards, 100%" }),
+    ).toBeInTheDocument();
     rerender(
       <DeckAnalytics defaultOpen entries={[{ cardId: cheap, quantity: 4 }]} />,
     );
-    expect(screen.getByText(/Main deck · 4 cards/)).toBeInTheDocument();
     expect(
       screen.getByRole("listitem", { name: "Cost 1: 4 cards, 100%" }),
     ).toBeInTheDocument();

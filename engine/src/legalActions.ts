@@ -3,10 +3,11 @@ import type { GameState } from "../../shared/src/gameTypes";
 import type { LegalGameActions } from "../../shared/src/match";
 import type { PlayerId } from "../../shared/src/effectTypes";
 import {
-  canActivateAbility,
-  evaluateCondition,
+  totalEnergy, availableAbilities, playPrice, canActivateAbility, canRaidTarget,
+  canDeclareSnipe, evaluateCondition,
   refreshContinuousEffects,
 } from "./effectResolver";
+import { canPlaceOnFrontLine, canMoveInPhase } from "./boardRules";
 
 export function getLegalGameActions(
   game: GameState,
@@ -30,25 +31,23 @@ export function getLegalGameActions(
   legal.apDraw =
     game.gamePhase === `draw${phaseOwner}` &&
     !!game.apDrawAvailable &&
-    player.ap.some((card) => card.faceUp && card.active) &&
+    (player.ap.some((card) => card.faceUp && card.active) ||
+      player.frontLine.some(card => card.card.providesFreeExtraDraw)) &&
     player.deck.length > 0;
-  if (game.gamePhase === `move${phaseOwner}` && player.frontLine.length < 4)
-    legal.moves = player.energyLine
-      .filter((card) => card.card.type === "Character")
-      .map((card) => card.instanceId);
+  if (game.gamePhase === `move${phaseOwner}`) {
+    legal.moves = [...player.energyLine, ...player.frontLine]
+      .filter(card => canMoveInPhase(game, playerId, card))
+      .map(card => card.instanceId);
+  }
   if (game.gamePhase === `main${phaseOwner}`) {
     const activeAp = player.ap.filter(
       (card) => card.faceUp && card.active,
     ).length;
-    const energy = player.energyLine.reduce(
-      (total, card) => total + card.energyGeneration,
-      0,
-    );
+    const energy = totalEnergy(player);
     for (const source of player.hand) {
       if (
         source.card.type === "AP" ||
-        source.apCost > activeAp ||
-        source.energyRequired > energy ||
+        game.effects?.handLock?.[playerId] === game.turn ||
         (source.card.playCondition &&
           !evaluateCondition(source.card.playCondition, {
             game,
@@ -58,11 +57,12 @@ export function getLegalGameActions(
       )
         continue;
       const lines: ("frontLine" | "energyLine")[] = [];
-      if (source.card.type === "Character" && player.frontLine.length < 4)
+      if (source.card.type === "Character" && canPlaceOnFrontLine(player, source) && !source.card.cannotPlayToFrontLine)
         lines.push("frontLine");
       if (
         (source.card.type === "Character" || source.card.type === "Field") &&
-        player.energyLine.length < 4
+        player.energyLine.length < 4 &&
+        !source.card.cannotPlayToEnergyLine
       )
         lines.push("energyLine");
       const raidTargetIds =
@@ -70,22 +70,32 @@ export function getLegalGameActions(
           ? [...player.frontLine, ...player.energyLine]
               .filter(
                 (target) =>
-                  target.card.type === "Character" &&
-                  target.card.name === source.card.raidTarget,
+                  canRaidTarget(game, playerId, source, target),
               )
               .map((card) => card.instanceId)
           : [];
       const event = source.card.type === "Event";
-      if (lines.length || raidTargetIds.length || event)
+      const regular = playPrice(game, playerId, source, false);
+      const affordableRaidTargetIds = raidTargetIds.filter(instanceId => {
+        const target = [...player.frontLine, ...player.energyLine].find(
+          card => card.instanceId === instanceId,
+        );
+        if (!target) return false;
+        const raid = playPrice(game, playerId, source, true, target);
+        return raid.ap <= activeAp && raid.energy <= energy;
+      });
+      const normal = !source.card.raidOnly && regular.ap <= activeAp && regular.energy <= energy;
+      if (!normal) lines.length = 0;
+      if (lines.length || affordableRaidTargetIds.length || (event && normal))
         legal.plays.push({
           instanceId: source.instanceId,
           lines,
-          raidTargetIds,
+          raidTargetIds: affordableRaidTargetIds,
           event,
         });
     }
-    for (const source of [...player.frontLine, ...player.energyLine])
-      (source.card.abilities ?? []).forEach((ability, abilityIndex) => {
+    for (const source of [...player.frontLine, ...player.energyLine, ...player.sideline, ...player.hand])
+      availableAbilities(source, game.turn).forEach((ability, abilityIndex) => {
         if (
           ability.timing === "main" &&
           canActivateAbility(source, abilityIndex, {
@@ -102,17 +112,20 @@ export function getLegalGameActions(
       });
   }
   if (game.gamePhase === `attack${phaseOwner}`) {
-    for (const source of player.frontLine)
+    for (const source of [...player.frontLine, ...player.energyLine])
       if (
         source.card.type === "Character" &&
         source.active &&
-        !source.cannotAttack
+        !source.cannotAttack &&
+        (player.frontLine.includes(source) || source.effectiveKeywords?.attackFromEnergy)
       )
         legal.attacks.push({
           instanceId: source.instanceId,
-          snipeTargetIds: source.effectiveKeywords?.snipe
+          snipeTargetIds: canDeclareSnipe(game, source)
             ? player.opponent.frontLine
-                .filter((card) => card.card.type === "Character")
+                .filter((card) => card.card.type === "Character" && !card.effectiveKeywords?.untargetable &&
+                    (!source.effectiveKeywords?.snipeBelow4000 || card.bp < 4000) &&
+                    (!source.effectiveKeywords?.snipeBelow2500 || card.bp < 2500))
                 .map((card) => card.instanceId)
             : [],
         });

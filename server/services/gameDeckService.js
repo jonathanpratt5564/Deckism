@@ -1,4 +1,4 @@
-import { jjkBlueSukunaStarterDeck } from "../../shared/src/starterDecks/jjkBlueSukunaStarterDeck.ts";
+import { findStarterDeck } from "../../shared/src/starterDecks/index.ts";
 import { getPlayableDeckErrors } from "../../shared/src/savedDeck.ts";
 
 // Keep only IDs in the selection; always reload owned contents before starting play.
@@ -6,8 +6,9 @@ export function createGameDeckService(deckService) {
   const selections = new Map();
   async function inspectDeck(userId, deckId) {
     if (!deckId) throw Object.assign(new Error("Select a complete deck before playing."), { status: 400 });
-    return deckId === jjkBlueSukunaStarterDeck.id
-      ? structuredClone(jjkBlueSukunaStarterDeck)
+    const starterDeck = findStarterDeck(deckId);
+    return starterDeck
+      ? structuredClone(starterDeck)
       : await deckService.getDeck(userId, deckId);
   }
   async function loadDeck(userId, deckId) {

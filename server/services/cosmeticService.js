@@ -1,4 +1,5 @@
 // Cosmetic inventory and equipping.// The database client is passed in so tests can use a fake one.
+import { getGachaOnlyLegendaryIds } from "./shopExclusives.js";
 
 // Each cosmetic type and the profile column that stores the equipped one.
 // To add a new kind of cosmetic, add it here (and a column on `profiles`).
@@ -19,6 +20,43 @@ function badRequest(message, status = 400) {
 }
 
 export function createCosmeticService(database) {
+  const SHOP_CACHE_TTL_MS = 30_000;
+  let cachedShopCatalog = null;
+
+  async function loadShopCatalog() {
+    const now = Date.now();
+    if (cachedShopCatalog && cachedShopCatalog.expiresAt > now) {
+      return cachedShopCatalog.items;
+    }
+    const { data: packs, error: packsError } = await database
+      .from("gacha_packs").select("id, starts_at, ends_at")
+      .eq("is_active", true);
+    if (packsError) throw new Error(`Could not load shop packs: ${packsError.message}`);
+    const nowDate = new Date(now);
+    const openPacks = (packs ?? []).filter((pack) =>
+      (!pack.starts_at || new Date(pack.starts_at) <= nowDate) &&
+      (!pack.ends_at || new Date(pack.ends_at) > nowDate),
+    );
+    const packIds = openPacks.map((pack) => pack.id);
+    let cosmeticIds = [];
+    if (packIds.length > 0) {
+      const { data: links, error: linksError } = await database
+        .from("gacha_pack_items").select("cosmetic_id").in("pack_id", packIds);
+      if (linksError) throw new Error(`Could not load shop pack items: ${linksError.message}`);
+      cosmeticIds = [...new Set((links ?? []).map((row) => row.cosmetic_id))];
+    }
+    const { data: cosmetics, error: cosmeticsError } = cosmeticIds.length === 0
+      ? { data: [], error: null }
+      : await database.from("cosmetics").select(SHOP_COLUMNS).in("id", cosmeticIds).eq("is_active", true).eq("is_free", false).order("name");
+    if (cosmeticsError) throw new Error(`Could not load shop cosmetics: ${cosmeticsError.message}`);
+    const gachaOnlyIds = getGachaOnlyLegendaryIds(cosmetics ?? []);
+    const catalog = (cosmetics ?? [])
+      .filter((row) => !gachaOnlyIds.has(row.id))
+      .map((row) => ({ ...toCosmetic(row), price: row.price }));
+    cachedShopCatalog = { items: catalog, expiresAt: now + SHOP_CACHE_TTL_MS };
+    return catalog;
+  }
+
   // Turn a storage path like "cosmetics/banners/x.png" into a URL the browser can load.
   function toCosmetic(row) {
     const storagePath = (row.image_path ?? "").replace(/^cosmetics\//, "");
@@ -50,39 +88,19 @@ export function createCosmeticService(database) {
   return {
     // Active items offered directly for points in the cosmetic shop.
     async listShop(userId) {
-      const { data: packs, error: packsError } = await database
-        .from("gacha_packs").select("id, starts_at, ends_at")
-        .eq("is_active", true);
-      if (packsError) throw new Error(`Could not load shop packs: ${packsError.message}`);
-      const now = new Date();
-      const openPacks = (packs ?? []).filter((pack) =>
-        (!pack.starts_at || new Date(pack.starts_at) <= now) &&
-        (!pack.ends_at || new Date(pack.ends_at) > now),
-      );
-      const packIds = openPacks.map((pack) => pack.id);
-      let cosmeticIds = [];
-      if (packIds.length > 0) {
-        const { data: links, error: linksError } = await database
-          .from("gacha_pack_items").select("cosmetic_id").in("pack_id", packIds);
-        if (linksError) throw new Error(`Could not load shop pack items: ${linksError.message}`);
-        cosmeticIds = [...new Set((links ?? []).map((row) => row.cosmetic_id))];
-      }
-      const [{ data: cosmetics, error: cosmeticsError }, { data: ownedRows, error: ownedError }] = await Promise.all([
-        cosmeticIds.length === 0
-          ? Promise.resolve({ data: [], error: null })
-          : database.from("cosmetics").select(SHOP_COLUMNS).in("id", cosmeticIds).eq("is_active", true).eq("is_free", false).order("name"),
+      const [catalog, { data: ownedRows, error: ownedError }] = await Promise.all([
+        loadShopCatalog(),
         database.from("user_cosmetics").select("cosmetic_id").eq("user_id", userId),
       ]);
-      if (cosmeticsError) throw new Error(`Could not load shop cosmetics: ${cosmeticsError.message}`);
       if (ownedError) throw new Error(`Could not load owned cosmetics: ${ownedError.message}`);
       const ownedIds = new Set((ownedRows ?? []).map((row) => row.cosmetic_id));
-      return (cosmetics ?? []).map((row) => ({ ...toCosmetic(row), price: row.price, owned: ownedIds.has(row.id) }));
+      return catalog.map((item) => ({ ...item, owned: ownedIds.has(item.id) }));
     },
 
     async purchase(userId, cosmeticId) {
       if (typeof cosmeticId !== "string") throw badRequest("Invalid cosmetic ID.");
       const { data: cosmetic, error: cosmeticError } = await database
-        .from("cosmetics").select("id, is_active, is_free, price")
+        .from("cosmetics").select("id, slug, rarity, is_active, is_free, price")
         .eq("id", cosmeticId).maybeSingle();
       if (cosmeticError) throw new Error(`Could not load cosmetic: ${cosmeticError.message}`);
       if (!cosmetic || !cosmetic.is_active || cosmetic.is_free) throw badRequest("That item is not for sale.");
@@ -96,9 +114,19 @@ export function createCosmeticService(database) {
       ).map((pack) => pack.id);
       if (openPackIds.length === 0) throw badRequest("That item is not in an active gacha pack.");
       const { data: links, error: linksError } = await database.from("gacha_pack_items")
-        .select("cosmetic_id").eq("cosmetic_id", cosmeticId).in("pack_id", openPackIds);
+        .select("cosmetic_id").in("pack_id", openPackIds);
       if (linksError) throw new Error(`Could not verify shop item: ${linksError.message}`);
-      if (!links?.length) throw badRequest("That item is not in an active gacha pack.");
+      const packCosmeticIds = [...new Set((links ?? []).map((row) => row.cosmetic_id))];
+      if (!packCosmeticIds.includes(cosmeticId)) throw badRequest("That item is not in an active gacha pack.");
+      if (cosmetic.rarity === "legendary") {
+        const { data: legendaries, error: legError } = await database
+          .from("cosmetics").select("id, slug, rarity")
+          .in("id", packCosmeticIds).eq("is_active", true).eq("is_free", false).eq("rarity", "legendary");
+        if (legError) throw new Error(`Could not verify shop exclusives: ${legError.message}`);
+        if (getGachaOnlyLegendaryIds(legendaries ?? []).has(cosmeticId)) {
+          throw badRequest("That legendary item is only available in Gacha.");
+        }
+      }
       const { data, error } = await database.rpc("purchase_shop_cosmetic", {
         p_user_id: userId,
         p_cosmetic_id: cosmeticId,

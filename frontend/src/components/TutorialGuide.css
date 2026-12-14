@@ -47,9 +47,8 @@
       "phase phase phase"
       "opinfo openergy actions"
       "opinfo opfront actions"
-      "combat combat inspect"
       "youinfo youfront inspect"
-      "youinfo youenergy controls"
+      "youinfo youenergy inspect"
       "hand hand controls";
     gap: 0.35rem;
     padding: 0.6rem;
@@ -91,7 +90,6 @@
   .t-op-info { grid-area: opinfo; }
   .t-op-energy { grid-area: openergy; }
   .t-op-front { grid-area: opfront; }
-  .t-combat { grid-area: combat; min-height: 1.8rem; }
   .t-you-front { grid-area: youfront; }
   .t-you-energy { grid-area: youenergy; }
   .t-you-info { grid-area: youinfo; }
@@ -179,7 +177,7 @@
   
   @media (max-width: 640px) {
     .tutorial-board { grid-template-columns: 1fr 2fr; grid-template-areas:
-      "top top" "phase phase" "opinfo openergy" "opinfo opfront" "combat combat"
+      "top top" "phase phase" "opinfo openergy" "opinfo opfront"
       "youinfo youfront" "youinfo youenergy" "hand hand" "actions inspect" "controls controls"; }
     .tutorial-controls > div,
     .tutorial-glossary dl > div { grid-template-columns: 1fr; gap: 0.2rem; }

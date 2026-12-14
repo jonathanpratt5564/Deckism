@@ -4,7 +4,10 @@ import type { Cosmetic, Rarity } from "./cosmetics";
 // ================= What the server sends =================
 
 // A cosmetic that can come out of a pack.
-export type PackItem = Omit<Cosmetic, "acquiredAt"> & { isFeatured: boolean };
+export type PackItem = Omit<Cosmetic, "acquiredAt"> & {
+  isFeatured: boolean;
+  gachaOnly?: boolean;
+};
 
 export type PityState = {
   count: number; // cards opened since the last legendary

@@ -113,6 +113,9 @@ function CardSlot({
       onMouseLeave={() => onHover(null)}
     >
       <CardArt key={slot.cardId} cardId={slot.cardId} className="cart" />
+      {!!slot.underCount && <span style={{ position: "absolute", top: 2, right: 2, zIndex: 2, background: "#171a29", color: "white", padding: "2px 5px", borderRadius: 5, fontSize: 11 }}>
+        {slot.underCount} under
+      </span>}
       {keywords.length > 0 && (
         <span className="kw-banner" title={keywords.join(", ")}>
           {keywords.map((label) => {
@@ -200,13 +203,16 @@ function Profile({
   mine,
   look,
   onViewSideline,
+  onViewRemoval,
 }: {
   side: SideView;
   mine: boolean;
   look?: PlayerLook;
   onViewSideline: () => void;
+  onViewRemoval: () => void;
 }) {
   const sidelineCount = side.sidelineCount ?? side.sideline?.length ?? 0;
+  const removalCount = side.removalCount ?? side.removal?.length ?? 0;
   return (
     <div className="pinfo">
       <div className={"phead" + (look?.bannerUrl ? " has-banner" : "")}>
@@ -253,6 +259,15 @@ function Profile({
         <strong>{sidelineCount}</strong>
       </button>
 
+      <button
+        className="pstat pbtn"
+        onClick={onViewRemoval}
+        aria-label={`View ${side.name} removal (${removalCount} cards)`}
+      >
+        <span>Removal</span>
+        <strong>{removalCount}</strong>
+      </button>
+
       <div className="pstat">
         <span>AP</span>
         <strong>
@@ -293,6 +308,7 @@ function Band({
   onHover,
   onDrop,
   onViewSideline,
+  onViewRemoval,
 }: {
   side: SideView;
   mine: boolean;
@@ -303,6 +319,7 @@ function Band({
   onHover: Hover;
   onDrop: (line: Line) => void;
   onViewSideline: () => void;
+  onViewRemoval: () => void;
 }) {
   const front = (
     <CardLine
@@ -344,6 +361,7 @@ function Band({
         mine={mine}
         look={look}
         onViewSideline={onViewSideline}
+        onViewRemoval={onViewRemoval}
       />
 
       <div className="rows">
@@ -375,45 +393,58 @@ function Band({
   );
 }
 
-function SidelineModal({
+function PileModal({
+  abilities,
+  onActivate,
   side,
+  zone,
   onClose,
 }: {
   side: SideView;
+  zone: "sideline" | "removal";
+  abilities: LegalGameActions["abilities"];
+  onActivate: (id: string, index: number) => void;
   onClose: () => void;
 }) {
-  const count = side.sidelineCount ?? side.sideline?.length ?? 0;
+  const cards = zone === "sideline" ? side.sideline : side.removal;
+  const count = (zone === "sideline" ? side.sidelineCount : side.removalCount) ?? cards?.length ?? 0;
+  const zoneTitle = zone === "sideline" ? "Sideline" : "Removal";
   return (
     <div className="log-modal-overlay" onClick={onClose}>
       <div
         className="log-modal"
         role="dialog"
         aria-modal
-        aria-label={`${side.name} sideline`}
+        aria-label={`${side.name} ${zone}`}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="log-modal-header">
           <span className="log-modal-title">
-            {side.name} Sideline ({count})
+            {side.name} {zoneTitle} ({count})
           </span>
           <button className="log-toggle-btn" onClick={onClose}>
             Close
           </button>
         </div>
-        {!side.sideline ? (
+        {!cards ? (
           <p className="sideline-empty">
-            The server isn't sending sideline cards yet, only the count.
+            The server isn't sending {zone} cards yet, only the count.
           </p>
-        ) : side.sideline.length === 0 ? (
-          <p className="sideline-empty">No cards in the sideline.</p>
+        ) : cards.length === 0 ? (
+          <p className="sideline-empty">No cards in the {zone}.</p>
         ) : (
           <div className="sideline-grid">
-            {side.sideline.map((card) => (
+            {cards.map((card) => (
               <div key={card.instanceId} className="sideline-card">
                 <div className="sideline-art">
                   <CardArt cardId={card.cardId} className="cart" />
                 </div>
                 <span>{cardsById[card.cardId]?.name ?? card.cardId}</span>
+                {abilities.filter(ability => ability.instanceId === card.instanceId).map(ability => (
+                  <button className="mbtn" key={ability.abilityIndex} onClick={() => onActivate(card.instanceId, ability.abilityIndex)}>
+                    {ability.label}
+                  </button>
+                ))}
               </div>
             ))}
           </div>
@@ -537,8 +568,9 @@ export function MatchBoard({
   const [resultDismissed, setResultDismissed] = useState(false);
   const [showRankChangeAnimation, setShowRankChangeAnimation] = useState(false);
   const displayedBalance = currentBalance ?? reward?.balance ?? null;
-  const [sidelineOf, setSidelineOf] = useState<"you" | "opponent" | null>(null);
+  const [pileView, setPileView] = useState<{ side: "you" | "opponent"; zone: "sideline" | "removal" } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [underOrder, setUnderOrder] = useState<Record<string, string[]>>({});
   const [hovered, setHovered] = useState<string | null>(null);
   const [choiceSelection, setChoiceSelection] = useState<{
     key: string;
@@ -577,7 +609,9 @@ export function MatchBoard({
   const play = legal.plays.find(
     (play) => play.instanceId === selectedHand?.instanceId,
   );
+  const moveDestination = activeSide.frontLine.some(card => card.instanceId === selected) ? "energyLine" : "frontLine";
   const selectedMover = legal.moves.includes(selected ?? "");
+  const fullDestination = selectedMover && activeSide[moveDestination].length >= 4;
   const ordinaryActions = canAct && !waitingForEffect && !prompt && !completed;
   const attack = ordinaryActions ? legal.attacks.find((action) => action.instanceId === selected) : undefined;
   const sourceAbilities = ordinaryActions ? legal.abilities.filter((ability) => ability.instanceId === selected) : [];
@@ -670,7 +704,7 @@ export function MatchBoard({
     dropLines:
       ordinaryActions
         ? selectedMover
-          ? ["frontLine"]
+          ? [moveDestination]
           : (play?.lines ?? [])
         : [],
     movableIds: ordinaryActions ? legal.moves : [],
@@ -681,6 +715,10 @@ export function MatchBoard({
   const inspected = allSlots.find(
     (card) => card.instanceId === (reviewingCardAction ? selected : hovered ?? selected),
   );
+  const under = inspected && [...activeSide.frontLine, ...activeSide.energyLine].includes(inspected)
+    ? [...(inspected.privateUnder ?? [])] : [];
+  const order = underOrder[inspected?.instanceId ?? ""] ?? [];
+  under.sort((a,b) => order.indexOf(a.instanceId) - order.indexOf(b.instanceId));
   const definition = inspected ? cardsById[inspected.cardId] : undefined;
   const dispatch = (action: MatchAction) => {
     if (!canAct) return;
@@ -752,7 +790,7 @@ export function MatchBoard({
   function drop(line: Line) {
     if (!ordinaryActions || !hl.dropLines.includes(line)) return;
     if (selectedMover && selected)
-      dispatch({ type: "moveToFront", instanceId: selected });
+      dispatch({ type: moveDestination === "energyLine" ? "moveToEnergy" : "moveToFront", instanceId: selected });
     else if (selectedHand)
       requestAction({ type: "playCard", instanceId: selectedHand.instanceId, line });
   }
@@ -769,7 +807,7 @@ export function MatchBoard({
             : "Click a glowing character to raid onto it."
         : "This card cannot be played right now."
       : selectedMover && ordinaryActions
-        ? "Click a glowing front-line slot to move this character."
+        ? fullDestination ? "Choose how to make room on the other line." : moveDestination === "frontLine" ? "Click a glowing front-line slot to move this character." : "Click a glowing energy-line slot to use Step."
         : "";
   const canAdvance =
     ordinaryActions &&
@@ -878,7 +916,8 @@ export function MatchBoard({
               onCard={clickBoard}
               onHover={setHovered}
               onDrop={drop}
-              onViewSideline={() => setSidelineOf("opponent")}
+              onViewSideline={() => setPileView({ side: "opponent", zone: "sideline" })}
+              onViewRemoval={() => setPileView({ side: "opponent", zone: "removal" })}
             />
             <div className="combat">Combat Area</div>
             <Band
@@ -890,7 +929,8 @@ export function MatchBoard({
               onCard={clickBoard}
               onHover={setHovered}
               onDrop={drop}
-              onViewSideline={() => setSidelineOf("you")}
+              onViewSideline={() => setPileView({ side: "you", zone: "sideline" })}
+              onViewRemoval={() => setPileView({ side: "you", zone: "removal" })}
             />
           </div>
           <div className="bottom">
@@ -942,6 +982,11 @@ export function MatchBoard({
           </div>
         </div>
         <aside className="sidebar" ref={sidebar}>
+          {ordinaryActions && fullDestination && (
+            <button className="mbtn primary" onClick={() => drop(moveDestination)}>
+              Move to {moveDestination === "energyLine" ? "energy" : "front"} line
+            </button>
+          )}
           {shownPrompt && (
             <fieldset
               disabled={!canAct}
@@ -987,12 +1032,33 @@ export function MatchBoard({
             <div className="panel-title">
               {previewTitle}
             </div>
+            {!!view.revealedUnder?.length && (
+              <div role="status">Revealed from underneath
+                {view.revealedUnder.map((id, index) => <div key={index}>{cardsById[id]?.name} ({id})</div>)}
+              </div>
+            )}
             {definition && inspected ? (
               <>
                 <div key={inspected.instanceId} className="inspect-card">
                   <CardArt cardId={definition.id} className="inspect-img" />
                 </div>
                 <div className="inspect-name">{definition.name}</div>
+                {under.length > 0 && (
+                  <details key={inspected.instanceId} style={{ padding: 8 }}>
+                    <summary style={{ cursor: "pointer" }}>Inspect {under.length} face-down (private)</summary>
+                    {under.map((base, index) => (
+                      <div key={base.instanceId} style={{ paddingBlock: 6 }}>
+                        <CardArt cardId={base.cardId} className="inspect-img" />
+                        <div>{cardsById[base.cardId]?.name} - {base.cardId}</div>
+                        {index > 0 && <button type="button" className="mbtn" onClick={() => {
+                          const ids = under.map(c => c.instanceId);
+                          [ids[index-1], ids[index]] = [ids[index], ids[index-1]];
+                          setUnderOrder(prev => ({ ...prev, [inspected.instanceId]: ids }));
+                        }}>Move up</button>}
+                      </div>
+                    ))}
+                  </details>
+                )}
                 <div className="inspect-stats">
                   <span>BP {inspected.bp}</span>
                   <span>AP {inspected.apCost ?? definition.baseAp ?? 0}</span>
@@ -1140,7 +1206,7 @@ export function MatchBoard({
               <button
                 className="mbtn"
                 disabled={replay || !canAct}
-                onClick={() => replay ? onConcede() : setConfirmConcede(true)}
+                onClick={() => (replay || !settings.confirmConcede ? onConcede() : setConfirmConcede(true))}
               >
                 {replay ? "Exit Replay" : "Concede"}
               </button>
@@ -1368,10 +1434,16 @@ export function MatchBoard({
           </div>
         </div>
       )}
-      {sidelineOf && (
-        <SidelineModal
-          side={sidelineOf === "you" ? view.you : view.opponent}
-          onClose={() => setSidelineOf(null)}
+      {pileView && (
+        <PileModal
+          abilities={ordinaryActions ? legal.abilities : []}
+          onActivate={(instanceId, abilityIndex) => {
+            setPileView(null);
+            dispatch({ type: "activateAbility", instanceId, abilityIndex });
+          }}
+          side={pileView.side === "you" ? view.you : view.opponent}
+          zone={pileView.zone}
+          onClose={() => setPileView(null)}
         />
       )}
       {logOpen && (

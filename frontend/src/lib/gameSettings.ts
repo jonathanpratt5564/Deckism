@@ -12,6 +12,7 @@ export interface GameSettings {
   confirmEndTurn: boolean;
   confirmAttack: boolean;
   confirmPlayCard: boolean;
+  confirmConcede: boolean;
   autoPhase: boolean;
   tutorialSeen: boolean;
 }
@@ -25,6 +26,7 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   confirmEndTurn: true,
   confirmAttack: true,
   confirmPlayCard: false,
+  confirmConcede: true,
   autoPhase: false,
   tutorialSeen: false,
 };

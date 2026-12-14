@@ -4,7 +4,7 @@
 // - Rejects deletion confirmation when missing, empty, false, or the string 'true'.
 // - Scopes confirmed deletion to the owner and requested deck.
 // - Propagates rename and deletion failures.
-// - Reports the database capacity rejection as a conflict.
+
 // - Renames only the requested owned deck without changing its cards.
 // - Returns not found for missing or unowned decks.
 // - Rejects invalid rename names and IDs before writing.
@@ -23,6 +23,8 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { jjkBlueSukunaStarterDeck } from "../../../shared/src/starterDecks/jjkBlueSukunaStarterDeck.ts";
 import { cards, cardsById } from "../../../shared/src/cards/index.ts";
+import { starterDecks } from "../../../shared/src/starterDecks/index.ts";
+import { getDeckStatus } from "../../../shared/src/savedDeck.ts";
 import { createDeckService } from "../../../server/services/deckService.js";
 
 function setup(result) {
@@ -40,6 +42,33 @@ function setup(result) {
 describe("saved decks", () => {
   afterEach(() => { delete cardsById["JJK-9-999"]; });
   const deckId = "12345678-1234-1234-1234-123456789abc";
+
+  it.each(starterDecks)("copies starter $id into an independent complete personal deck", async (starter) => {
+    const { service, query } = setup({ data: null, error: null });
+    query.single.mockImplementation(async () => ({
+      data: { ...query.insert.mock.calls[0][0], id: deckId, slot: 3 }, error: null,
+    }));
+    const copy = await service.duplicateDeck("owner", starter.id, {
+      user_id: "other", slot: 8, cards: [], apCardIds: [], isDraft: true, isArchived: true,
+    });
+    expect(query.maybeSingle).not.toHaveBeenCalled();
+    expect(query.insert).toHaveBeenCalledWith({
+      user_id: "owner", name: [...starter.name].slice(0, 45).join("") + " Copy",
+      cards: starter.cards, ap_card_ids: starter.apCardIds, is_draft: false,
+    });
+    expect(copy).toMatchObject({ id: deckId, slot: 3, isArchived: false, isFavorite: false });
+    expect(getDeckStatus(copy)).toBe("Complete");
+    expect(copy.cards[0]).not.toBe(starter.cards[0]);
+    expect(copy.apCardIds).not.toBe(starter.apCardIds);
+  });
+
+  it("rejects unknown starter IDs without inserting anything", async () => {
+    const { service, query } = setup({});
+    for (const id of ["starter-unknown", "constructor", "__proto__"]) {
+      await expect(service.duplicateDeck("owner", id)).rejects.toMatchObject({ status: 400 });
+    }
+    expect(query.insert).not.toHaveBeenCalled();
+  });
 
   it("duplicates only the saved contents and lets the database allocate identity and slot", async () => {
     const original = { id: deckId, name: "Source", cards: [{ cardId: "card", quantity: 3 }], ap_card_ids: ["ap"], slot: 1 };
@@ -78,12 +107,6 @@ describe("saved decks", () => {
     const { service } = setup({ data: null, error: { message: "offline" } });
     await expect(service.renameDeck("owner", deckId, { name: "New" })).rejects.toThrow("Could not rename deck");
     await expect(service.deleteDeck("owner", deckId, { confirm: true })).rejects.toThrow("Could not delete deck");
-  });
-
-  it("reports the database capacity rejection as a conflict", async () => {
-    const { service } = setup({ data: null, error: { code: "P0001", message: "DECK_CAPACITY_REACHED" } });
-    await expect(service.createDeck("owner", { name: "Eleventh" }))
-      .rejects.toMatchObject({ status: 409 });
   });
 
   it("renames only the requested owned deck without changing its cards", async () => {

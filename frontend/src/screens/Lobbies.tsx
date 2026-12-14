@@ -246,7 +246,6 @@ function Lobbies() {
                 <div className="queue-grid">
                     <button className={"queue-button" + (queuing === "casual" ? " active" : "")} data-preferred={preferredMode === "casual"} onClick={() => findMatch("casual")} disabled={!deckReady || !!queuing || !socketConnected || !!activeMatch}>CASUAL</button>
                     <button className={"queue-button" + (queuing === "ranked" ? " active" : "")} data-preferred={preferredMode === "ranked"} onClick={() => findMatch("ranked")} disabled={!deckReady || !!queuing || !socketConnected || !!activeMatch}>RANKED</button>
-                    <button className="queue-button practice" onClick={() => navigate("/match")}>LOCAL EFFECT PRACTICE</button>
                 </div>
 
                 <section className="private-lobby lobby-mode-panel">
@@ -271,7 +270,6 @@ function Lobbies() {
 
                     {lobbyMode === "tournament" && (
                         <>
-                            <p className="tournament-description">Choose a total size from 2 to 20 players, including yourself.</p>
                             <label className="tournament-size-label" htmlFor="tournament-size">LOBBY SIZE</label>
                             <input
                                 id="tournament-size"
@@ -319,11 +317,6 @@ function Lobbies() {
                     <div className="queue-status">
                         <div className="spinner" />
                         <div className="queue-text">Searching for {queuing === "casual" ? "casual" : "ranked"} match...</div>
-                    <div className="queue-eta">
-                        {queuing === "ranked"
-                            ? "Rating range expands by 100 every 5 seconds."
-                            : "Estimated queue: ~30s"}
-                    </div>
                     <button className="cancel-button" onClick={cancelSearch}>CANCEL</button>
                     </div>
                 )}

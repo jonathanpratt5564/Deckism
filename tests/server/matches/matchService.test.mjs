@@ -21,7 +21,7 @@
 // - Records UUID-safe history and releases both players when either player concedes a starter-deck match.
 // - Records a normally completed starter match without saving built-in IDs as UUIDs.
 
-import { jjkBlueSukunaStarterDeck } from "../../../shared/src/starterDecks/jjkBlueSukunaStarterDeck.ts";
+import { jjkBlueSukunaStarterDeck, saoPurpleYunoStarterDeck } from "../../../shared/src/starterDecks/index.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MatchService } from "../../../server/services/matchService.js";
@@ -146,6 +146,7 @@ describe("ranked matchmaking windows", () => {
 });
 
 import { createGame } from "../../../engine/src/game.ts";
+import { card as fixtureCard } from "../../engine/abilities/abilityFixture.ts";
 import { processGameAction } from "../../../engine/src/actionProcessor.ts";
 import { resolveCardEffects } from "../../../engine/src/effectResolver.ts";
 
@@ -156,7 +157,7 @@ afterEach(() => {
 describe("match timers", () => {
   it("advances a connected player's remaining phases when their turn timer expires", async () => {
     vi.useFakeTimers();
-    const game = createGame([], []);
+    const game = createGame([], [fixtureCard("start-draw")]);
     game.activePlayer = "player1";
     game.firstPlayer = "player1";
     game.secondPlayer = "player2";
@@ -321,6 +322,27 @@ function abilityFixture({
 }
 
 describe("ability choice projection and commits", () => {
+  it("redacts hidden stack identities from the other seat", () => {
+    const { service, match } = abilityFixture();
+    const host = match.gameState.player1.frontLine[0];
+    host.stackedInstances = [
+      { ...host, faceUp: false, instanceId: "private-under", card: { ...host.card, id: "KGR-1-022" } },
+      { ...host, faceUp: true, instanceId: "raid-base" },
+    ];
+    const own = service.getPlayerGameView(match, "one").you.frontLine[0];
+    const other = service.getPlayerGameView(match, "two");
+    expect(own.privateUnder).toEqual([{ instanceId: "private-under", cardId: "KGR-1-022" }]);
+    expect(other.opponent.frontLine[0].underCount).toBe(1);
+    expect(JSON.stringify(other)).not.toMatch(/private-under|KGR-1-022/);
+    const prompt = match.gameState.effects.pending;
+    prompt.revealedCards = [{ instanceId: "private-under", cardId: "KGR-1-022" }];
+    expect(service.getPlayerGameView(match, "one").revealedUnder).toBeUndefined();
+    prompt.publicReveal = true;
+    const revealed = service.getPlayerGameView(match, "one");
+    expect(revealed.revealedUnder).toEqual(["KGR-1-022"]);
+    expect(revealed.pendingEffect).toBeUndefined();
+  });
+
   it("only sends private candidates to the designated chooser", () => {
     const { service, match } = abilityFixture();
     const controller = service.getPlayerGameView(match, "one");
@@ -709,8 +731,8 @@ it("records a normally completed starter match without saving built-in IDs as UU
   const { service, match } = abilityFixture({
     saveMatchResult: async (result) => saved.push(result),
   });
-  for (const player of match.players)
-    player.deckId = jjkBlueSukunaStarterDeck.id;
+  match.players[0].deckId = saoPurpleYunoStarterDeck.id;
+  match.players[1].deckId = jjkBlueSukunaStarterDeck.id;
   match.gameState.effects = undefined;
   match.gameState.gamePhase = "attackFirstPlayer";
   const result = await service.processPlayerAction("one", {

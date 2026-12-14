@@ -1,10 +1,10 @@
 // npm test -- tests/server/decks/deckPersistence.test.mjs
 // - Creates a named draft and loads it through a fresh service instance.
 // - Duplicates persisted contents independently and assigns a new ID and slot.
-// - Enforces capacity for create and duplicate, then reuses a deleted slot.
+// - Allocates slots for creates and copies, then reuses deleted slots.
 // - Requires explicit confirmation and rejects another account's operations.
 // - Keeps default copy names within 50 characters and accepts an explicit name.
-// - Database constraints prevent out-of-range and occupied slots.
+// - Database constraints prevent nonpositive and occupied slots.
 // - RLS hides other users' decks and prevents inserting for another owner.
 // - Persists completion, preserves it on duplication, and rejects invalid complete updates.
 // - Does not let authenticated clients insert unvalidated complete decks directly.
@@ -14,7 +14,6 @@ import { beforeAll, beforeEach, afterAll, describe, it, expect } from "vitest";
 import { createDeckService } from "../../../server/services/deckService.js";
 import { createDeckTestDatabase, ownerId, otherId } from "../helpers/deckTestDatabase.mjs";
 import { jjkBlueSukunaStarterDeck } from "../../../shared/src/starterDecks/jjkBlueSukunaStarterDeck.ts";
-import { MAX_DECKS } from "../../../shared/src/deckLimits.ts";
 
 describe("deck persistence and database constraints", () => {
   let pg, database, service;
@@ -32,6 +31,26 @@ describe("deck persistence and database constraints", () => {
     expect(await service.listDecks(otherId)).toEqual([]);
   });
 
+  it("persists starter copies as private, independently editable personal decks", async () => {
+    const starter = jjkBlueSukunaStarterDeck;
+    const original = structuredClone(starter);
+    const copy = await service.duplicateDeck(ownerId, starter.id);
+    const second = await service.duplicateDeck(ownerId, starter.id);
+    expect(copy).toMatchObject({ cards: starter.cards, apCardIds: starter.apCardIds, isDraft: false, slot: 1 });
+    expect(second.id).not.toBe(copy.id);
+    expect(second.slot).toBe(2);
+    await expect(service.getDeck(otherId, copy.id)).rejects.toMatchObject({ status: 404 });
+    await service.renameDeck(ownerId, copy.id, { name: "My build" });
+    await service.updateDeckContents(ownerId, copy.id, { cards: [], apCardIds: [], isDraft: true });
+    await service.updateDeckSettings(ownerId, copy.id, { isArchived: true });
+    const fresh = createDeckService(database);
+    expect(await fresh.getDeck(ownerId, copy.id)).toMatchObject({
+      name: "My build", cards: [], apCardIds: [], isDraft: true, isArchived: true,
+    });
+    expect(await fresh.getDeck(ownerId, second.id)).toEqual(second);
+    expect(starter).toEqual(original);
+  });
+
   it("duplicates persisted contents independently and assigns a new ID and slot", async () => {
     const source = await service.createDeck(ownerId, { name: "Original" });
     const cards = [{ cardId: "JJK_1_035", quantity: 4 }];
@@ -45,16 +64,21 @@ describe("deck persistence and database constraints", () => {
     expect((await service.listDecks(ownerId))[0]).toMatchObject({ name: "Original", cards });
   });
 
-  it("enforces capacity for create and duplicate, then reuses a deleted slot", async () => {
+  it("allocates slots for creates and copies, then reuses deleted slots", async () => {
     const decks = [];
-    for (let i = 0; i < MAX_DECKS; i++) decks.push(await service.createDeck(ownerId, { name: `Deck ${i}` }));
-    await expect(service.createDeck(ownerId, { name: "Overflow" })).rejects.toMatchObject({ status: 409 });
-    await expect(service.duplicateDeck(ownerId, decks[0].id)).rejects.toMatchObject({ status: 409 });
-    await service.renameDeck(ownerId, decks[0].id, { name: "Full but renameable" });
+    for (let i = 1; i <= 15; i++) {
+      const deck = await service.createDeck(ownerId, { name: `Deck ${i}` });
+      expect(deck.slot).toBe(i);
+      decks.push(deck);
+    }
+    expect((await service.duplicateDeck(ownerId, decks[0].id)).slot).toBe(16);
+    expect((await service.duplicateDeck(ownerId, jjkBlueSukunaStarterDeck.id)).slot).toBe(17);
     expect((await service.createDeck(otherId, { name: "Separate account" })).slot).toBe(1);
     await service.deleteDeck(ownerId, decks[3].id, { confirm: true });
-    expect((await service.duplicateDeck(ownerId, decks[0].id)).slot).toBe(4);
-    expect(await service.listDecks(ownerId)).toHaveLength(MAX_DECKS);
+    await service.deleteDeck(ownerId, decks[1].id, { confirm: true });
+    expect((await service.duplicateDeck(ownerId, decks[0].id)).slot).toBe(2);
+    expect((await service.createDeck(ownerId, { name: "Reused" })).slot).toBe(4);
+    expect(await service.listDecks(ownerId)).toHaveLength(17);
   });
 
   it("requires explicit confirmation and rejects another account's operations", async () => {
@@ -78,10 +102,10 @@ describe("deck persistence and database constraints", () => {
     await expect(service.duplicateDeck(ownerId, source.id, { name: " " })).rejects.toMatchObject({ status: 400 });
   });
 
-  it("database constraints prevent out-of-range and occupied slots", async () => {
+  it("database constraints prevent nonpositive and occupied slots", async () => {
     const first = await service.createDeck(ownerId, { name: "First" });
     const second = await service.createDeck(ownerId, { name: "Second" });
-    await expect(pg.query("UPDATE decks SET slot = 11 WHERE id = $1", [first.id])).rejects.toMatchObject({ code: "23514" });
+    await expect(pg.query("UPDATE decks SET slot = 0 WHERE id = $1", [first.id])).rejects.toMatchObject({ code: "23514" });
     await expect(pg.query("UPDATE decks SET slot = 1 WHERE id = $1", [second.id])).rejects.toMatchObject({ code: "23505" });
   });
 

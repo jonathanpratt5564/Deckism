@@ -1,3 +1,4 @@
+import { totalEnergy } from "../../../engine/src/effectResolver";
 // Practice mode uses the same ability interpreter and action validation as online play.
 import type { CardInstance } from "../../../shared/src/card";
 import type { GameState } from "../../../shared/src/gameTypes";
@@ -30,6 +31,8 @@ function gameFor(view: MatchView): GameState {
 }
 function project(view: MatchView, game: GameState): MatchView {
     const slot = (card: CardInstance): SlotView => ({
+        underCount: card.stackedInstances?.filter(c => !c.faceUp).length,
+        privateUnder: card.stackedInstances?.filter(c => !c.faceUp).map(c => ({ instanceId: c.instanceId, cardId: c.card.id })),
         instanceId: card.instanceId,
         cardId: card.card.id,
         bp: card.bp,
@@ -57,10 +60,10 @@ function project(view: MatchView, game: GameState): MatchView {
             })),
             sideline: player.sideline.map((card) => ({ instanceId: card.instanceId, cardId: card.card.id})),
             sidelineCount: player.sideline.length,
-            energyTotal: player.energyLine.reduce((n, card) => n + card.energyGeneration, 0),
-            energyActive: player.energyLine
-                .filter((card) => card.active)
-                .reduce((n, card) => n + card.energyGeneration, 0),
+            removal: player.removal.map((card) => ({ instanceId: card.instanceId, cardId: card.card.id })),
+            removalCount: player.removal.length,
+            energyTotal: totalEnergy(player),
+            energyActive: totalEnergy(player, true),
         };
     };
     return {

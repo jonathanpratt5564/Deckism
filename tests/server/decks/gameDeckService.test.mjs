@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createGameDeckService } from "../../../server/services/gameDeckService.js";
 import { createInitialGame } from "../../../server/services/gameSetupService.js";
 import { MatchService } from "../../../server/services/matchService.js";
-import { jjkBlueSukunaStarterDeck } from "../../../shared/src/starterDecks/jjkBlueSukunaStarterDeck.ts";
+import { jjkBlueSukunaStarterDeck, saoPurpleYunoStarterDeck, starterDecks } from "../../../shared/src/starterDecks/index.ts";
 
 function setup() {
   const decks = new Map(["one", "two"].map((user) => [user, {
@@ -131,6 +131,11 @@ describe("saved decks for authoritative gameplay", () => {
     loaded.cards[0].quantity = 99;
     expect((await selection.loadPlayerDeck("two")).cards[0].quantity).toBe(4);
     expect((await matches.startMatchForPlayers(players)).status).toBe("ready");
+    expect(await selection.select("one", saoPurpleYunoStarterDeck.id)).toBe(saoPurpleYunoStarterDeck.id);
+    expect((await selection.loadPlayerDeck("one")).name).toBe("Purple Yuno");
+    for (const starter of starterDecks) {
+      expect(await selection.select("two", starter.id)).toBe(starter.id);
+    }
     expect(deckService.getDeck).not.toHaveBeenCalled();
   });
 

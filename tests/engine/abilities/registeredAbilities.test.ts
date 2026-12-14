@@ -107,10 +107,15 @@ function finish(context: ReturnType<typeof fixture>, takeOptional: boolean) {
             execution = runtime(game).queue[0];
         const choice: EffectChoice = {};
         if (prompt.arrange)
-            choice.bottomInstanceIds = [...(prompt.targetInstanceIds ?? [])].reverse();
+            choice[prompt.topOnly ? "topInstanceIds" : "bottomInstanceIds"] = [...(prompt.targetInstanceIds ?? [])].reverse();
         else if (prompt.status === "requiresTarget") {
             const step = execution?.steps[0];
-            if (step?.do === "select" && step.groups) {
+            if (step?.do === "pairedRemoval" && takeOptional) {
+                const options = (prompt.targetInstanceIds ?? []).map(id => findInstance(game, id));
+                const character = options.find(card => card.card.type === "Character");
+                const event = options.find(card => card.card.type === "Event");
+                choice.targetInstanceIds = character && event ? [character.instanceId, event.instanceId] : [];
+            } else if (step?.do === "select" && step.groups) {
                 const ids: string[] = [];
                 for (const filter of step.groups) {
                     const id = prompt.targetInstanceIds!.find(

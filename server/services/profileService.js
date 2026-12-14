@@ -46,66 +46,99 @@ async function validateOwnedCosmetic(userId, cosmeticId, type) {
   }
 }
 
-export async function getProfile(userId) {
+export async function getProfile(userId, { summary = false } = {}) {
   const avatarCosmeticType = "avatar";
   const bannerCosmeticType = "banner";
 
-  //Get the user's profile, including the IDs of their selected cosmetics
-  const { data: profile, error: profileError } = await supabaseAdmin
-    .from("profiles")
-    .select("id, username, description, avatar_id, banner_id, favorite_card_id, favorite_deck_id, showcase_card_ids, is_public, points_balance, ranked_points, ranked_games_played")
-    .eq("id", userId)
-    .single();
+  if (summary) {
+    const { data: profile, error: profileError } = await supabaseAdmin
+      .from("profiles")
+      .select("id, username, description, avatar_id, banner_id, favorite_card_id, favorite_deck_id, showcase_card_ids, is_public, points_balance, ranked_points, ranked_games_played")
+      .eq("id", userId)
+      .single();
+
+    if (profileError) {
+      throw new Error(`Could not load profile: ${profileError.message}`);
+    }
+
+    const equippedIds = [...new Set([profile.avatar_id, profile.banner_id].filter(Boolean))];
+    const { data: equippedRows, error: cosmeticsError } =
+      equippedIds.length > 0
+        ? await supabaseAdmin
+            .from("cosmetics")
+            .select("id, slug, name, type, image_path")
+            .in("id", equippedIds)
+        : { data: [], error: null };
+
+    if (cosmeticsError) {
+      throw new Error(`Could not load equipped cosmetics: ${cosmeticsError.message}`);
+    }
+
+    const cosmeticsWithUrls = addImageUrls(equippedRows);
+    const avatar = cosmeticsWithUrls.find((cosmetic) => cosmetic.id === profile.avatar_id && cosmetic.type === avatarCosmeticType) ?? null;
+    const banner = cosmeticsWithUrls.find((cosmetic) => cosmetic.id === profile.banner_id && cosmetic.type === bannerCosmeticType) ?? null;
+    const rank = profile.ranked_games_played >= 5
+      ? getRankTier(profile.ranked_points ?? 0)
+      : null;
+    const { data: rankImage } = supabaseAdmin.storage
+      .from("rank")
+      .getPublicUrl(rank?.image ?? "unranked.svg");
+
+    return {
+      ...profile,
+      ranked_points: profile.ranked_games_played >= 5 ? profile.ranked_points : null,
+      rank: {
+        tier: rank?.tier ?? null,
+        name: rank?.name ?? null,
+        imageUrl: rankImage?.publicUrl ?? "",
+        gamesPlayed: profile.ranked_games_played ?? 0,
+        placementGamesRemaining: Math.max(0, 5 - (profile.ranked_games_played ?? 0)),
+      },
+      avatar,
+      banner,
+    };
+  }
+
+  //Fetch profile and owned cosmetic IDs in parallel.
+  const [
+    { data: profile, error: profileError },
+    { data: ownedRows, error: ownedError },
+  ] = await Promise.all([
+    supabaseAdmin
+      .from("profiles")
+      .select("id, username, description, avatar_id, banner_id, favorite_card_id, favorite_deck_id, showcase_card_ids, is_public, points_balance, ranked_points, ranked_games_played")
+      .eq("id", userId)
+      .single(),
+    supabaseAdmin
+      .from("user_cosmetics")
+      .select("cosmetic_id")
+      .eq("user_id", userId),
+  ]);
 
   if (profileError) {
     throw new Error(`Could not load profile: ${profileError.message}`);
   }
-
-  //Get the ID of cosmetics this user owns
-  const { data: ownedRows, error: ownedError } = await supabaseAdmin
-    .from("user_cosmetics")
-    .select("cosmetic_id")
-    .eq("user_id", userId);
-
   if (ownedError) {
     throw new Error(`Could not load owned cosmetics: ${ownedError.message}`);
   }
 
   const ownedIds = (ownedRows ?? []).map((row) => row.cosmetic_id);
-
-  //Query owned avatars and banners separately so each keeps its own cosmetic type.
-  const avatarCosmeticsQuery = supabaseAdmin
-    .from("cosmetics")
-    .select("id, slug, name, type, image_path");
-  const bannerCosmeticsQuery = supabaseAdmin
-    .from("cosmetics")
-    .select("id, slug, name, type, image_path");
-
-  //If the user owns no cosmetics, return empty lists.
-  const { data: availableAvatars, error: cosmeticsError } =
+  const { data: ownedCosmetics, error: cosmeticsError } =
     ownedIds.length > 0
-      ? await avatarCosmeticsQuery
-        .eq("type", avatarCosmeticType)
-        .in("id", ownedIds)
-      : { data: [], error: null };
-
-  const { data: availableBanners, error: bannersError } =
-    ownedIds.length > 0
-      ? await bannerCosmeticsQuery
-        .eq("type", bannerCosmeticType)
-        .in("id", ownedIds)
+      ? await supabaseAdmin
+          .from("cosmetics")
+          .select("id, slug, name, type, image_path")
+          .in("type", [avatarCosmeticType, bannerCosmeticType])
+          .in("id", ownedIds)
       : { data: [], error: null };
 
   if (cosmeticsError) {
     throw new Error(`Could not load available cosmetics: ${cosmeticsError.message}`);
   }
-  if (bannersError) {
-    throw new Error(`Could not load available banners: ${bannersError.message}`);
-  }
 
-  //Convert each bucket path into a URL the browser can load
-  const avatarsWithImageUrls = addImageUrls(availableAvatars);
-  const bannersWithImageUrls = addImageUrls(availableBanners);
+  const cosmeticsWithUrls = addImageUrls(ownedCosmetics);
+  const avatarsWithImageUrls = cosmeticsWithUrls.filter((c) => c.type === avatarCosmeticType);
+  const bannersWithImageUrls = cosmeticsWithUrls.filter((c) => c.type === bannerCosmeticType);
 
   //Match selected cosmetic IDs to their full cosmetic records.
   const avatar = avatarsWithImageUrls.find((cosmetic) => cosmetic.id === profile.avatar_id) ?? null;

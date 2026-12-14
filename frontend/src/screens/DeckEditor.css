@@ -42,8 +42,7 @@
 .deck-edit-controls { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 1.25rem; }
 .deck-edit-controls button { min-height: 2rem; padding: 0.35rem 0.8rem; font-size: var(--fs-xs); }
 
-.deck-draft-toggle { display: flex; align-items: center; gap: 0.5rem; color: var(--text-1); }
-.deck-draft-help { margin: 0.4rem 0 1rem; color: var(--text-2); font-size: var(--fs-sm); }
+.deck-draft-toggle { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; color: var(--text-1); }
 
 /* Count tiles */
 .deck-metrics {
@@ -71,25 +70,26 @@
 
 .deck-editor-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
   align-items: start;
 }
 .deck-card-section,
 .deck-catalog {
   min-width: 0;
-  padding: 1.25rem;
+  padding: 1.15rem;
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   background: var(--bg-1);
 }
 .deck-viewer .deck-card-section + .deck-card-section { margin-top: 1rem; }
 
+/* Match the Inspect Deck multi-column grid while keeping per-card quantity controls. */
 .deck-card-list,
 .deck-ap-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
-  gap: 0.9rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 135px), 1fr));
+  gap: 10px;
   list-style: none;
 }
 .deck-card-list > li,
@@ -97,14 +97,20 @@
 .deck-editor .library-card { height: 100%; display: flex; flex-direction: column; }
 .deck-editor .library-card-info h2 { margin: 0.3rem 0; font: 600 var(--fs-sm)/1.25 var(--font-body); }
 .deck-editor .library-card-actions { margin-top: auto; }
+.deck-card-list .library-card-actions {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+}
 
-.deck-quantity-controls { display: flex; align-items: center; gap: 0.5rem; }
-.deck-quantity-controls button { width: 2.1rem; min-height: 2.1rem; padding: 0; font-size: var(--fs-lg); }
-.deck-quantity-controls output { min-width: 1.5rem; font: 600 var(--fs-md) var(--font-display); text-align: center; }
+.deck-quantity-controls { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; width: 100%; }
+.deck-quantity-controls button { width: 1.9rem; min-height: 1.9rem; padding: 0; font-size: var(--fs-md); }
+.deck-quantity-controls output { min-width: 1.25rem; font: 600 var(--fs-md) var(--font-display); text-align: center; }
 .deck-editor .deck-remove-button,
-.deck-ap-list button { min-height: 2rem; padding: 0.3rem 0.7rem; background: transparent; color: var(--text-2); font-size: var(--fs-xs); }
+.deck-ap-list button { width: 100%; min-height: 2rem; padding: 0.3rem 0.7rem; background: transparent; color: var(--text-2); font-size: var(--fs-xs); }
 
-.deck-ap-section { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
+.deck-ap-section { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.deck-ap-section h2 { margin-bottom: 0.6rem; font-size: var(--fs-md); }
 .deck-viewer .deck-ap-section { border-top: 1px solid var(--border); }
 
 /* Unsaved-changes dialog */
@@ -143,9 +149,6 @@
 .deck-version-history li { margin-bottom: 0.35rem; }
 .deck-version-history [role="alertdialog"] { margin-top: 1.25rem; padding: 1rem; border: 1px solid var(--red); border-radius: var(--r); background: var(--red-wash); }
 
-@media (max-width: 1000px) {
-  .deck-editor-layout { grid-template-columns: 1fr; }
-}
 @media (max-width: 700px) {
   .deck-history-layout { grid-template-columns: 1fr; }
 }

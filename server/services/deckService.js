@@ -1,5 +1,5 @@
 import { validateDeck, getCardCopyLimit } from "../../shared/src/deck.ts";
-import { MAX_DECKS } from "../../shared/src/deckLimits.ts";
+import { starterDecksById } from "../../shared/src/starterDecks/index.ts";
 import { cardsById } from "../../shared/src/cards/index.ts";
 
 const columns = "id, name, cards, ap_card_ids, created_at, slot, is_draft, is_favorite, is_archived";
@@ -44,10 +44,6 @@ export function createDeckService(database) {
     const { data, error } = await database.from("decks")
       .insert({ user_id: userId, name, cards, ap_card_ids: apCardIds, is_draft: isDraft })
       .select(columns).single();
-    if (error?.message === "DECK_CAPACITY_REACHED" ||
-        (error?.code === "23505" && error.message.includes("decks_owner_slot_unique"))) {
-      throw Object.assign(new Error(`Deck capacity reached (${MAX_DECKS} decks maximum).`), { status: 409 });
-    }
     if (error) throw new Error(`Could not create deck: ${error.message}`);
     return toDeck(data);
   }
@@ -164,15 +160,21 @@ export function createDeckService(database) {
         { cards: input.cards, ap_card_ids: input.apCardIds, is_draft: isDraft }, "Could not save deck");
     },
     async duplicateDeck(userId, deckId, input = {}) {
-      validateId(deckId);
-      const { data, error } = await database.from("decks").select(columns)
-        .eq("user_id", userId).eq("id", deckId).maybeSingle();
-      if (error) throw new Error(`Could not load source deck: ${error.message}`);
-      if (!data) throw notFound();
-      const defaultName = [...data.name].slice(0, 45).join("") + " Copy";
+      let source;
+      if (Object.hasOwn(starterDecksById, deckId)) {
+        source = starterDecksById[deckId];
+      } else {
+        validateId(deckId);
+        const { data, error } = await database.from("decks").select(columns)
+          .eq("user_id", userId).eq("id", deckId).maybeSingle();
+        if (error) throw new Error(`Could not load source deck: ${error.message}`);
+        if (!data) throw notFound();
+        source = toDeck(data);
+      }
+      const defaultName = [...source.name].slice(0, 45).join("") + " Copy";
       const name = validateName({ name: input?.name === undefined ? defaultName : input.name });
-      // Copy the persisted list, never client-supplied contents, ID, or slot.
-      return insertDeck(userId, name, structuredClone(data.cards), [...data.ap_card_ids], data.is_draft ?? true);
+      // Both sources use the same owner, slot allocation, and complete-deck validation.
+      return insertDeck(userId, name, structuredClone(source.cards), [...source.apCardIds], source.isDraft);
     },
     async deleteDeck(userId, deckId, input) {
       validateId(deckId);

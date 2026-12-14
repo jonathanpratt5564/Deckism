@@ -70,6 +70,14 @@ export type SortOption =
   | "name-desc"
   | "newest";
 
+export type ShopSortOption =
+  | "rarity-desc"
+  | "rarity-asc"
+  | "price-asc"
+  | "price-desc"
+  | "name-asc"
+  | "name-desc";
+
 export const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: "rarity-desc", label: "Rarity: high to low" },
   { value: "rarity-asc", label: "Rarity: low to high" },
@@ -78,20 +86,57 @@ export const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: "newest", label: "Newest first" },
 ];
 
+export const SHOP_SORT_OPTIONS: { value: ShopSortOption; label: string }[] = [
+  { value: "rarity-desc", label: "Rarity: high to low" },
+  { value: "rarity-asc", label: "Rarity: low to high" },
+  { value: "price-asc", label: "Price: low to high" },
+  { value: "price-desc", label: "Price: high to low" },
+  { value: "name-asc", label: "Name: A to Z" },
+  { value: "name-desc", label: "Name: Z to A" },
+];
+
 const rarityRank = (rarity: string) => {
   const rank = RARITIES.indexOf(rarity as Rarity);
   return rank === -1 ? 0 : rank;
 };
 
+export function filterCosmetics<T extends Pick<Cosmetic, "name" | "type" | "rarity">>(
+  items: readonly T[],
+  {
+    type = "all",
+    rarity = "all",
+    query = "",
+  }: {
+    type?: CosmeticType | "all";
+    rarity?: Rarity | "all";
+    query?: string;
+  },
+): T[] {
+  const needle = query.trim().toLowerCase();
+  return items.filter((item) => {
+    if (type !== "all" && item.type !== type) return false;
+    if (rarity !== "all" && item.rarity !== rarity) return false;
+    if (needle && !item.name.toLowerCase().includes(needle)) return false;
+    return true;
+  });
+}
+
 // Returns a new sorted list; ties fall back to name so the order is stable.
-export function sortCosmetics(items: Cosmetic[], sort: SortOption): Cosmetic[] {
-  const byName = (a: Cosmetic, b: Cosmetic) => a.name.localeCompare(b.name);
+export function sortCosmetics<T extends Cosmetic & { price?: number }>(
+  items: readonly T[],
+  sort: SortOption | ShopSortOption,
+): T[] {
+  const byName = (a: T, b: T) => a.name.localeCompare(b.name);
   return [...items].sort((a, b) => {
     switch (sort) {
       case "rarity-desc":
         return rarityRank(b.rarity) - rarityRank(a.rarity) || byName(a, b);
       case "rarity-asc":
         return rarityRank(a.rarity) - rarityRank(b.rarity) || byName(a, b);
+      case "price-asc":
+        return (a.price ?? 0) - (b.price ?? 0) || byName(a, b);
+      case "price-desc":
+        return (b.price ?? 0) - (a.price ?? 0) || byName(a, b);
       case "name-desc":
         return byName(b, a);
       case "newest":

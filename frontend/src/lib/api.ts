@@ -2,6 +2,11 @@
 import { supabase } from "./supabase";
 
 const API_URL = import.meta.env.VITE_API_URL;
+let cachedAccessToken: string | null = null;
+
+export function setSessionAccessToken(token: string | null): void {
+  cachedAccessToken = token;
+}
 
 // Card art providers may prohibit browser hotlinking. The API relays only
 // catalogued card images so the app can display them reliably.
@@ -13,15 +18,18 @@ export async function apiFetch(
   path: string,
   options: RequestInit = {}
 ): Promise<Response> {
-  //Get the current Supabase session
-  const {
-    data: { session },
-    error,
-  } = await supabase.auth.getSession();
+  let accessToken = cachedAccessToken;
+  if (!accessToken) {
+    const {
+      data: { session },
+      error,
+    } = await supabase.auth.getSession();
 
-  //Make sure the user is logged in
-  if (error || !session) {
-    throw new Error("You must be logged in");
+    if (error || !session) {
+      throw new Error("You must be logged in");
+    }
+    accessToken = session.access_token;
+    cachedAccessToken = accessToken;
   }
 
   //Send the request with the access token
@@ -29,7 +37,7 @@ export async function apiFetch(
     ...options,
     headers: {
       ...options.headers,
-      Authorization: `Bearer ${session.access_token}`,
+      Authorization: `Bearer ${accessToken}`,
     },
   });
 

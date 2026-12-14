@@ -13,30 +13,74 @@ const JWKS = createRemoteJWKSet(
   new URL(`${process.env.SUPABASE_URL}/auth/v1/.well-known/jwks.json`)
 );
 
+const AUTH_CACHE_TTL_MS = 30_000;
+const AUTH_CACHE_MAX_ENTRIES = 2000;
+const authCache = new Map();
+const inFlightAuth = new Map();
+
+export function invalidateAuthCache(userId) {
+  if (!userId) {
+    authCache.clear();
+    return;
+  }
+  for (const [token, entry] of authCache.entries()) {
+    if (entry.user.id === userId) authCache.delete(token);
+  }
+}
+
 //Returns { id, username } or throws
 export async function authenticate(token) {
   if (!token) throw new Error("missing token"); //Reject missing tokens
 
-  //Validates user agaginst supabase url
-  const { payload } = await jwtVerify(token, JWKS, { 
-    issuer: `${process.env.SUPABASE_URL}/auth/v1`,
-    audience: "authenticated",
-  });
+  const now = Date.now();
+  const cached = authCache.get(token);
+  if (cached && cached.expiresAt > now) {
+    return cached.user;
+  }
+  if (cached) authCache.delete(token);
 
-  //Grab user info
-  const { data: profile, error } = await supabaseAdmin
-    .from("profiles")
-    .select("id, username")
-    .eq("id", payload.sub)  //subject of token (ie. supabase auth id)
-    .single();
+  const pending = inFlightAuth.get(token);
+  if (pending) return pending;
 
-  if (error || !profile?.username) throw new Error("no profile");
+  const work = (async () => {
+    //Validates user agaginst supabase url
+    const { payload } = await jwtVerify(token, JWKS, { 
+      issuer: `${process.env.SUPABASE_URL}/auth/v1`,
+      audience: "authenticated",
+    });
 
-  return {
-    id: profile.id,
-    username: profile.username,
-    isGuest: payload.is_anonymous === true,
-  };
+    //Grab user info
+    const { data: profile, error } = await supabaseAdmin
+      .from("profiles")
+      .select("id, username")
+      .eq("id", payload.sub)  //subject of token (ie. supabase auth id)
+      .single();
+
+    if (error || !profile?.username) throw new Error("no profile");
+
+    const user = {
+      id: profile.id,
+      username: profile.username,
+      isGuest: payload.is_anonymous === true,
+    };
+    const tokenExpMs = typeof payload.exp === "number" ? payload.exp * 1000 : now + AUTH_CACHE_TTL_MS;
+    const expiresAt = Math.min(now + AUTH_CACHE_TTL_MS, tokenExpMs);
+    if (expiresAt > now) {
+      if (authCache.size >= AUTH_CACHE_MAX_ENTRIES) {
+        const oldestKey = authCache.keys().next().value;
+        if (oldestKey !== undefined) authCache.delete(oldestKey);
+      }
+      authCache.set(token, { user, expiresAt });
+    }
+    return user;
+  })();
+
+  inFlightAuth.set(token, work);
+  try {
+    return await work;
+  } finally {
+    inFlightAuth.delete(token);
+  }
 }
 
 //Express middleware for HTTP routes

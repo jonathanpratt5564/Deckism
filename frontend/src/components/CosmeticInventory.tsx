@@ -13,7 +13,10 @@ import {
   type Rarity,
   type SortOption,
 } from "../lib/cosmetics";
+import Pagination from "./Pagination";
 import "./CosmeticInventory.css";
+
+export const INVENTORY_PAGE_SIZE = 24;
 
 // Picture, or the first letter of the name if the image is missing.
 function CosmeticImage({ item }: { item: Cosmetic }) {
@@ -49,6 +52,8 @@ export default function CosmeticInventory({
   const [loadError, setLoadError] = useState("");
   const [sort, setSort] = useState<SortOption>("rarity-desc");
   const [rarity, setRarity] = useState<Rarity | "all">("all");
+  const [page, setPage] = useState(1);
+  const [showAll, setShowAll] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [equipError, setEquipError] = useState("");
 
@@ -78,6 +83,25 @@ export default function CosmeticInventory({
     );
     return sortCosmetics(items, sort);
   }, [inventory, tab, sort, rarity]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [tab, sort, rarity]);
+
+  const totalPages = showAll
+    ? 1
+    : Math.max(1, Math.ceil(shown.length / INVENTORY_PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedShown = useMemo(
+    () =>
+      showAll
+        ? shown
+        : shown.slice(
+            (currentPage - 1) * INVENTORY_PAGE_SIZE,
+            currentPage * INVENTORY_PAGE_SIZE,
+          ),
+    [shown, currentPage, showAll],
+  );
 
   async function toggleEquip(item: Cosmetic) {
     if (!inventory) return;
@@ -180,50 +204,60 @@ export default function CosmeticInventory({
               : "Nothing matches that rarity."}
           </p>
         ) : (
-          <ul className={`inv-grid inv-${tab}`}>
-            {shown.map((item) => {
-              const isEquipped = inventory.equipped[item.type] === item.id;
-              return (
-                <li
-                  key={item.id}
-                  className={
-                    `inv-item rarity-${item.rarity}` +
-                    (isEquipped ? " equipped" : "")
-                  }
-                >
-                  <div className="inv-art">
-                    <CosmeticImage item={item} />
-                    {/* Legendaries shimmer; GIF/WebP pictures also play their animation. */}
-                    {item.rarity === "legendary" && (
-                      <span className="foil" aria-hidden="true" />
-                    )}
-                    {isEquipped && (
-                      <span className="inv-equipped-tag">EQUIPPED</span>
-                    )}
-                  </div>
-                  <div className="inv-info">
-                    <span className="inv-name">{item.name}</span>
-                    <span className="inv-rarity">
-                      {rarityLabel(item.rarity)}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className={"inv-equip" + (isEquipped ? " on" : "")}
-                    disabled={busyId !== null}
-                    aria-label={`${isEquipped ? "Unequip" : "Equip"} ${item.name}`}
-                    onClick={() => void toggleEquip(item)}
+          <>
+            <ul className={`inv-grid inv-${tab}`}>
+              {pagedShown.map((item) => {
+                const isEquipped = inventory.equipped[item.type] === item.id;
+                return (
+                  <li
+                    key={item.id}
+                    className={
+                      `inv-item rarity-${item.rarity}` +
+                      (isEquipped ? " equipped" : "")
+                    }
                   >
-                    {busyId === item.id
-                      ? "..."
-                      : isEquipped
-                        ? "UNEQUIP"
-                        : "EQUIP"}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+                    <div className="inv-art">
+                      <CosmeticImage item={item} />
+                      {/* Legendaries shimmer; GIF/WebP pictures also play their animation. */}
+                      {item.rarity === "legendary" && (
+                        <span className="foil" aria-hidden="true" />
+                      )}
+                      {isEquipped && (
+                        <span className="inv-equipped-tag">EQUIPPED</span>
+                      )}
+                    </div>
+                    <div className="inv-info">
+                      <span className="inv-name">{item.name}</span>
+                      <span className="inv-rarity">
+                        {rarityLabel(item.rarity)}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className={"inv-equip" + (isEquipped ? " on" : "")}
+                      disabled={busyId !== null}
+                      aria-label={`${isEquipped ? "Unequip" : "Equip"} ${item.name}`}
+                      onClick={() => void toggleEquip(item)}
+                    >
+                      {busyId === item.id
+                        ? "..."
+                        : isEquipped
+                          ? "UNEQUIP"
+                          : "EQUIP"}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={shown.length}
+              ariaLabel="Inventory pages"
+              onPageChange={setPage}
+              onShowAll={() => setShowAll(true)}
+            />
+          </>
         )}
       </div>
     </section>

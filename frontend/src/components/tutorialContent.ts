@@ -17,16 +17,15 @@ export const TUTORIAL_SECTIONS = [
   
   // Numbered in the same order as the markers on the board diagram.
   export const BOARD_AREAS: BoardArea[] = [
-    { id: "topbar", label: "Top bar", text: "Shows the match type, whose turn it is, how many cards have been sidelined and discarded, and the How to play button." },
-    { id: "phasebar", label: "Phase bar", text: "Lights up the current phase (Draw, Move, Main, Attack, End) and shows the turn number." },
-    { id: "player-info", label: "Player info", text: "Each player's name, hand and deck size, Life pips, Energy, AP and Sideline button. Your opponent's is at the top and yours is at the bottom." },
-    { id: "front-line", label: "Front Line", text: "Up to 4 characters that can attack and block. Your Front Line sits next to the Combat Area." },
-    { id: "energy-line", label: "Energy Line", text: "Up to 4 cards that generate Energy. Characters here can be moved to the Front Line in the Movement Phase." },
-    { id: "combat", label: "Combat Area", text: "The space between both boards where attacks happen." },
-    { id: "hand", label: "Your hand", text: "The cards you can play. Click one to select it, then click a glowing slot to play it." },
-    { id: "actions", label: "Match actions", text: "Buttons for everything you can do right now: event cards, Raids, abilities, attacks and Snipes. Effect prompts also appear here." },
-    { id: "inspect", label: "Card Inspect and Log", text: "Hover a card to read its full text. The log lists every move made in the match." },
-    { id: "controls", label: "Turn controls", text: "AP Draw, End Phase / End turn and Concede." },
+    { id: "topbar", label: "Top bar", text: "Match type, active turn, sidelined/removed counts, and How to play." },
+    { id: "phasebar", label: "Phase bar", text: "Current phase (Draw, Move, Main, Attack, End) and turn number." },
+    { id: "player-info", label: "Player info", text: "Name, hand/deck size, Life, Energy, AP, and Sideline for each player." },
+    { id: "front-line", label: "Front Line", text: "Up to 4 characters that attack and block." },
+    { id: "energy-line", label: "Energy Line", text: "Up to 4 cards generating Energy. Move characters up in Movement Phase." },
+    { id: "hand", label: "Your hand", text: "Click a card to select it, then click a glowing slot to play it." },
+    { id: "actions", label: "Match actions", text: "Buttons for legal events, Raids, abilities, attacks, Snipes, and effect prompts." },
+    { id: "inspect", label: "Card Inspect and Log", text: "Hover any card to read it, or check the Match Log." },
+    { id: "controls", label: "Turn controls", text: "AP Draw, End Phase / End turn, and Concede." },
   ];
   
   export interface ControlHelp {
@@ -35,19 +34,19 @@ export const TUTORIAL_SECTIONS = [
   }
   
   export const CONTROLS: ControlHelp[] = [
-    { action: "Select a card", how: "Click a card in your hand. Click it again to deselect it." },
-    { action: "Play a character or field", how: "With a card selected, click a glowing slot in your Front Line or Energy Line." },
-    { action: "Play an event", how: "Select the event, then press its Play button in Match actions." },
-    { action: "Raid", how: "Select a Raid card, then click the glowing character to raid onto, or use the Raid onto button." },
-    { action: "Move to the Front Line", how: "In the Movement Phase, click a character in your Energy Line, then click a glowing Front Line slot." },
-    { action: "Use an ability", how: "Click the character, then choose the ability, or press the ability's button in Match actions." },
-    { action: "Attack", how: "In the Attack Phase, press Attack with <character>. Snipe buttons appear when a character can choose its target." },
-    { action: "Block", how: "When you're attacked, choose a blocker and press Block, or press Take the hit." },
-    { action: "Answer an effect", how: "Pick the highlighted targets or an option in the prompt, then confirm." },
-    { action: "AP Draw", how: "Right after your Draw Phase, rest 1 AP to draw 1 more card (once per turn)." },
-    { action: "End Phase / End turn", how: "Moves to the next phase. In the End Phase the button ends your turn." },
-    { action: "Concede", how: "Ends the match as a loss. It always asks you to confirm." },
-    { action: "Inspect and Sideline", how: "Hover any card to read it. Press Sideline on a player's info to see their sidelined cards." },
+    { action: "Select a card", how: "Click a card in hand (click again to deselect)." },
+    { action: "Play a character or field", how: "Select a card, then click a glowing Front or Energy Line slot." },
+    { action: "Play an event", how: "Select the event, then press Play in Match actions." },
+    { action: "Raid", how: "Select a Raid card, then click a glowing target character (or use Raid onto)." },
+    { action: "Move to the Front Line", how: "In Movement Phase, click an Energy Line character, then a glowing Front Line slot." },
+    { action: "Use an ability", how: "Click the character or press its button in Match actions." },
+    { action: "Attack", how: "In Attack Phase, press Attack (or Snipe to pick an opposing target)." },
+    { action: "Block", how: "When attacked, pick a blocker and press Block, or press Take the hit." },
+    { action: "Answer an effect", how: "Pick highlighted targets or an option, then confirm." },
+    { action: "AP Draw", how: "After Draw Phase, rest 1 AP to draw 1 card (once per turn)." },
+    { action: "End Phase / End turn", how: "Advances to the next phase, or ends your turn in End Phase." },
+    { action: "Concede", how: "Ends the match as a loss." },
+    { action: "Inspect and Sideline", how: "Hover any card to read it; press Sideline on player info to view sidelined cards." },
   ];
   
   export interface PhaseHelp {
@@ -57,21 +56,21 @@ export const TUTORIAL_SECTIONS = [
   
   // The order a match is played in.
   export const MATCH_SETUP: PhaseHelp[] = [
-    { name: "Choose who goes first", text: "One player decides whether to go first or second." },
-    { name: "Mulligan", text: "Each player may shuffle their opening hand back once and draw a new one." },
-    { name: "Set Life", text: "Each player places 7 cards from the top of their deck as Life." },
+    { name: "Choose who goes first", text: "One player chooses first or second." },
+    { name: "Mulligan", text: "Each player may shuffle their opening hand back once for a new one." },
+    { name: "Set Life", text: "Place the top 7 cards of your deck as Life." },
   ];
   
   export const TURN_PHASES: PhaseHelp[] = [
-    { name: "Draw Phase", text: "Draw a card. You may then AP Draw (rest 1 AP to draw 1 more) or skip it." },
-    { name: "Movement Phase", text: "Move characters from your Energy Line to your Front Line. Skipped when you have nothing to move." },
-    { name: "Main Phase", text: "Play characters, fields and events, Raid, and use abilities by paying Energy and AP." },
-    { name: "Attack Phase", text: "Attack with active Front Line characters. Your opponent can block or take the hit. Skipped when you have no attackers." },
-    { name: "End Phase", text: "Your cards stand back up and you discard down to 8 cards. Ending the turn passes play to your opponent." },
+    { name: "Draw Phase", text: "Draw 1 card, then optionally AP Draw (rest 1 AP for 1 more)." },
+    { name: "Movement Phase", text: "Move characters from Energy Line to Front Line (auto-skipped if none)." },
+    { name: "Main Phase", text: "Play characters, fields, and events, Raid, and use abilities." },
+    { name: "Attack Phase", text: "Attack with active Front Line characters; opponent blocks or takes the hit." },
+    { name: "End Phase", text: "Cards stand active, discard down to 8, and pass the turn." },
   ];
   
   export const WIN_CONDITION =
-    "A player loses when they take damage with no Life cards left. Each unblocked hit removes Life, and Life cards can trigger effects as they're revealed.";
+    "The game ends when someone reaches 0 Life, or when a card has an automatic win condition that is fulfilled. Unblocked damage reveals Life cards, which can trigger effects.";
   
   export interface GlossaryTerm {
     term: string;
@@ -96,7 +95,7 @@ export const TUTORIAL_SECTIONS = [
     { term: "Front Line", definition: "The row of up to 4 characters that attack and block." },
     { term: "Get trigger", definition: "A trigger that puts the revealed Life card into your hand." },
     { term: "Impact", definition: "A keyword. When this character beats a blocker in battle, the opponent still loses that many Life cards." },
-    { term: "Life", definition: "Your 7 starting cards. Losing a hit with no Life left loses the game." },
+    { term: "Life", definition: "Your 7 starting cards. Reaching 0 Life loses the game." },
     { term: "Mulligan", definition: "Shuffling your opening hand back to draw a new one, once, at the start." },
     { term: "Raid", definition: "Playing a character on top of the character its card names, taking that character's place on your board." },
     { term: "Rest", definition: "Turning a card sideways after it's used. Rested characters can't attack or block." },

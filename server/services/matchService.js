@@ -1,4 +1,5 @@
-import { jjkBlueSukunaStarterDeck } from "../../shared/src/starterDecks/jjkBlueSukunaStarterDeck.ts";
+import { totalEnergy } from "../../engine/src/effectResolver.ts";
+import { isStarterDeckId } from "../../shared/src/starterDecks/index.ts";
 import { getLegalGameActions } from "../../engine/src/legalActions.ts";
 import { calculateMatchReward } from "./matchRewards.ts";
 import { randomUUID } from "node:crypto";
@@ -19,7 +20,7 @@ const DEFAULT_RANKED_RATING = 1000;
 
 // Match-history deck columns reference saved deck UUIDs. Built-in decks have no row.
 function savedDeckId(id) {
-  return id === jjkBlueSukunaStarterDeck.id ? null : (id ?? null);
+  return isStarterDeckId(id) ? null : (id ?? null);
 }
 // What the match summary shows about each deck. Saved with the result because
 // the deck can be edited or deleted later, and the starter deck isn't stored.
@@ -155,6 +156,16 @@ function formatPublicEvent(event) {
   }
 }
 
+// Never expose hidden IDs (including instance IDs) to the opponent or spectators.
+export function underView(stack, own = false) {
+  const hidden = stack?.filter(card => !card.faceUp);
+  if (!hidden?.length) return {};
+  return {
+    underCount: hidden.length,
+    ...(own && { privateUnder: hidden.map(c => ({ instanceId: c.instanceId, cardId: c.card.id })) }),
+  };
+}
+
 function toApView(cards) {
   return cards.map(({ card, faceUp, active }) => ({
     faceUp,
@@ -188,6 +199,7 @@ function replaySnapshot(match) {
       deckCount: player.deck.length,
       lifeCount: player.life.length,
       frontLine: player.frontLine.map((card) => ({
+        ...underView(card.stackedInstances),
         instanceId: card.instanceId,
         cardId: card.card.id,
         bp: card.bp,
@@ -199,6 +211,7 @@ function replaySnapshot(match) {
         cannotAttack: card.cannotAttack,
       })),
       energyLine: player.energyLine.map((card) => ({
+        ...underView(card.stackedInstances),
         instanceId: card.instanceId,
         cardId: card.card.id,
         bp: card.bp,
@@ -209,19 +222,18 @@ function replaySnapshot(match) {
         keywords: card.effectiveKeywords,
         cannotAttack: card.cannotAttack,
       })),
-      energyActive: player.energyLine
-        .filter((card) => card.active)
-        .reduce((sum, card) => sum + card.energyGeneration, 0),
-      energyTotal: player.energyLine.reduce(
-        (sum, card) => sum + card.energyGeneration,
-        0,
-      ),
+      energyActive: totalEnergy(player, true),
+      energyTotal: totalEnergy(player),
       ap: toApView(player.ap),
       sideline: player.sideline.map((card) => ({
         instanceId: card.instanceId,
         cardId: card.card.id,
       })),
       sidelineCount: player.sideline.length,
+      removal: player.removal.map((card) => ({
+        instanceId: card.instanceId,
+        cardId: card.card.id,
+      })),
       removalCount: player.removal.length,
     };
   };
@@ -363,10 +375,11 @@ export class MatchService {
         player.enginePlayerId === "player1" ? "player2" : "player1"
       ];
     const opponent = match.players.find((entry) => entry.id !== player.id);
-    const toBoardView = (cards) =>
+    const toBoardView = (cards, own = false) =>
       cards.map(
         ({
           instanceId,
+          stackedInstances,
           card,
           bp,
           energyGeneration,
@@ -376,6 +389,7 @@ export class MatchService {
           apCost,
           energyRequired,
         }) => ({
+          ...underView(stackedInstances, own),
           apCost,
           energyRequired,
           keywords: effectiveKeywords,
@@ -387,17 +401,13 @@ export class MatchService {
           active,
         }),
       );
-    const energyTotals = (cards) => ({
-      energyActive: cards
-        .filter((card) => card.active)
-        .reduce((total, card) => total + card.energyGeneration, 0),
-      energyTotal: cards.reduce(
-        (total, card) => total + card.energyGeneration,
-        0,
-      ),
-    });
+    const energyTotals = (player) => ({ energyActive: totalEnergy(player, true), energyTotal: totalEnergy(player) });
 
     return {
+      // Only explicit public reveals cross seats. Never include private choice IDs.
+      ...(match.gameState.effects?.pending?.publicReveal && {
+        revealedUnder: match.gameState.effects.pending.revealedCards?.map(c => c.cardId),
+      }),
       // The pending prompt can contain a private hand or looked-at deck cards.
       // Only the designated chooser receives it, including on reconnect.
       pendingEffect:
@@ -452,10 +462,18 @@ export class MatchService {
         deckCount: ownState.deck.length,
         lifeCount: ownState.life.length,
         ap: toApView(ownState.ap),
-        frontLine: toBoardView(ownState.frontLine),
-        energyLine: toBoardView(ownState.energyLine),
-        ...energyTotals(ownState.energyLine),
+        frontLine: toBoardView(ownState.frontLine, true),
+        energyLine: toBoardView(ownState.energyLine, true),
+        ...energyTotals(ownState),
+        sideline: ownState.sideline.map((card) => ({
+          instanceId: card.instanceId,
+          cardId: card.card.id,
+        })),
         sidelineCount: ownState.sideline.length,
+        removal: ownState.removal.map((card) => ({
+          instanceId: card.instanceId,
+          cardId: card.card.id,
+        })),
         removalCount: ownState.removal.length,
       },
       opponent: {
@@ -466,8 +484,16 @@ export class MatchService {
         ap: toApView(opponentState.ap),
         frontLine: toBoardView(opponentState.frontLine),
         energyLine: toBoardView(opponentState.energyLine),
-        ...energyTotals(opponentState.energyLine),
+        ...energyTotals(opponentState),
+        sideline: opponentState.sideline.map((card) => ({
+          instanceId: card.instanceId,
+          cardId: card.card.id,
+        })),
         sidelineCount: opponentState.sideline.length,
+        removal: opponentState.removal.map((card) => ({
+          instanceId: card.instanceId,
+          cardId: card.card.id,
+        })),
         removalCount: opponentState.removal.length,
       },
     };

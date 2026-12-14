@@ -1,5 +1,5 @@
 import { Filter, Trash2 } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import type { CSSProperties, Dispatch, ReactNode, SetStateAction } from "react";
 import type { Card } from "../../../shared/src/card";
 import {
@@ -41,6 +41,7 @@ function getStringOptions(
 }
 // Series that have cards, by full name: "JJK" -> "JUJUTSU KAISEN".
 export const ALL_SERIES = "ALL";
+export const CARD_PAGE_SIZE = 60;
 const seriesOptions = [...new Set(cards.map(getCardSeries))]
   .filter((series) => seriesNames[series])
   .map((series) => ({ value: series, text: seriesNames[series] }))
@@ -83,6 +84,8 @@ function CardBrowser({
   const [ascending, setAscending] = useState(true);
   const [search, setSearch] = useState("");
   const [showFilters, setShowFilters] = useState(false);
+  const [page, setPage] = useState(1);
+  const [showAll, setShowAll] = useState(false);
 
   const [types, setTypes] = useState<string[]>([]);
   const [costs, setCosts] = useState<string[]>([]);
@@ -190,6 +193,25 @@ function CardBrowser({
     colors,
     triggers,
   ]);
+
+  useEffect(() => {
+    setPage(1);
+    setShowAll(false);
+  }, [series, search, types, costs, aps, energies, bp, rarities, colors, triggers]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [sortBy, ascending]);
+
+  const totalPages = showAll ? 1 : Math.max(1, Math.ceil(visibleCards.length / CARD_PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedCards = useMemo(
+    () =>
+      showAll
+        ? visibleCards
+        : visibleCards.slice((currentPage - 1) * CARD_PAGE_SIZE, currentPage * CARD_PAGE_SIZE),
+    [visibleCards, currentPage, showAll],
+  );
 
   return (
     <div className="card-browser">
@@ -340,7 +362,7 @@ function CardBrowser({
       )}
 
       <ul className="cards-grid" aria-label="Card catalog">
-        {visibleCards.map((card) => (
+        {pagedCards.map((card) => (
           <li key={card.id}>
             {renderCard ? (
               renderCard(card)
@@ -360,6 +382,33 @@ function CardBrowser({
           </li>
         ))}
       </ul>
+      {totalPages > 1 && (
+        <nav className="card-browser-pagination" aria-label="Card pages">
+          <button
+            type="button"
+            disabled={currentPage <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+          >
+            Previous
+          </button>
+          <span>
+            Page {currentPage} of {totalPages} ({visibleCards.length.toLocaleString()} cards)
+          </span>
+          <button
+            type="button"
+            disabled={currentPage >= totalPages}
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+          >
+            Next
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowAll(true)}
+          >
+            Show all
+          </button>
+        </nav>
+      )}
       {visibleCards.length === 0 && (
         <p className="card-browser-empty">No matching cards.</p>
       )}

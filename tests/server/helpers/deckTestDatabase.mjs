@@ -26,6 +26,7 @@ export async function createDeckTestDatabase({ versions = false } = {}) {
     await pg.exec("GRANT SELECT ON public.deck_versions TO authenticated;");
   }
   await pg.exec(await readFile(new URL("../../../Supabase/migrations/20261122_deck_settings.sql", import.meta.url), "utf8"));
+  await pg.exec(await readFile(new URL("../../../Supabase/migrations/20261213_deck_slots.sql", import.meta.url), "utf8"));
   await pg.exec("GRANT USAGE ON SCHEMA public, auth TO authenticated; GRANT SELECT, INSERT ON public.decks TO authenticated;");
 
   const database = {

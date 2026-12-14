@@ -302,14 +302,46 @@ export function createPublicProfileService(
       const yourDeckIdOf = (row) =>
         won(row) ? row.winner_deck_id : row.loser_deck_id;
       const unique = (values) => [...new Set(values.filter(Boolean))];
-      // Opponents (a deleted guest account simply won't be found).
+      // Parallelize independent lookups after loading match_results.
       const opponentIds = unique(rows.map(opponentIdOf));
-      const { data: opponents, error: opponentsError } = await database
-        .from("profiles")
-        .select("id, username, avatar_id")
-        .in("id", opponentIds);
+      const deckIds = includeDeckNames ? unique(rows.map(yourDeckIdOf)) : [];
+      const rankedIds = rows
+        .filter((row) => row.match_type === "ranked")
+        .map((row) => row.id);
+      const [
+        { data: opponents, error: opponentsError },
+        { data: decks, error: decksError },
+        { data: ranked, error: rankedError },
+      ] = await Promise.all([
+        opponentIds.length === 0
+          ? { data: [], error: null }
+          : database
+              .from("profiles")
+              .select("id, username, avatar_id")
+              .in("id", opponentIds),
+        deckIds.length === 0
+          ? { data: [], error: null }
+          : database
+              .from("decks")
+              .select("id, name")
+              .eq("user_id", userId)
+              .in("id", deckIds),
+        rankedIds.length === 0
+          ? { data: [], error: null }
+          : database
+              .from("ranked_match_results")
+              .select("match_id, points_change, games_played")
+              .eq("player_id", userId)
+              .in("match_id", rankedIds),
+      ]);
       if (opponentsError)
         throw new Error(`Could not load opponents: ${opponentsError.message}`);
+      if (decksError)
+        throw new Error(`Could not load your decks: ${decksError.message}`);
+      if (rankedError)
+        throw new Error(
+          `Could not load ranked results: ${rankedError.message}`,
+        );
       const opponentsById = new Map(
         (opponents ?? []).map((opponent) => [opponent.id, opponent]),
       );
@@ -331,38 +363,9 @@ export function createPublicProfileService(
       const avatarPaths = new Map(
         (avatars ?? []).map((avatar) => [avatar.id, avatar.image_path]),
       );
-      // Names of the decks *you* used. Only your own decks are looked up, so
-      // other players' deck names stay private.
-      const deckIds = includeDeckNames ? unique(rows.map(yourDeckIdOf)) : [];
-      const { data: decks, error: decksError } =
-        deckIds.length === 0
-          ? { data: [], error: null }
-          : await database
-              .from("decks")
-              .select("id, name")
-              .eq("user_id", userId)
-              .in("id", deckIds);
-      if (decksError)
-        throw new Error(`Could not load your decks: ${decksError.message}`);
       const deckNames = new Map(
         (decks ?? []).map((deck) => [deck.id, deck.name]),
       );
-      // Ranked points won or lost in each ranked match.
-      const rankedIds = rows
-        .filter((row) => row.match_type === "ranked")
-        .map((row) => row.id);
-      const { data: ranked, error: rankedError } =
-        rankedIds.length === 0
-          ? { data: [], error: null }
-          : await database
-              .from("ranked_match_results")
-              .select("match_id, points_change, games_played")
-              .eq("player_id", userId)
-              .in("match_id", rankedIds);
-      if (rankedError)
-        throw new Error(
-          `Could not load ranked results: ${rankedError.message}`,
-        );
       const rankedByMatch = new Map(
         (ranked ?? []).map((result) => [result.match_id, result]),
       );
@@ -437,12 +440,27 @@ export function createPublicProfileService(
       if (error) throw new Error(`Could not load match: ${error.message}`);
       if (!match) throw notFound();
       const playerIds = [match.winner_id, match.loser_id].filter(Boolean);
-      const { data: profiles, error: profilesError } = await database
-        .from("profiles")
-        .select("id, username, avatar_id, is_public")
-        .in("id", playerIds);
+      const [
+        { data: profiles, error: profilesError },
+        { data: ranked, error: rankedError },
+      ] = await Promise.all([
+        database
+          .from("profiles")
+          .select("id, username, avatar_id, is_public")
+          .in("id", playerIds),
+        match.match_type !== "ranked"
+          ? { data: [], error: null }
+          : database
+              .from("ranked_match_results")
+              .select("player_id, points_change, games_played")
+              .eq("match_id", match.id),
+      ]);
       if (profilesError)
         throw new Error(`Could not load players: ${profilesError.message}`);
+      if (rankedError)
+        throw new Error(
+          `Could not load ranked results: ${rankedError.message}`,
+        );
       const profilesById = new Map(
         (profiles ?? []).map((profile) => [profile.id, profile]),
       );
@@ -464,17 +482,6 @@ export function createPublicProfileService(
       const avatarPaths = new Map(
         (avatars ?? []).map((avatar) => [avatar.id, avatar.image_path]),
       );
-      const { data: ranked, error: rankedError } =
-        match.match_type !== "ranked"
-          ? { data: [], error: null }
-          : await database
-              .from("ranked_match_results")
-              .select("player_id, points_change, games_played")
-              .eq("match_id", match.id);
-      if (rankedError)
-        throw new Error(
-          `Could not load ranked results: ${rankedError.message}`,
-        );
       const rankedByPlayer = new Map(
         (ranked ?? []).map((row) => [row.player_id, row]),
       );

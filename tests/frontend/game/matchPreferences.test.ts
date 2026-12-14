@@ -5,7 +5,6 @@ import {
   type GameSettings,
 } from "../../../frontend/src/lib/gameSettings";
 import {
-  CONCEDE_ALWAYS_CONFIRMS,
   confirmationFor,
   hasLegalActions,
   shouldAutoAdvance,
@@ -17,6 +16,7 @@ const allOn: GameSettings = {
   confirmEndTurn: true,
   confirmAttack: true,
   confirmPlayCard: true,
+  confirmConcede: true,
 };
 const allOff: GameSettings = {
   ...DEFAULT_GAME_SETTINGS,
@@ -24,6 +24,7 @@ const allOff: GameSettings = {
   confirmEndTurn: false,
   confirmAttack: false,
   confirmPlayCard: false,
+  confirmConcede: false,
 };
 const nothing: LegalGameActions = {
   plays: [],
@@ -109,9 +110,9 @@ describe("confirmation prompts", () => {
     ).toBeNull();
   });
 
-  it("never lets concede skip its confirmation", () => {
-    expect(CONCEDE_ALWAYS_CONFIRMS).toBe(true);
-    expect("confirmConcede" in DEFAULT_GAME_SETTINGS).toBe(false);
+  it("defaults concede confirmation on and supports toggling it", () => {
+    expect(DEFAULT_GAME_SETTINGS.confirmConcede).toBe(true);
+    expect(allOff.confirmConcede).toBe(false);
   });
 });
 
@@ -186,5 +187,22 @@ describe("auto phase", () => {
         busy: true,
       }),
     ).toBe(false);
+  });
+});
+
+describe("gameplay preference combinations", () => {
+  it.each(Array.from({length:32},(_,n)=>n))("keeps JJK match actions independent under mask %i", mask => {
+    const settings = { ...DEFAULT_GAME_SETTINGS, confirmPlayCard: !!(mask & 1), confirmAttack: !!(mask & 2),
+      confirmEndPhase: !!(mask & 4), confirmEndTurn: !!(mask & 8), autoPhase: !!(mask & 16) };
+    for (const suffix of ["FirstPlayer", "SecondPlayer"]) {
+      expect(!!confirmationFor({type:"playCard",instanceId:"JJK-1-017",raidTargetId:"panda"},settings,"main"+suffix)).toBe(settings.confirmPlayCard);
+      expect(!!confirmationFor({type:"attack",instanceId:"JJK-3-026",targetInstanceId:"target"},settings,"attack"+suffix)).toBe(settings.confirmAttack);
+      for (const phase of ["draw","move","main","attack","end"])
+        expect(!!confirmationFor({type:"advancePhase"},settings,phase+suffix)).toBe(phase==="end"?settings.confirmEndTurn:settings.confirmEndPhase);
+      for (const busy of [false,true]) for (const canAdvance of [false,true]) for (const available of [false,true]) {
+        const legal = {...nothing, abilities: available ? [{instanceId:"JJK-3-039",abilityIndex:0,label:"Activate"}] : []};
+        expect(shouldAutoAdvance({enabled:settings.autoPhase,busy,canAdvance,legal})).toBe(settings.autoPhase && !busy && canAdvance && !available);
+      }
+    }
   });
 });

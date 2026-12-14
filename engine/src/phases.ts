@@ -21,15 +21,22 @@ export function canMove(player: PlayerState): boolean {
     // Can the player move
     const fromEnergy = player.energyLine.some((card) => card.card.type === "Character");
     const fromFront = player.frontLine.some(
-        (card) => card.card.type === "Character" && card.card.booleanModifiers.has(Modifier.Step),
+        (card) => card.card.type === "Character" && (card.card.booleanModifiers.has(Modifier.Step) || card.effectiveKeywords?.step),
     );
     return fromEnergy || fromFront;
 }
 
 export function canAttack(player: PlayerState): boolean {
     // Can the player attack
-    return player.frontLine.some(
-        (card) => card.card.type === "Character" && card.active && !card.cannotAttack,
+    return [...player.frontLine, ...player.energyLine].some(
+        (card) => card.card.type === "Character" && card.active && !card.cannotAttack &&
+            (player.frontLine.includes(card) || card.effectiveKeywords?.attackFromEnergy),
+    );
+}
+
+function needsAttackPhase(attacker: PlayerState, defender: PlayerState): boolean {
+    return [...attacker.frontLine, ...attacker.energyLine, ...attacker.hand, ...defender.frontLine, ...defender.energyLine].some(card => card.card.abilities?.some(a => a.timing === "attackPhaseEnd" || a.timing === "attackPhaseStart")) || canAttack(attacker) || [...defender.frontLine, ...defender.energyLine].some(card =>
+        card.card.abilities?.some(ability => ability.timing === "opponentAttackEnd" && (!ability.requiresRaid || card.raided)),
     );
 }
 
@@ -58,11 +65,11 @@ export function nextPhase(game: GameState): void {
             return;
         case "mainFirstPlayer":
             // Handle the main phase to attack or end phase for the first player
-            game.gamePhase = canAttack(firstPlayer) ? "attackFirstPlayer" : "endFirstPlayer";
+            game.gamePhase = needsAttackPhase(firstPlayer, secondPlayer) ? "attackFirstPlayer" : "endFirstPlayer";
             return;
         case "mainSecondPlayer":
             // Handle the main phase to attack or end phase for the second player
-            game.gamePhase = canAttack(secondPlayer) ? "attackSecondPlayer" : "endSecondPlayer";
+            game.gamePhase = needsAttackPhase(secondPlayer, firstPlayer) ? "attackSecondPlayer" : "endSecondPlayer";
             return;
         case "attackFirstPlayer":
             // Handle the attack phase to end phase for the first player

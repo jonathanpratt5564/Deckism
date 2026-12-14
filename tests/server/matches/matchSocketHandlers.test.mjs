@@ -470,9 +470,14 @@ test("authenticated socket action commits through the engine and rejects stale o
   const secondPhase = await advancePhase(activeClient, publicMatch.id, "phase-end-1", 5, firstClient, secondClient);
   assert.equal(secondPhase.response.ok, true);
   assert.equal(secondPhase.response.version, 6);
-  assert.equal(secondPhase.response.view.phase, "moveSecondPlayer");
-  const firstSeatAfterTurn = activeClient === firstClient ? secondPhase.firstView : secondPhase.secondView;
-  const secondSeatAfterTurn = activeClient === firstClient ? secondPhase.secondView : secondPhase.firstView;
+  assert.equal(secondPhase.response.view.phase, "drawSecondPlayer");
+
+  const secondMovePhase = await advancePhase(inactiveClient, publicMatch.id, "phase-draw-2", 6, firstClient, secondClient);
+  assert.equal(secondMovePhase.response.ok, true);
+  assert.equal(secondMovePhase.response.version, 7);
+  assert.equal(secondMovePhase.response.view.phase, "moveSecondPlayer");
+  const firstSeatAfterTurn = activeClient === firstClient ? secondMovePhase.firstView : secondMovePhase.secondView;
+  const secondSeatAfterTurn = activeClient === firstClient ? secondMovePhase.secondView : secondMovePhase.firstView;
   assert.equal(firstSeatAfterTurn.yourTurn, false);
   assert.equal(secondSeatAfterTurn.yourTurn, true);
   assert.equal(secondSeatAfterTurn.you.hand.length, secondHandAfterFixture + 1);
@@ -483,12 +488,12 @@ test("authenticated socket action commits through the engine and rejects stale o
   const moved = await emitAction(inactiveClient, {
     matchId: publicMatch.id,
     requestId: "move-to-front-1",
-    expectedVersion: 6,
+    expectedVersion: 7,
     action: { type: "moveToFront", instanceId: energyCharacter.instanceId },
   });
   const [[firstAfterMove], [secondAfterMove]] = await Promise.all([secondMoveUpdate1, secondMoveUpdate2]);
   assert.equal(moved.ok, true);
-  assert.equal(moved.version, 7);
+  assert.equal(moved.version, 8);
   assert.equal(moved.view.phase, "moveSecondPlayer");
   assert.equal(moved.view.you.energyLine.some((card) => card.instanceId === energyCharacter.instanceId), false);
   assert.equal(moved.view.you.frontLine.some((card) => card.instanceId === energyCharacter.instanceId), true);
@@ -500,33 +505,38 @@ test("authenticated socket action commits through the engine and rejects stale o
   const invalidMove = await emitAction(inactiveClient, {
     matchId: publicMatch.id,
     requestId: "move-to-front-invalid-1",
-    expectedVersion: 7,
+    expectedVersion: 8,
     action: { type: "moveToFront", instanceId: energyCharacter.instanceId },
   });
   assert.equal(invalidMove.ok, false);
   assert.match(invalidMove.error, /not in your energy line/);
-  assert.equal(invalidMove.version, 7);
+  assert.equal(invalidMove.version, 8);
 
-  const thirdPhase = await advancePhase(inactiveClient, publicMatch.id, "phase-move-2", 7, firstClient, secondClient);
+  const thirdPhase = await advancePhase(inactiveClient, publicMatch.id, "phase-move-2", 8, firstClient, secondClient);
   assert.equal(thirdPhase.response.ok, true);
-  assert.equal(thirdPhase.response.version, 8);
+  assert.equal(thirdPhase.response.version, 9);
   assert.equal(thirdPhase.response.view.phase, "mainSecondPlayer");
 
-  const fourthPhase = await advancePhase(inactiveClient, publicMatch.id, "phase-main-2", 8, firstClient, secondClient);
+  const fourthPhase = await advancePhase(inactiveClient, publicMatch.id, "phase-main-2", 9, firstClient, secondClient);
   assert.equal(fourthPhase.response.ok, true);
-  assert.equal(fourthPhase.response.version, 9);
+  assert.equal(fourthPhase.response.version, 10);
   assert.equal(fourthPhase.response.view.phase, "endSecondPlayer");
 
-  const fifthPhase = await advancePhase(inactiveClient, publicMatch.id, "phase-end-2", 9, firstClient, secondClient);
+  const fifthPhase = await advancePhase(inactiveClient, publicMatch.id, "phase-end-2", 10, firstClient, secondClient);
   assert.equal(fifthPhase.response.ok, true);
-  assert.equal(fifthPhase.response.version, 10);
-  assert.equal(fifthPhase.response.view.phase, "moveFirstPlayer");
-  assert.equal(fifthPhase.response.view.turn, 3);
-  const firstSeatAfterRound = activeClient === firstClient ? fifthPhase.firstView : fifthPhase.secondView;
-  const secondSeatAfterRound = activeClient === firstClient ? fifthPhase.secondView : fifthPhase.firstView;
+  assert.equal(fifthPhase.response.version, 11);
+  assert.equal(fifthPhase.response.view.phase, "drawFirstPlayer");
+
+  const firstMovePhase = await advancePhase(activeClient, publicMatch.id, "phase-draw-1", 11, firstClient, secondClient);
+  assert.equal(firstMovePhase.response.ok, true);
+  assert.equal(firstMovePhase.response.version, 12);
+  assert.equal(firstMovePhase.response.view.phase, "moveFirstPlayer");
+  assert.equal(firstMovePhase.response.view.turn, 3);
+  const firstSeatAfterRound = activeClient === firstClient ? firstMovePhase.firstView : firstMovePhase.secondView;
+  const secondSeatAfterRound = activeClient === firstClient ? firstMovePhase.secondView : firstMovePhase.firstView;
   assert.equal(firstSeatAfterRound.yourTurn, true);
   assert.equal(firstSeatAfterRound.you.hand.length, firstHandBeforePlay);
   assert.equal(firstSeatAfterRound.you.deckCount, firstDeckBeforePlay - 1);
   assert.equal(secondSeatAfterRound.yourTurn, false);
-  assert.equal(matchService.matches.get(publicMatch.id).gameVersion, 10);
+  assert.equal(matchService.matches.get(publicMatch.id).gameVersion, 12);
 });

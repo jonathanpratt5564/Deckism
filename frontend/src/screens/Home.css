@@ -1,4 +1,4 @@
-﻿/* ---------- Splash ---------- */
+/* ---------- Splash ---------- */
 .splash {
   min-height: 100dvh;
   display: grid;
@@ -31,12 +31,12 @@
 .home [data-art="play"] { --menu-art: url("../assets/menu/play.webp"); --menu-crop: center 30%; }
 .home [data-art="decks"] { --menu-art: url("../assets/menu/decks.webp"); --menu-crop: 66% center; }
 .home [data-art="cards"] { --menu-art: url("../assets/menu/cards.webp"); --menu-crop: center 23%; }
-.home [data-art="store"] { --menu-art: url("../assets/menu/store-wide.png"); --menu-crop: right center; }
+.home [data-art="store"] { --menu-art: url("../assets/menu/store-wide.webp"); --menu-crop: right center; }
 .home [data-art="community"] { --menu-art: url("../assets/menu/community.webp"); }
-.home [data-art="leaderboard"] { --menu-art: url("../assets/menu/leaderboard-wide.png"); --menu-crop: 63% 24%; }
+.home [data-art="leaderboard"] { --menu-art: url("../assets/menu/leaderboard-wide.webp"); --menu-crop: 63% 24%; }
 .home [data-art="profile"] { --menu-art: url("../assets/menu/profile.webp"); --menu-crop: center 38%; }
-.home [data-art="tutorial"] { --menu-art: url("../assets/menu/tutorial-wide.png"); --menu-crop: right top; }
-.home [data-art="settings"] { --menu-art: url("../assets/menu/settings-wide.png"); --menu-crop: right top; }
+.home [data-art="tutorial"] { --menu-art: url("../assets/menu/tutorial-wide.webp"); --menu-crop: right top; }
+.home [data-art="settings"] { --menu-art: url("../assets/menu/settings-wide.webp"); --menu-crop: right top; }
 .home [data-art="logout"] { --menu-art: url("../assets/menu/logout.webp"); --menu-crop: center 64%; }
 .home [data-art="ranked"] { --menu-art: url("../assets/menu/play-color.webp"); --menu-crop: center 34%; }
 .home [data-art="casual"] { --menu-art: url("../assets/menu/ocean.webp"); --menu-crop: center 44%; }
@@ -274,28 +274,64 @@
 .home-account-chip {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: flex-start;
+  gap: 0.75rem;
+  min-width: clamp(14rem, 22vw, 20rem);
   max-width: 100%;
-  min-height: 0;
-  padding: 0.25rem 0.65rem 0.25rem 0.3rem;
+  min-height: 4.25rem;
+  padding: 0.55rem 1.1rem 0.55rem 0.65rem;
   border: 1px solid #72515c;
-  border-radius: 5px;
-  background: #130f15e8;
-  font: 700 0.85rem/1.2 var(--font-display);
+  border-radius: 6px;
+  background-color: #130f15e8;
+  background-size: cover;
+  background-position: center;
+  font: 700 1rem/1.2 var(--font-display);
   text-align: left;
 }
+.home-account-chip:is(:hover, :focus-visible, :active):not(:disabled) {
+  border-color: var(--red);
+  background-color: #130f15e8;
+  background-size: cover;
+  background-position: center;
+  transform: none;
+}
 
-.home-account-chip img {
-  width: 2rem;
-  aspect-ratio: 1;
-  border-radius: 4px;
+.home-account-avatar {
+  width: 3rem;
+  height: 3rem;
+  flex: 0 0 auto;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
   object-fit: cover;
 }
 
-.home-account-chip small {
-  display: block;
-  color: #e4b0bf;
-  font-size: 0.7rem;
+.home-account-text {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.home-account-text strong {
+  color: #fff;
+  font-size: 1.05rem;
+  line-height: 1.15;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+}
+
+.home-account-rank {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #f0bfd0;
+  font-size: 0.8rem;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.85);
+}
+
+.home-account-rank-icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: 0 0 auto;
+  object-fit: contain;
 }
 
 .home-stage-content {

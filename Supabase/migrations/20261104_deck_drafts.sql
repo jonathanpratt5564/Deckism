@@ -1,4 +1,4 @@
--- Apply after the deck creation and capacity migrations.
+-- Apply after the deck creation and slot migrations.
 BEGIN;
 -- Existing decks were never validated as complete; preserve them as drafts.
 ALTER TABLE public.decks ADD COLUMN is_draft boolean NOT NULL DEFAULT true;

@@ -1,6 +1,30 @@
 // index of all our cards that can easily be grabbed/read
 // Author: Jonathan Pratt, Codex
 
+import { applyBleach } from "./bleach.js";
+import { applySlime } from "./slime.js";
+import { applyChainsawMan } from "./chainsawMan.js";
+import { applySoloLeveling } from "./soloLeveling.js";
+import { applyKagurabachi } from "./kagurabachi.js";
+import { applyReZeroScript } from "./reZero.js";
+import { applyJjkCard } from "./jjkColors.js";
+import { applyTokyoGhoulScript } from "./tokyoGhoul.js";
+import { applyHunterXHunterScript } from "./hunterXHunter.js";
+import { applySakamotoDaysScript } from "./sakamotoDays.js";
+import { applyRurouniKenshinScript } from "./rurouniKenshin.js";
+import { applyAttackOnTitanScript } from "./attackOnTitan.js";
+import { applySwordArtOnlineScript } from "./swordArtOnline.js";
+import { applyInuyashaScript } from "./inuyasha.js";
+import { applyKaijuNo8Script } from "./kaijuNo8.js";
+import { applyHundredGirlfriendsScript } from "./hundredGirlfriends.js";
+import { applyBlackCloverScript } from "./blackClover.js";
+import { applyEvangelionScript } from "./evangelion.js";
+import { applyFullmetalAlchemistScript } from "./fullmetalAlchemist.js";
+import { applyNikkeScript } from "./nikke.js";
+import { applyOnePunchManScript } from "./onePunchMan.js";
+import { applyYuYuHakushoScript } from "./yuYuHakusho.js";
+import { applyCodeGeassScript } from "./codeGeass.js";
+import { applyDemonSlayerScript } from "./demonSlayer.js";
 import type { Card } from "../card.js";
 import { importedCardToCard } from "./importedCard.js";
 import { UA_ENGLISH_CARDS, UA_ENGLISH_SERIES } from "./uaEnglishCards.js";
@@ -127,11 +151,39 @@ const programmedCards: Card[] = [
 // Every English card: the programmed ones above, plus the rest of the imported
 // English card list. A programmed card always replaces its imported copy.
 const programmedIds = new Set(programmedCards.map((card) => card.id));
+const SERIES_APPLIERS: Record<string, (card: Card) => Card> = {
+  BLC: applyBleach,
+  TSK: applySlime,
+  CSM: applyChainsawMan,
+  SLG: applySoloLeveling,
+  KGR: applyKagurabachi,
+  REZ: applyReZeroScript,
+  TKG: applyTokyoGhoulScript,
+  HTR: applyHunterXHunterScript,
+  SMD: applySakamotoDaysScript,
+  RNK: applyRurouniKenshinScript,
+  AOT: applyAttackOnTitanScript,
+  SAO: applySwordArtOnlineScript,
+  IYS: applyInuyashaScript,
+  KJ8: applyKaijuNo8Script,
+  RLY: applyHundredGirlfriendsScript,
+  BCV: applyBlackCloverScript,
+  EVA: applyEvangelionScript,
+  FMA: applyFullmetalAlchemistScript,
+  NIK: applyNikkeScript,
+  OPM: applyOnePunchManScript,
+  YYH: applyYuYuHakushoScript,
+  CGH: applyCodeGeassScript,
+  KMY: applyDemonSlayerScript,
+};
+
 export const cards: Card[] = [
-  ...programmedCards,
-  ...UA_ENGLISH_CARDS.filter((row) => !programmedIds.has(row.id)).map(
-    importedCardToCard,
-  ),
+  ...programmedCards.map(applyJjkCard),
+  ...UA_ENGLISH_CARDS.filter((row) => !programmedIds.has(row.id)).map((row) => {
+    const prefix = row.id.split("-")[0];
+    const applier = SERIES_APPLIERS[prefix] ?? applyJjkCard;
+    return applier(importedCardToCard(row));
+  }),
 ];
 // Whether a card's abilities are programmed, so it can be used in a match.
 export function isCardPlayable(card: Pick<Card, "implemented">) {

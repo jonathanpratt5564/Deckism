@@ -1,13 +1,44 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { apiFetch, cardImageUrl } from "../lib/api";
+import type { Card } from "../../../shared/src/card";
 import type { Deck } from "../../../shared/src/deck";
 import { cards, cardsById } from "../../../shared/src/cards/index";
 import { RANK_TIERS } from "../../../shared/src/rankTiers";
+import CardImage from "../components/CardImage";
 import MatchHistory, {
   type MatchHistoryItem,
 } from "../components/MatchHistory";
 import "./Account.css";
+
+type HoveredCard = { card: Card; anchor: HTMLElement };
+
+function CardHoverPreview({ hovered }: { hovered: HoveredCard }) {
+  const rect = hovered.anchor.getBoundingClientRect();
+  const previewWidth = 184;
+  const placeLeft = rect.right + 12 + previewWidth > window.innerWidth;
+  const left = placeLeft
+    ? Math.max(12, rect.left - previewWidth - 12)
+    : rect.right + 12;
+  const top = Math.min(Math.max(12, rect.top), Math.max(12, window.innerHeight - 280));
+
+  return createPortal(
+    <div
+      className="account-card-hover-preview"
+      role="tooltip"
+      aria-label={`${hovered.card.name} preview`}
+      style={{ top, left }}
+    >
+      <CardImage card={hovered.card} />
+      <div className="account-card-hover-meta">
+        <strong>{hovered.card.name}</strong>
+        <span>{hovered.card.id}</span>
+      </div>
+    </div>,
+    document.body,
+  );
+}
 
 //avatar cosmetic returned by the server
 type AvatarCosmetic = {
@@ -88,6 +119,11 @@ function Account() {
   const [draftFavoriteDeckId, setDraftFavoriteDeckId] = useState("");
   const [showcaseCardIds, setShowcaseCardIds] = useState<string[]>([]);
   const [draftShowcaseCardIds, setDraftShowcaseCardIds] = useState<string[]>([]);
+  const [favoriteCardOpen, setFavoriteCardOpen] = useState(false);
+  const [favoriteCardQuery, setFavoriteCardQuery] = useState("");
+  const [hoveredFavoriteCard, setHoveredFavoriteCard] = useState<HoveredCard | null>(null);
+  const [hoveredShowcaseCard, setHoveredShowcaseCard] = useState<HoveredCard | null>(null);
+  const favoriteCardPickerRef = useRef<HTMLDivElement | null>(null);
   const favoriteCard = favoriteCardId ? cardsById[favoriteCardId] : undefined;
   const favoriteDeck = decks.find((deck) => deck.id === favoriteDeckId);
   const mostUsedDeck = statistics?.mostUsedDeckId
@@ -113,6 +149,32 @@ function Account() {
   const draftFeaturedDeck = decks.find((deck) => deck.id === draftFavoriteDeckId);
   const draftDeckCardIds = [...new Set(draftFeaturedDeck?.cards.map((entry) => entry.cardId) ?? [])]
     .filter((cardId) => cardsById[cardId]);
+  const filteredFavoriteCards = useMemo(() => {
+    const q = favoriteCardQuery.trim().toLowerCase();
+    const matches = q
+      ? cards.filter(
+          (card) =>
+            card.name.toLowerCase().includes(q) ||
+            card.id.toLowerCase().includes(q),
+        )
+      : cards;
+    return matches.slice(0, 120);
+  }, [favoriteCardQuery]);
+
+  useEffect(() => {
+    if (!favoriteCardOpen) return;
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        favoriteCardPickerRef.current &&
+        !favoriteCardPickerRef.current.contains(event.target as Node)
+      ) {
+        setFavoriteCardOpen(false);
+        setHoveredFavoriteCard(null);
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [favoriteCardOpen]);
 
   useEffect(() => {
     let isCurrent = true;
@@ -430,20 +492,81 @@ function Account() {
                   onChange={(event) => setDraftDescription(event.target.value)}
                 />
                 <label htmlFor="favorite-card">FAVORITE CARD</label>
-                <select
-                  id="favorite-card"
-                  value={draftFavoriteCardId}
-                  onChange={(event) =>
-                    setDraftFavoriteCardId(event.target.value)
-                  }
+                <div
+                  className="favorite-card-picker"
+                  ref={favoriteCardPickerRef}
+                  onMouseLeave={() => setHoveredFavoriteCard(null)}
                 >
-                  <option value="">No favorite card</option>
-                  {cards.map((card) => (
-                    <option key={card.id} value={card.id}>
-                      {card.name}
-                    </option>
-                  ))}
-                </select>
+                  <button
+                    id="favorite-card"
+                    type="button"
+                    className="favorite-card-trigger"
+                    aria-haspopup="listbox"
+                    aria-expanded={favoriteCardOpen}
+                    onClick={() => {
+                      setFavoriteCardOpen((open) => !open);
+                      setHoveredFavoriteCard(null);
+                    }}
+                  >
+                    <span>
+                      {draftFavoriteCardId && cardsById[draftFavoriteCardId]
+                        ? `${cardsById[draftFavoriteCardId].name} (${draftFavoriteCardId})`
+                        : "No favorite card"}
+                    </span>
+                    <span aria-hidden="true">▾</span>
+                  </button>
+                  {favoriteCardOpen && (
+                    <div className="favorite-card-dropdown">
+                      <input
+                        type="search"
+                        aria-label="Search favorite card"
+                        placeholder="Search card name or ID..."
+                        value={favoriteCardQuery}
+                        onChange={(event) => setFavoriteCardQuery(event.target.value)}
+                      />
+                      <ul
+                        role="listbox"
+                        aria-label="Favorite card options"
+                        className="favorite-card-options"
+                      >
+                        <li role="option" aria-selected={draftFavoriteCardId === ""}>
+                          <button
+                            type="button"
+                            className={draftFavoriteCardId === "" ? "selected" : ""}
+                            onMouseEnter={() => setHoveredFavoriteCard(null)}
+                            onFocus={() => setHoveredFavoriteCard(null)}
+                            onClick={() => {
+                              setDraftFavoriteCardId("");
+                              setFavoriteCardOpen(false);
+                              setHoveredFavoriteCard(null);
+                            }}
+                          >
+                            No favorite card
+                          </button>
+                        </li>
+                        {filteredFavoriteCards.map((card) => (
+                          <li key={card.id} role="option" aria-selected={draftFavoriteCardId === card.id}>
+                            <button
+                              type="button"
+                              className={draftFavoriteCardId === card.id ? "selected" : ""}
+                              onMouseEnter={(event) => setHoveredFavoriteCard({ card, anchor: event.currentTarget })}
+                              onFocus={(event) => setHoveredFavoriteCard({ card, anchor: event.currentTarget })}
+                              onClick={() => {
+                                setDraftFavoriteCardId(card.id);
+                                setFavoriteCardOpen(false);
+                                setHoveredFavoriteCard(null);
+                              }}
+                            >
+                              <span>{card.name}</span>
+                              <small>{card.id}</small>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                      {hoveredFavoriteCard && <CardHoverPreview hovered={hoveredFavoriteCard} />}
+                    </div>
+                  )}
+                </div>
                 <label htmlFor="favorite-deck">FAVORITE DECK</label>
                 <select
                   id="favorite-deck"
@@ -452,6 +575,7 @@ function Account() {
                     {
                       setDraftFavoriteDeckId(event.target.value);
                       setDraftShowcaseCardIds([]);
+                      setHoveredShowcaseCard(null);
                     }
                   }
                 >
@@ -462,7 +586,11 @@ function Account() {
                     </option>
                   ))}
                 </select>
-                <fieldset className="showcase-card-picker" disabled={!draftFeaturedDeck}>
+                <fieldset
+                  className="showcase-card-picker"
+                  disabled={!draftFeaturedDeck}
+                  onMouseLeave={() => setHoveredShowcaseCard(null)}
+                >
                   <legend>SHOWCASE CARDS (UP TO 3)</legend>
                   {!draftFeaturedDeck ? (
                     <p>Choose a featured deck first.</p>
@@ -473,7 +601,12 @@ function Account() {
                       const card = cardsById[cardId];
                       const selected = draftShowcaseCardIds.includes(cardId);
                       return (
-                        <label key={cardId}>
+                        <label
+                          key={cardId}
+                          onMouseEnter={(event) => setHoveredShowcaseCard({ card, anchor: event.currentTarget })}
+                          onFocus={(event) => setHoveredShowcaseCard({ card, anchor: event.currentTarget })}
+                          onBlur={() => setHoveredShowcaseCard(null)}
+                        >
                           <input
                             type="checkbox"
                             checked={selected}
@@ -487,6 +620,7 @@ function Account() {
                       );
                     })
                   )}
+                  {hoveredShowcaseCard && <CardHoverPreview hovered={hoveredShowcaseCard} />}
                 </fieldset>
                 {saveError && <p className="account-error">{saveError}</p>}
                 <div className="account-form-actions">

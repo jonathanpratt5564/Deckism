@@ -8,10 +8,11 @@ import {
   FEATURED_RATE,
   PULL_SIZES,
 } from "./gachaOdds.js";
+import { getGachaOnlyLegendaryIds } from "./shopExclusives.js";
 
 const PACK_COLUMNS =
   "id, slug, name, kind, description, art_path, cost, starts_at, ends_at, is_active, sort_order";
-const COSMETIC_COLUMNS = "id, slug, name, type, rarity, image_path";
+const COSMETIC_COLUMNS = "id, slug, name, type, rarity, image_path, is_free";
 const MAX_SAVE_ATTEMPTS = 3;
 
 function httpError(message, status) {
@@ -63,6 +64,9 @@ export function createGachaService(
     if (cosmeticsError)
       throw new Error(`Could not load cosmetics: ${cosmeticsError.message}`);
 
+    const gachaOnlyIds = getGachaOnlyLegendaryIds(
+      (cosmetics ?? []).filter((row) => !row.is_free),
+    );
     return (links ?? [])
       .map((link) => {
         const cosmetic = (cosmetics ?? []).find(
@@ -78,6 +82,7 @@ export function createGachaService(
           rarity: cosmetic.rarity ?? "common",
           imageUrl: imageUrl(cosmetic.image_path),
           isFeatured: Boolean(link.is_featured),
+          gachaOnly: gachaOnlyIds.has(cosmetic.id),
         };
       })
       .filter(Boolean);
@@ -153,21 +158,43 @@ export function createGachaService(
     return (data ?? []).length > 0;
   }
 
-  return {
-    // All packs that are open right now and have at least one prize, with this player's pity.
-    async listPacks(userId) {
+  const PACK_CATALOG_CACHE_TTL_MS = 30_000;
+  let packCatalogCache = null;
+  let packCatalogInFlight = null;
+
+  async function loadPackCatalog(nowMs) {
+    if (
+      packCatalogCache &&
+      nowMs >= packCatalogCache.loadedAtMs &&
+      nowMs - packCatalogCache.loadedAtMs < PACK_CATALOG_CACHE_TTL_MS
+    ) {
+      return packCatalogCache;
+    }
+    if (packCatalogInFlight) return packCatalogInFlight;
+    packCatalogInFlight = (async () => {
       const { data: packs, error } = await database
         .from("gacha_packs")
         .select(PACK_COLUMNS)
         .eq("is_active", true);
       if (error) throw new Error(`Could not load packs: ${error.message}`);
+      const activePacks = packs ?? [];
+      const items = await loadItems(activePacks.map((pack) => pack.id));
+      packCatalogCache = { loadedAtMs: nowMs, packs: activePacks, items };
+      return packCatalogCache;
+    })().finally(() => {
+      packCatalogInFlight = null;
+    });
+    return packCatalogInFlight;
+  }
 
-      const open = (packs ?? []).filter((pack) => isOpen(pack, now()));
+  return {
+    // All packs that are open right now and have at least one prize, with this player's pity.
+    async listPacks(userId) {
+      const currentNow = now();
+      const { packs, items } = await loadPackCatalog(currentNow.getTime());
+      const open = packs.filter((pack) => isOpen(pack, currentNow));
       const ids = open.map((pack) => pack.id);
-      const [items, pityRows] = await Promise.all([
-        loadItems(ids),
-        loadPity(userId, ids),
-      ]);
+      const pityRows = await loadPity(userId, ids);
 
       return open
         .map((pack) =>

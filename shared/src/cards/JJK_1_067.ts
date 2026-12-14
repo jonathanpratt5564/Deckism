@@ -1,5 +1,5 @@
 import type { Card } from "../card";
-import { apActivate, onPlay } from "../abilityShortcuts";
+import { onPlay } from "../abilityShortcuts";
 
 export const JJK_1_067: Card = {
   "id": "JJK-1-067",
@@ -9,7 +9,7 @@ export const JJK_1_067: Card = {
   "baseAp": 1,
   "baseEnergyRequired": 3,
   abilities: [
-    onPlay([apActivate(2)]),
+    onPlay([{ do: "apActivate", n: 2, choose: true }]),
   ],
   "trigger": "final",
   "abilityText": "Choose up to two of your AP cards and switch them to active.",

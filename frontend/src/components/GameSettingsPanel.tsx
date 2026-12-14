@@ -4,13 +4,14 @@ import { useGameSettings, type GameSettings } from "../lib/gameSettings";
 import { soundManager, type SoundChannel } from "../lib/sound";
 import "./GameSettingsPanel.css";
 
-type ToggleKey = "confirmEndPhase" | "confirmEndTurn" | "confirmAttack" | "confirmPlayCard";
+type ToggleKey = "confirmEndPhase" | "confirmEndTurn" | "confirmAttack" | "confirmPlayCard" | "confirmConcede";
 
 const CONFIRMATIONS: { key: ToggleKey; label: string; hint: string }[] = [
   { key: "confirmEndTurn", label: "End turn", hint: "Ask before ending your turn." },
   { key: "confirmEndPhase", label: "End phase / Skip AP Draw", hint: "Ask before leaving the Draw, Movement, Main or Attack Phase." },
   { key: "confirmAttack", label: "Attack and Snipe", hint: "Ask before declaring an attack." },
   { key: "confirmPlayCard", label: "Play card and Raid", hint: "Ask before paying to play a card." },
+  { key: "confirmConcede", label: "Concede", hint: "Ask before conceding the match." },
 ];
 
 function ChannelControl({
@@ -103,13 +104,6 @@ function GameSettingsPanel() {
                 </span>
               </label>
             ))}
-            <label className="gameplay-toggle locked">
-              <input type="checkbox" checked disabled readOnly />
-              <span>
-                <strong>Concede</strong>
-                <small>Always asks first, so you never concede by accident.</small>
-              </span>
-            </label>
           </fieldset>
           <fieldset className="gameplay-group">
             <legend>PHASES</legend>

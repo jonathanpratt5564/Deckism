@@ -84,6 +84,7 @@ it("leaves a plain lobby link ready for manual matchmaking", async () => {
     recoveryReply("match:reconnect")({ ok: false });
   });
   expect(emit.mock.calls.filter(([event]) => event === "match:find")).toHaveLength(0);
+  expect(screen.queryByRole("button", { name: "LOCAL EFFECT PRACTICE" })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "CASUAL" }));
   await waitFor(() => expect(emit).toHaveBeenCalledWith("match:find", "casual", expect.any(Function)));
 });

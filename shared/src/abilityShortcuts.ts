@@ -173,6 +173,7 @@ export const rearrangeTop = (n: number): Step => ({ do: "look", n, rest: "arrang
 export const ifThen = (cond: Condition, then: Step[], otherwise?: Step[]): Step =>
     otherwise ? { do: "if", cond, then, else: otherwise } : { do: "if", cond, then };
 export const ifDid = (then: Step[], otherwise?: Step[]): Step => ifThen(didSomething, then, otherwise);
+export const optionalDraw = (): Step => may("Draw one card?", [], [drawCards()]);
 export const may = (prompt: string, cost: Step[], then: Step[]): Step => ({ do: "may", prompt, cost, then });
 export const mayMill = (n: number, then: Step[]): Step =>
     may(`Place the top ${n === 1 ? "card" : `${n} cards`} of your deck into your sideline?`, [mill(n)], then);
@@ -244,7 +245,7 @@ export const lifeToSideline = (n: Value = 1): Step => ({ do: "lifeToSideline", n
 
 // ---- choices and tiers -----------------------------------------------------
 export const mode = (label: string, steps: Step[]) => ({ label, steps });
-export const chooseOne = (...modes: { label: string; steps: Step[] }[]): Step => ({ do: "modes", count: 1, modes });
+export const chooseOne = (...modes: Extract<Step, {do:"modes"}>["modes"]): Step => ({ do: "modes", count: 1, modes });
 
 /** Runs every tier whose minimum Finger count you meet (2+, 3+, 4+ ...). */
 export const fingerTiers = (tiers: { min: number; steps: Step[] }[]): Step =>

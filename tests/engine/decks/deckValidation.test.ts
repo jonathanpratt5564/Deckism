@@ -16,14 +16,19 @@ import { cards, cardsById, isCardPlayable } from "../../../shared/src/cards";
 import { createDeckInstances, getTriggerCounts, validateDeck } from "../../../shared/src/deck";
 import type { Deck } from "../../../shared/src/deck";
 import { getPlayableDeckErrors } from "../../../shared/src/savedDeck";
-import { jjkBlueSukunaStarterDeck } from "../../../shared/src/starterDecks/jjkBlueSukunaStarterDeck";
+import { getStarterDeckCoverCardId, jjkBlueSukunaStarterDeck, starterDecks } from "../../../shared/src/starterDecks/index";
 
 const deck = (): Deck => structuredClone(jjkBlueSukunaStarterDeck);
-const injected: string[] = [];
-afterEach(() => { for (const id of injected.splice(0)) delete cardsById[id]; });
+const injected: Array<readonly [string, (typeof cardsById)[string] | undefined]> = [];
+afterEach(() => {
+    for (const [id, previous] of injected.splice(0).reverse()) {
+        if (previous) cardsById[id] = previous;
+        else delete cardsById[id];
+    }
+});
 function addCard(id: string, source = cards[0]) {
+    injected.push([id, cardsById[id]]);
     cardsById[id] = { ...source, id };
-    injected.push(id);
 }
 
 describe("Union Arena constructed deck validation", () => {
@@ -122,5 +127,27 @@ describe("Union Arena constructed deck validation", () => {
         expect(validateDeck(input)).toContain("Invalid AP card: JJK-1-036.");
         input.apCardIds[2] = "unknown";
         expect(validateDeck(input)).toContain("Invalid AP card: unknown.");
+    });
+
+    it("keeps every built-in starter deck valid and fully playable", () => {
+        expect(starterDecks).toHaveLength(49);
+        const ids = new Set(starterDecks.map((starter) => starter.id));
+        expect(ids.size).toBe(starterDecks.length);
+        expect(starterDecks.map((starter) => starter.name)).toEqual(
+            expect.arrayContaining(["Blue JJK Starter Deck", "Purple Yuno", "Green Sinon", "JJK Purple Todo", "Tokyo Ghoul Purple Kaneki"]),
+        );
+        for (const starter of starterDecks) {
+            expect(starter.isDraft, starter.id).toBe(false);
+            expect(validateDeck(starter), starter.id).toEqual([]);
+            expect(getPlayableDeckErrors(starter), starter.id).toEqual([]);
+            const series = starter.cards[0]!.cardId.split("-")[0];
+            for (const apId of starter.apCardIds) {
+                expect(apId.startsWith(`${series}-`), `${starter.id}: ${apId}`).toBe(true);
+            }
+            const coverId = getStarterDeckCoverCardId(starter);
+            expect(coverId, starter.id).toBeTruthy();
+            expect(starter.cards.some((entry) => entry.cardId === coverId), `${starter.id}: cover ${coverId}`).toBe(true);
+            expect(cardsById[coverId!]?.imageUrl, `${starter.id}: cover image ${coverId}`).toBeTruthy();
+        }
     });
 });

@@ -79,7 +79,7 @@
 .screen-backdrop-art[data-art="cards"] { --menu-art: url("../assets/menu/cards.webp"); --menu-crop: center 20%; --art-opacity: 0.24; }
 .screen-backdrop-art[data-art="store"] { --menu-art: url("../assets/menu/store.webp"); --menu-crop: center 30%; --art-opacity: 0.26; }
 .screen-backdrop-art[data-art="community"] { --menu-art: url("../assets/menu/community.webp"); --menu-crop: center 30%; }
-.screen-backdrop-art[data-art="leaderboard"] { --menu-art: url("../assets/menu/leaderboard-wide.png"); --menu-crop: 63% 24%; }
+.screen-backdrop-art[data-art="leaderboard"] { --menu-art: url("../assets/menu/leaderboard-wide.webp"); --menu-crop: 63% 24%; }
 .screen-backdrop-art[data-art="profile"] { --menu-art: url("../assets/menu/profile.webp"); --menu-crop: center 35%; }
 .screen-backdrop-art[data-art="tutorial"] { --menu-art: url("../assets/menu/tutorial.webp"); --menu-crop: center 15%; }
 .screen-backdrop-art[data-art="settings"] { --menu-art: url("../assets/menu/settings.webp"); --menu-crop: center 12%; }

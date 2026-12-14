@@ -29,7 +29,7 @@ export type MatchAction =
   | { type: "mulligan"; wantsMulligan: boolean }
   | { type: "advancePhase" }
   | { type: "apDraw" }
-  | { type: "moveToFront"; instanceId: string }
+  | { type: "moveToFront" | "moveToEnergy"; instanceId: string }
   | {
       type: "playCharacter";
       instanceId: string;
@@ -58,6 +58,7 @@ export interface LegalGameActions {
 }
 
 export interface MatchGameView {
+  revealedUnder?: string[];
   rankedProgress?: {
     displayedPointsChange: number | null;
     displayedPoints: number | null;
@@ -116,7 +117,9 @@ export interface MatchGameView {
     energyLine: MatchCardView[];
     energyActive: number;
     energyTotal: number;
+    sideline?: { instanceId: string; cardId: string }[];
     sidelineCount: number;
+    removal?: { instanceId: string; cardId: string }[];
     removalCount: number;
   };
   opponent: {
@@ -129,12 +132,16 @@ export interface MatchGameView {
     energyLine: MatchCardView[];
     energyActive: number;
     energyTotal: number;
+    sideline?: { instanceId: string; cardId: string }[];
     sidelineCount: number;
+    removal?: { instanceId: string; cardId: string }[];
     removalCount: number;
   };
 }
 
 export interface MatchCardView {
+  underCount?: number;
+  privateUnder?: { instanceId: string; cardId: string }[];
   apCost?: number;
   energyRequired?: number;
   keywords?: Partial<

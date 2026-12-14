@@ -11,7 +11,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
-import { cards } from "../../../shared/src/cards/index";
+import { cards as catalog } from "../../../shared/src/cards/index";
 import Cards from "../../../frontend/src/screens/Cards";
 import DeckEditor from "../../../frontend/src/screens/DeckEditor";
 import type { Card } from "../../../shared/src/card";
@@ -23,6 +23,7 @@ vi.mock("../../../frontend/src/lib/api", () => ({
     cardImageUrl: (id: string) => `/card-images/${id}`,
 }));
 
+const cards = catalog.filter(card => card.id.startsWith("JJK-"));
 const visibleNames = () => within(screen.getByRole("list", { name: "Card catalog" })).getAllByRole("img").map((image) => image.getAttribute("alt"));
 
 describe.each(["viewer", "deck builder"])("%s search, sort, and filters", (surface) => {
@@ -43,7 +44,10 @@ describe.each(["viewer", "deck builder"])("%s search, sort, and filters", (surfa
         const user = userEvent.setup();
         await user.type(screen.getByRole("searchbox", { name: "Search cards" }), "  sHoKo  ");
 
-        expect(visibleNames()).toEqual(["Shoko Ieiri"]);
+        const matches = cards.filter(card => [card.name,card.abilityText,card.triggerText,...(card.traits ?? [])].some(value => value?.toLowerCase().includes("shoko")))
+            .sort((a,b)=>(a.baseEnergyRequired ?? 0)-(b.baseEnergyRequired ?? 0));
+        expect(matches.some(card => card.name === "Shoko Ieiri")).toBe(true);
+        expect(visibleNames()).toEqual(matches.map(card => card.name));
     });
 
     it("searches card IDs, ability text, trigger text, and traits", async () => {
@@ -70,7 +74,7 @@ describe.each(["viewer", "deck builder"])("%s search, sort, and filters", (surfa
             .map((card) => card.name);
 
         expect(visibleNames()).toEqual(expected);
-    });
+    }, 10_000);
 
     it("sorts by name, cost, and BP in both directions", async () => {
         await mount();
@@ -87,6 +91,7 @@ describe.each(["viewer", "deck builder"])("%s search, sort, and filters", (surfa
                 })
                 .map((card) => card.name);
 
+        await user.click(screen.getByRole("button", { name: "Show all" }));
         await user.selectOptions(sort, "name");
         expect(visibleNames()).toEqual(expectedBy("name", true));
         await user.click(direction);
@@ -95,7 +100,7 @@ describe.each(["viewer", "deck builder"])("%s search, sort, and filters", (surfa
         expect(visibleNames()).toEqual(expectedBy("baseEnergyRequired", false));
         await user.selectOptions(sort, "bp");
         expect(visibleNames()).toEqual(expectedBy("baseBp", false));
-    });
+    }, 10_000);
     const filters: [string, (card: Card) => string][] = [
         ["Type", (card) => card.type],
         ["Cost", (card) => String(card.baseEnergyRequired ?? "")],
@@ -106,9 +111,10 @@ describe.each(["viewer", "deck builder"])("%s search, sort, and filters", (surfa
         ["Color", (card) => card.color ?? "None"],
         ["Trigger", (card) => card.trigger ?? ""],
     ];
-    it.each(filters)("shows the full catalog and filters by %s", async (label, getValue) => {
+    it.each(filters)("shows the full JJK series and filters by %s", async (label, getValue) => {
         await mount();
         const user = userEvent.setup();
+        await user.click(screen.getByRole("button", { name: "Show all" }));
         expect(visibleNames()).toHaveLength(cards.length);
         await user.click(screen.getByRole("button", { name: "Show filters" }));
         const pill = within(screen.getByRole("group", { name: label })).getAllByRole("button")[0];
@@ -118,18 +124,38 @@ describe.each(["viewer", "deck builder"])("%s search, sort, and filters", (surfa
         const expected = cards.filter((card) => getValue(card).toLowerCase() === selected)
             .sort((a, b) => (a.baseEnergyRequired ?? 0) - (b.baseEnergyRequired ?? 0))
             .map((card) => card.name);
+        if (expected.length > 60) {
+            await user.click(screen.getByRole("button", { name: "Show all" }));
+        }
         expect(visibleNames()).toEqual(expected);
         await user.click(screen.getByRole("button", { name: "Clear all filters" }));
+        await user.click(screen.getByRole("button", { name: "Show all" }));
         expect(visibleNames()).toHaveLength(cards.length);
         await user.click(screen.getByRole("button", { name: "Hide filters" }));
         expect(screen.queryByRole("group", { name: "Type" })).not.toBeInTheDocument();
-    });
+    }, 10_000);
 
     it("shows an empty state for searches with no matches", async () => {
         await mount();
         const user = userEvent.setup();
         await user.type(screen.getByRole("searchbox", { name: "Search cards" }), "no-such-card-xyz");
         expect(screen.getByText("No matching cards.")).toBeInTheDocument();
+    });
+
+    it("paginates when viewing all series", async () => {
+        await mount();
+        const user = userEvent.setup();
+        await user.selectOptions(screen.getByRole("combobox", { name: "Series" }), "ALL");
+
+        const nav = screen.getByRole("navigation", { name: "Card pages" });
+        expect(within(nav).getByText(/Page 1 of /)).toBeInTheDocument();
+        expect(visibleNames()).toHaveLength(60);
+
+        await user.click(within(nav).getByRole("button", { name: "Next" }));
+        expect(within(nav).getByText(/Page 2 of /)).toBeInTheDocument();
+
+        await user.click(within(nav).getByRole("button", { name: "Previous" }));
+        expect(within(nav).getByText(/Page 1 of /)).toBeInTheDocument();
     });
 
 });

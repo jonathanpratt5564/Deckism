@@ -39,6 +39,11 @@ export const TRIGGER_LIMIT = 4;
 // Official North American restrictions effective November 1, 2026.
 // https://www.unionarena-tcg.com/na/rules/limited.php
 const restrictedCopies: Record<string, number> = {
+    "HTR-1-026": 3,
+    "HTR-1-029": 3,
+    "HTR-2-011": 14,
+    "JJK-3-072": 3,
+    "SLG-1-030": 12,
     "SLG-1-035": 2,
     "EVA-1-051": 1,
     "EVA-1-063": 1,

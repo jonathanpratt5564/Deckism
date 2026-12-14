@@ -53,6 +53,23 @@ describe("EffectPrompt", () => {
         await user.click(screen.getByRole("button", { name: "Skip" }));
         expect(submit).toHaveBeenCalledWith({ targetInstanceIds: [] });
     });
+    it("shows revealed cards while waiting for confirmation", async () => {
+        const user = userEvent.setup(),
+            submit = vi.fn();
+        render(
+            <EffectPrompt
+                prompt={{
+                    status: "requiresChoice",
+                    choices: [{ id: "continue", label: "Continue" }],
+                    revealedCards: [{ instanceId: "revealed", cardId: "JJK-1-035" }],
+                }}
+                onSubmit={submit}
+            />,
+        );
+        expect(screen.getByRole("img", { name: "Shoko Ieiri" })).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Continue" }));
+        expect(submit).toHaveBeenCalledWith({ option: "continue" });
+    });
     it("reorders bottom-only cards without offering top placement", async () => {
         const user = userEvent.setup(),
             submit = vi.fn();
@@ -134,4 +151,49 @@ it("uses board-controlled selections when submitting a target choice", async () 
     );
     await user.click(screen.getByRole("button", { name: "Confirm selection" }));
     expect(submit).toHaveBeenCalledWith({ targetInstanceIds: ["target"] });
+});
+
+it("returns a top-only ordering without offering a bottom pile", async () => {
+    const user = userEvent.setup(), submit = vi.fn();
+    render(<EffectPrompt prompt={{ status: "requiresChoice", arrange: true, topOnly: true, targetInstanceIds: ["a", "b"] }} onSubmit={submit} />);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Confirm order" }));
+    expect(submit).toHaveBeenCalledWith({ topInstanceIds: ["a", "b"], bottomInstanceIds: [] });
+});
+
+it.each([
+    [{ groups: [["a", "b"], ["c"]] }, ["a", "b"], ["a", "c"]],
+    [{ sameBp: { a: 2000, b: 3000, c: 2000 } }, ["a", "b"], ["a", "c"]],
+    [{ distinctNames: true }, ["a", "b"], ["a", "c"]],
+    [{ equalCharactersAndEvents: true }, ["a", "b"], ["a", "c"]],
+    [{ allOrNone: true }, ["a"], ["a", "c"]],
+] as const)("prevents invalid confirmation for %j and allows correction", (selectionRules, invalid, valid) => {
+    const submit = vi.fn();
+    const menu = (ids: readonly string[]) => (
+        <EffectPrompt
+            prompt={{
+                status: "requiresTarget",
+                minimumTargets: 0,
+                maximumTargets: 2,
+                optional: true,
+                selectionRules,
+                targetInstanceIds: ["a", "b", "c"],
+                choiceCards: [
+                    { instanceId: "a", cardId: "JJK-1-038" },
+                    { instanceId: "b", cardId: "JJK-1-038" },
+                    { instanceId: "c", cardId: "sameBp" in selectionRules || "groups" in selectionRules ? "JJK-1-043" : "JJK-1-065" },
+                ],
+            }}
+            selectedIds={[...ids]}
+            onSubmit={submit}
+        />
+    );
+    const { rerender } = render(menu(invalid));
+    const confirm = screen.getByRole("button", { name: "Confirm selection" });
+    expect(screen.getByRole("status")).toBeTruthy();
+    confirm.click();
+    expect(submit).not.toHaveBeenCalled();
+    rerender(menu(valid));
+    confirm.click();
+    expect(submit).toHaveBeenCalledWith({ targetInstanceIds: valid });
 });

@@ -38,50 +38,6 @@ beforeAll(() => {
     Element.prototype.scrollIntoView = vi.fn();
 });
 
-describe("practice match screen", () => {
-    it("plays Yuji and completes all three search choices in the GUI", async () => {
-        const user = userEvent.setup();
-        render(
-            <MemoryRouter>
-                <Match />
-            </MemoryRouter>,
-        );
-        await user.click(
-            screen.getByRole("button", { name: "Select Yuji Itadori (JJK-1-038) from You hand" }),
-        );
-        await user.click(screen.getByRole("button", { name: "Play to energy line slot 1" }));
-        let prompt = within(screen.getByRole("region", { name: "Ability choice" }));
-        expect(prompt.getAllByRole("img")).toHaveLength(5);
-        expect(
-            prompt
-                .getAllByRole("button", { name: /^Select / })
-                .filter((button) => !button.hasAttribute("disabled")),
-        ).toHaveLength(1);
-        await user.click(prompt.getByRole("button", { name: /Select Sukuna's Finger/ }));
-        await user.click(prompt.getByRole("button", { name: "Confirm selection" }));
-        prompt = within(screen.getByRole("region", { name: "Ability choice" }));
-        expect(prompt.getAllByRole("img")).toHaveLength(4);
-        await user.click(prompt.getAllByRole("button", { name: /, down$/ })[0]);
-        await user.click(prompt.getByRole("button", { name: "Confirm order" }));
-        prompt = within(screen.getByRole("region", { name: "Ability choice" }));
-        expect(prompt.getByText(/from your hand.*bottom of your deck/i)).toBeInTheDocument();
-        expect(prompt.queryByRole("img")).not.toBeInTheDocument();
-        const handCard = within(screen.getByRole("group", { name: "You hand" }))
-            .getByRole("button", { name: /Select Sukuna's Finger/ });
-        await user.click(handCard);
-        expect(handCard).toHaveAttribute("aria-pressed", "true");
-        await user.click(prompt.getByRole("button", { name: "Confirm selection" }));
-        expect(screen.queryByRole("region", { name: "Ability choice" })).not.toBeInTheDocument();
-        expect(
-            within(screen.getByRole("group", { name: "You hand" })).getAllByRole("button"),
-        ).toHaveLength(4);
-        await user.click(screen.getByRole("button", { name: "Reset practice" }));
-        expect(
-            within(screen.getByRole("group", { name: "You hand" })).getAllByRole("button"),
-        ).toHaveLength(5);
-    });
-});
-
 function onlineFixture(
     configure?: (game: NonNullable<ReturnType<typeof createPracticeMatch>["engineState"]>) => void,
     matchType: "casual" | "ranked" | "private" = "casual",

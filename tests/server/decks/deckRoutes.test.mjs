@@ -4,7 +4,7 @@
 // - Saves settings for the authenticated owner and returns the persisted deck.
 // - Allows the browser preflight and authenticated PUT used to save a deck.
 // - Does not allow preflights from other origins.
-// - Returns the saved list and capacity without caching.
+// - Returns the saved list without caching.
 // - Routes create, rename, and duplicate requests to the authenticated owner's operations and returns the
 //   expected status and payload.
 // - Passes confirmation and returns 204 only after successful deletion.
@@ -94,10 +94,10 @@ describe("authenticated deck HTTP API", () => {
     expect(response.headers.get("access-control-allow-methods")).toBeNull();
   });
 
-  it("returns the saved list and capacity without caching", async () => {
+  it("returns the saved list without caching", async () => {
     service.listDecks.mockResolvedValue([{ id: "saved", slot: 1 }]);
     const response = await request();
-    expect(await response.json()).toEqual({ decks: [{ id: "saved", slot: 1 }], maxDecks: 10 });
+    expect(await response.json()).toEqual({ decks: [{ id: "saved", slot: 1 }] });
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(service.listDecks).toHaveBeenCalledWith("authenticated-owner");
   });

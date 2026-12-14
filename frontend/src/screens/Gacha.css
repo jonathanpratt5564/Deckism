@@ -10,10 +10,56 @@
   color: var(--text-1);
 }
 
+.gacha-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
 .gacha-header h1 {
   margin: 0;
   font: 700 var(--fs-3xl)/1 var(--font-display);
   letter-spacing: 0.04em;
+}
+
+.gacha-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.gacha-points {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg-1);
+  color: var(--gold);
+  font: 600 var(--fs-lg)/1 var(--font-display);
+}
+
+.gacha-points .points-coin {
+  width: 1.35rem;
+  height: 1.35rem;
+  font-size: 0.75rem;
+}
+
+.gacha-points-label {
+  color: var(--text-3);
+  font: 500 var(--fs-2xs)/1 var(--font-display);
+  letter-spacing: var(--track-caps);
+}
+
+.gacha-nav-btn {
+  min-height: 2.5rem;
+  padding: 0.4rem 0.9rem;
+  font-size: var(--fs-sm);
 }
 
 .gacha-note {
@@ -349,6 +395,45 @@
   letter-spacing: 0.1rem;
 }
 
+.gacha-only-tag {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 0.12rem 0.4rem;
+  border: 1px solid rgba(245, 182, 66, 0.45);
+  border-radius: var(--r-sm);
+  color: var(--rarity-legendary);
+  background: rgba(14, 12, 13, 0.88);
+  font: 700 0.55rem var(--font-display);
+  letter-spacing: 0.08rem;
+}
+
+.gacha-contents-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.gacha-prize-controls {
+  margin: 0;
+  align-items: flex-end;
+}
+
+.gacha-search-field {
+  flex: 1 1 13rem;
+}
+
+.gacha-search-field input {
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg-0);
+  color: var(--text-1);
+  font: 400 var(--fs-sm) var(--font-body);
+}
+
 .gacha-item-name {
   overflow: hidden;
   padding: 0.4rem 0.5rem 0;
@@ -370,13 +455,6 @@
   letter-spacing: 0.06rem;
 }
 
-.gacha-nav {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
 @media (max-width: 600px) {
   .gacha-pack {
     padding: 1.1rem;
@@ -384,26 +462,4 @@
   .gacha-item.large {
     width: 120px;
   }
-}
-
-/* "Store" is this page's return button: same chip, same corner as every page. */
-.gacha-nav > .gacha-btn:first-child {
-  position: fixed;
-  z-index: 30;
-  top: 1rem;
-  left: 1rem;
-  min-width: 0;
-  min-height: 2.25rem;
-  padding: 0.45rem 0.9rem 0.45rem 0.75rem;
-  border-color: var(--border);
-  background: var(--bg-1);
-  color: var(--text-2);
-  font: 500 var(--fs-xs)/1 var(--font-display);
-}
-.gacha-nav > .gacha-btn:first-child:hover:not(:disabled) {
-  border-color: var(--red);
-  color: var(--text-1);
-}
-.gacha-nav {
-  justify-content: flex-end;
 }

@@ -289,9 +289,6 @@ function DeckEditor() {
         />
         Save as draft
       </label>
-      <p className="deck-draft-help">
-        Drafts can be unfinished. Complete decks must pass every deck rule.
-      </p>
       {unplayableCards.length > 0 && (
         <section
           className="deck-validation deck-not-playable"
@@ -341,7 +338,6 @@ function DeckEditor() {
               <li key={error}>{error}</li>
             ))}
           </ul>
-          {isDraft && <p>You can save these edits as a draft.</p>}
         </section>
       )}
       <section className="deck-trigger-counts" aria-label="Limited triggers">
@@ -392,43 +388,6 @@ function DeckEditor() {
       )}
 
       <div className="deck-editor-layout">
-        <section className="deck-catalog" aria-label="Add cards">
-          <h2>Add cards</h2>
-          <CardBrowser
-            renderCard={(card) => {
-              const quantity =
-                entries.find((entry) => entry.cardId === card.id)?.quantity ??
-                0;
-              const isAp = card.type === "AP";
-              const disabled =
-                saving ||
-                (isAp
-                  ? apCardIds.length >= AP_CARD_LIMIT
-                  : quantity >= getCardCopyLimit(card.id) ||
-                    mainCardCount >= MAIN_DECK_LIMIT);
-              return (
-                <CardPreview card={card}>
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    onClick={() =>
-                      isAp
-                        ? addApCard(card.id)
-                        : changeQuantity(card.id, quantity + 1)
-                    }
-                  >
-                    {isAp
-                      ? "Add AP"
-                      : quantity
-                        ? `Add (${quantity}/${getCardCopyLimit(card.id)})`
-                        : "Add"}
-                  </button>
-                </CardPreview>
-              );
-            }}
-          />
-        </section>
-
         <section className="deck-card-section">
           <h2>Cards in this deck</h2>
           {entries.length === 0 ? (
@@ -528,6 +487,43 @@ function DeckEditor() {
               </ul>
             )}
           </section>
+        </section>
+
+        <section className="deck-catalog" aria-label="Add cards">
+          <h2>Add cards</h2>
+          <CardBrowser
+            renderCard={(card) => {
+              const quantity =
+                entries.find((entry) => entry.cardId === card.id)?.quantity ??
+                0;
+              const isAp = card.type === "AP";
+              const disabled =
+                saving ||
+                (isAp
+                  ? apCardIds.length >= AP_CARD_LIMIT
+                  : quantity >= getCardCopyLimit(card.id) ||
+                    mainCardCount >= MAIN_DECK_LIMIT);
+              return (
+                <CardPreview card={card}>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() =>
+                      isAp
+                        ? addApCard(card.id)
+                        : changeQuantity(card.id, quantity + 1)
+                    }
+                  >
+                    {isAp
+                      ? "Add AP"
+                      : quantity
+                        ? `Add (${quantity}/${getCardCopyLimit(card.id)})`
+                        : "Add"}
+                  </button>
+                </CardPreview>
+              );
+            }}
+          />
         </section>
       </div>
 

@@ -12,7 +12,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { PreMatchState } from "../../../shared/src/match";
-import { jjkBlueSukunaStarterDeck as starter } from "../../../shared/src/starterDecks/jjkBlueSukunaStarterDeck";
+import { jjkBlueSukunaStarterDeck as starter, saoPurpleYunoStarterDeck } from "../../../shared/src/starterDecks/index";
 import PreMatch from "../../../frontend/src/screens/PreMatch";
 
 const mocks = vi.hoisted(() => ({
@@ -123,6 +123,7 @@ it("sends readiness changes, updates from the server, and waits for a match even
 it("updates a selected deck and shows a rejected confirmation", async () => {
   const user = mount();
   await user.click(within(screen.getByRole("region", { name: "Alice" })).getByRole("button", { name: "Inspect deck" }));
+  expect(screen.getByRole("option", { name: saoPurpleYunoStarterDeck.name })).toBeInTheDocument();
   await user.selectOptions(screen.getByRole("combobox", { name: "Selected deck" }), starter.id);
   expect(mocks.emit).toHaveBeenLastCalledWith("match:readySelect", { id: "pair", deckId: starter.id }, expect.any(Function));
   broadcast({ ...initial, revision: 1, players: [{ ...initial.players[0], deck: starter }, initial.players[1]] });

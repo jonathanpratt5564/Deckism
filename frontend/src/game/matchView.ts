@@ -19,6 +19,8 @@ export interface SideView {
   ap: ApCard[];
   sideline?: PublicCard[];
   sidelineCount?: number;
+  removal?: PublicCard[];
+  removalCount?: number;
 }
 
 // A player's equipped cosmetics, as image URLs. Any of them can be missing,
@@ -31,6 +33,7 @@ export interface PlayerLook {
 }
 
 export interface MatchView {
+  revealedUnder?: string[];
   engineState?: import("../../../shared/src/gameTypes").GameState;
   turn: number;
   phase: string;

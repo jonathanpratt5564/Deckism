@@ -453,13 +453,103 @@
   resize: vertical;
 }
 
+.favorite-card-picker {
+  position: relative;
+}
+.favorite-card-trigger {
+  display: flex;
+  width: 100%;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg-2);
+  color: var(--text-1);
+  font: 400 var(--fs-sm) var(--font-body);
+  text-align: left;
+}
+.favorite-card-dropdown {
+  position: relative;
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.4rem;
+  padding: 0.55rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r);
+  background: var(--bg-1);
+  box-shadow: var(--shadow-pop);
+  z-index: 25;
+}
+.favorite-card-options {
+  display: grid;
+  gap: 0.2rem;
+  max-height: 14rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.favorite-card-options button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2rem;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-1);
+  font: 400 var(--fs-sm) var(--font-body);
+  text-align: left;
+}
+.favorite-card-options button:hover,
+.favorite-card-options button.selected {
+  border-color: var(--red);
+  background: var(--bg-2);
+}
+.favorite-card-options button small {
+  color: var(--text-3);
+  font: 500 var(--fs-2xs) var(--font-display);
+}
+
 .showcase-card-picker {
+  position: relative;
   display: grid;
   gap: 0.4rem;
   margin: 0;
   padding: 0.7rem;
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
+}
+
+.account-card-hover-preview {
+  position: fixed;
+  z-index: 1000;
+  width: 11.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r);
+  background: var(--bg-1);
+  box-shadow: var(--shadow-pop);
+  pointer-events: none;
+}
+.account-card-hover-meta {
+  display: grid;
+  gap: 0.15rem;
+  margin-top: 0.4rem;
+}
+.account-card-hover-meta strong {
+  color: var(--text-1);
+  font: 600 var(--fs-xs)/1.2 var(--font-display);
+}
+.account-card-hover-meta span {
+  color: var(--text-3);
+  font-size: var(--fs-2xs);
 }
 .showcase-card-picker legend {
   padding: 0 0.25rem;

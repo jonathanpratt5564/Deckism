@@ -1,12 +1,17 @@
 import {
-  activateAbility,
+  totalEnergy, hasName, queueTriggeredAbilities, resolveAbilityQueue, playPrice, activateAbility,
+  canRaidTarget,
+  recordExtraDraw,
   resumeAbilityResolution,
   refreshContinuousEffects,
   resolveEndOfMain,
-  queueEndTurnDiscard,
+  resolveEndOfPhaseStart,
+  queueEndTurnDiscard, queuePhaseMove,
   beginCombat,
   evaluateCondition,
+  runtime,
 } from "./effectResolver";
+import { canPlaceOnFrontLine, canMoveInPhase } from "./boardRules";
 import type { GameState } from "../../shared/src/gameTypes.js";
 import type { MatchAction } from "../../shared/src/match.js";
 import {
@@ -18,9 +23,9 @@ import {
   ap,
   draw,
   endTurn,
-  move,
   play,
   startTurn,
+  gameOver,
   attack,
   raid,
 } from "./gameActions.js";
@@ -48,18 +53,48 @@ export type GameActionResult =
 function resolveTurnDraw(game: GameState): boolean {
   if (game.gamePhase !== "drawFirstPlayer" && game.gamePhase !== "drawSecondPlayer") return false;
   const player = game[game.activePlayer];
+  // An empty deck loses only when the required start-phase draw fails.
+  if (!player.deck.length && game.turn > 1) {
+    gameOver(game, game.activePlayer === "player1" ? "player2" : "player1");
+    return false;
+  }
   const handSize = player.hand.length;
   startTurn(game, player);
-  if (
+  for (const card of [...player.frontLine, ...player.energyLine])
+    queueTriggeredAbilities(game, game.activePlayer, card, "turnStart");
+  resolveAbilityQueue(game);
+  const canApDraw =
     player.hand.length > handSize &&
     player.ap.some((card) => card.faceUp && card.active) &&
-    player.deck.length > 0
-  ) {
+    player.deck.length > 0;
+  if (canApDraw) {
     game.apDrawAvailable = true;
+  } else if (game.effects?.pending) {
+    game.effects.advanceAfterEffects = true;
   } else {
     nextPhase(game);
   }
   return true;
+}
+
+function resolveStartOfEndPhase(game: GameState): void {
+  if (!game.gamePhase.startsWith("end")) return;
+  resolveEndOfPhaseStart(game);
+  if (game.effects?.pending) return;
+  const playerId = game.activePlayer;
+  for (const card of [...game[playerId].frontLine, ...game[playerId].energyLine])
+    queueTriggeredAbilities(game, playerId, card, "endPhaseStart");
+  for (const card of game[playerId].hand)
+    queueTriggeredAbilities(game, playerId, card, "endPhaseStart");
+  resolveAbilityQueue(game);
+}
+
+function resolveStartOfAttackPhase(game: GameState): void {
+  if (!game.gamePhase.startsWith("attack")) return;
+  const playerId = game.activePlayer;
+  for (const card of [...game[playerId].frontLine, ...game[playerId].energyLine, ...game[playerId].hand])
+    queueTriggeredAbilities(game, playerId, card, "attackPhaseStart");
+  resolveAbilityQueue(game);
 }
 
 //Main entry point for a requested game action.
@@ -87,6 +122,8 @@ export function processGameAction(
           endTurn(gameState[playerId], gameState, discardedIds);
         }
         nextPhase(gameState);
+        resolveStartOfAttackPhase(gameState);
+        resolveStartOfEndPhase(gameState);
         drawPhaseResolved = resolveTurnDraw(gameState);
       }
       return { ok: true, gameState, events: drawPhaseResolved ? ["Draw phase resolved."] : [] };
@@ -102,6 +139,8 @@ export function processGameAction(
       const source = [
         ...gameState[playerId].frontLine,
         ...gameState[playerId].energyLine,
+        ...gameState[playerId].sideline,
+        ...gameState[playerId].hand,
       ].find((card) => card.instanceId === action.instanceId);
       if (!source) throw new Error("Choose one of your cards in the area.");
       activateAbility(gameState, playerId, source, action.abilityIndex);
@@ -113,13 +152,21 @@ export function processGameAction(
         !gameState.gamePhase.startsWith("attack")
       )
         throw new Error("You can only attack during your attack phase.");
-      const source = gameState[playerId].frontLine.find(
+      const source = [...gameState[playerId].frontLine, ...gameState[playerId].energyLine].find(
         (card) => card.instanceId === action.instanceId,
       );
       if (!source || source.card.type !== "Character")
-        throw new Error("Choose a front line character.");
+        throw new Error("Choose a character on your field.");
+      if (!gameState[playerId].frontLine.includes(source) && !source.effectiveKeywords?.attackFromEnergy)
+        throw new Error("This character cannot attack from the energy line.");
       if (!source.active || source.cannotAttack)
         throw new Error("This character cannot attack.");
+      if (runtime(gameState).attackRestrictions?.some(
+        restriction => restriction.playerId === playerId &&
+          restriction.turn === gameState.turn &&
+          !restriction.names.some(name => hasName(source, name)),
+      ))
+        throw new Error("This character cannot attack this turn.");
       beginCombat(gameState, playerId, source, action.targetInstanceId);
       attack(source, { game: gameState, controllerId: playerId });
       return {
@@ -249,6 +296,7 @@ export function processGameAction(
   if (action?.type === "apDraw") {
     const player = gameState[playerId];
     const hasActiveAp = player.ap.some((card) => card.faceUp && card.active);
+    const freeExtraDraw = player.frontLine.some(card => card.card.providesFreeExtraDraw);
     const drawPhase = playerId === gameState.firstPlayer ? "drawFirstPlayer" : "drawSecondPlayer";
     if (gameState.activePlayer !== playerId || gameState.gamePhase !== drawPhase || !gameState.apDrawAvailable)
       return {
@@ -257,7 +305,7 @@ export function processGameAction(
         error: "You can only AP Draw during your draw phase.",
         events: [],
       };
-    if (!hasActiveAp)
+    if (!hasActiveAp && !freeExtraDraw)
       return {
         ok: false,
         gameState,
@@ -266,22 +314,23 @@ export function processGameAction(
       };
     if (player.deck.length === 0)
       return { ok: false, gameState, error: "Your deck is empty.", events: [] };
-    ap(player, -1);
+    if (!freeExtraDraw) ap(player, -1);
     draw(player, 1);
+    recordExtraDraw(gameState, playerId);
     delete gameState.apDrawAvailable;
     nextPhase(gameState); // draw phase is done: go on to move or main phase
     return {
       ok: true,
       gameState,
       events: [
-        "Paid 1 AP to draw 1 extra card.",
+        freeExtraDraw ? "Performed a free extra draw." : "Paid 1 AP to draw 1 extra card.",
         `Advanced to ${gameState.gamePhase}.`,
       ],
     };
   }
 
   // Move one of the active player's energy-line characters to an open front-line slot.
-  if (action?.type === "moveToFront") {
+  if (action?.type === "moveToFront" || action?.type === "moveToEnergy") {
     const phaseOwner =
       playerId === gameState.firstPlayer ? "FirstPlayer" : "SecondPlayer";
     if (gameState.gamePhase !== `move${phaseOwner}`) {
@@ -305,33 +354,36 @@ export function processGameAction(
     }
 
     const player = gameState[playerId];
-    const card = player.energyLine.find(
-      (entry) => entry.instanceId === action.instanceId,
-    );
-    if (!card || card.card.type !== "Character") {
+    const backward = action.type === "moveToEnergy";
+    if (!backward && gameState.effects?.restrictedMoves?.some(
+      restriction =>
+        restriction.playerId === playerId &&
+        restriction.turn === gameState.turn &&
+        restriction.direction === "toFront",
+    )) {
       return {
         ok: false,
         gameState,
-        error: "That character is not in your energy line.",
+        error: "You cannot move characters from your energy line to your front line this turn.",
         events: [],
       };
     }
-    if (player.frontLine.length >= 4) {
+    const origin = backward ? player.frontLine : player.energyLine;
+    const card = origin.find(entry => entry.instanceId === action.instanceId);
+    if (!card || !canMoveInPhase(gameState, playerId, card)) {
       return {
-        ok: false,
-        gameState,
-        error: "Your front line is full.",
+        ok: false, gameState,
+        error: backward ? "Choose a front-line character with Step." : "That character is not in your energy line.",
         events: [],
       };
     }
-
     try {
-      move(card, player.energyLine, player.frontLine, "top");
+      queuePhaseMove(gameState, playerId, card);
       return {
         ok: true,
         gameState,
         events: [
-          `${card.card.name} moved from the energy line to the front line.`,
+          gameState.effects?.pending ? "Choose how to move." : `${card.card.name} moved to the ${backward ? "energy" : "front"} line.`,
         ],
       };
     } catch (error) {
@@ -423,7 +475,7 @@ export function processGameAction(
     if (
       action.type === "playCard" &&
       action.raidTargetId &&
-      (!target || !card.card.raid || target.card.name !== card.card.raidTarget)
+      (!target || !canRaidTarget(gameState, playerId, card, target))
     )
       return {
         ok: false,
@@ -433,6 +485,20 @@ export function processGameAction(
       };
     const selectedLine =
       card.card.type === "Field" ? "energyLine" : action.line;
+    if (selectedLine === "frontLine" && card.card.cannotPlayToFrontLine)
+      return {
+        ok: false,
+        gameState,
+        error: "This card cannot be played onto the front line.",
+        events: [],
+      };
+    if (selectedLine === "energyLine" && card.card.cannotPlayToEnergyLine)
+      return {
+        ok: false,
+        gameState,
+        error: "This card cannot be played onto the energy line.",
+        events: [],
+      };
     const destination =
       card.card.type === "Event"
         ? player.event
@@ -443,16 +509,18 @@ export function processGameAction(
             : target?.location;
     if (!destination)
       return { ok: false, gameState, error: "Choose a line.", events: [] };
-    if (!target && destination !== player.event && destination.length >= 4)
+    if (!target && destination === player.frontLine && !canPlaceOnFrontLine(player, card))
+      return { ok: false, gameState, error: "Your front line is full.", events: [] };
+    if (!target && destination === player.energyLine && destination.length >= 4)
       return { ok: false, gameState, error: "That line is full.", events: [] };
     const activeAp = player.ap.filter(
       (entry) => entry.faceUp && entry.active,
     ).length;
-    const availableEnergy = player.energyLine.reduce(
-      (total, entry) => total + entry.energyGeneration,
-      0,
-    );
-    if (activeAp < card.apCost) {
+    const availableEnergy = totalEnergy(player);
+    if (gameState.effects?.handLock?.[playerId] === gameState.turn || (!target && card.card.raidOnly))
+      return { ok: false, gameState, error: "This card cannot be played this way.", events: [] };
+    const price = playPrice(gameState, playerId, card, !!target, target);
+    if (activeAp < price.ap) {
       return {
         ok: false,
         gameState,
@@ -460,7 +528,7 @@ export function processGameAction(
         events: [],
       };
     }
-    if (availableEnergy < card.energyRequired) {
+    if (availableEnergy < price.energy) {
       return {
         ok: false,
         gameState,
@@ -470,7 +538,13 @@ export function processGameAction(
     }
 
     try {
-      ap(player, -card.apCost);
+      ap(player, -price.ap);
+      if (card.card.traits?.includes("Specified Slot") && gameState.effects?.nextSpecifiedSlotDiscount?.[playerId] === gameState.turn)
+        delete gameState.effects.nextSpecifiedSlotDiscount[playerId];
+      if (!hasName(card, "Satoru Gojo") && gameState.effects?.nextNonGojoDiscount) delete gameState.effects.nextNonGojoDiscount[playerId];
+      if (card.card.name === "Ken Kaneki" && (card.card.baseEnergyRequired ?? 0) >= 5 && gameState.effects?.nextKenDiscount)
+        delete gameState.effects.nextKenDiscount[playerId];
+      if (card.card.faceDownTargetDiscount) card.requiresFaceDownTarget = availableEnergy < card.energyRequired;
       if (target) raid(gameState, playerId, card, target);
       else
         play(card, player.hand, destination, false, {
@@ -523,7 +597,7 @@ export function processGameAction(
       // Passing the draw phase gives up the option to spend AP on an extra card.
       delete gameState.apDrawAvailable;
       if (previousPhase.startsWith("end")) {
-        if (gameState[playerId].hand.length > 8) {
+        if (gameState[playerId].hand.length > (gameState[playerId].maxHandSize ?? 8)) {
           queueEndTurnDiscard(gameState, playerId);
           if (gameState.effects?.pending) {
             gameState.effects.advanceAfterEffects = true;
@@ -539,7 +613,37 @@ export function processGameAction(
           return { ok: true, gameState, events: [] };
         }
       }
+      if (previousPhase.startsWith("attack")) {
+        const defender = playerId === "player1" ? "player2" : "player1";
+        for(const card of [...gameState[playerId].frontLine,...gameState[playerId].energyLine])
+          delete card.heldThroughAttack;
+        for (const card of [...gameState[defender].frontLine, ...gameState[defender].energyLine])
+          queueTriggeredAbilities(gameState, defender, card, "opponentAttackEnd");
+        for (const seat of [playerId, defender] as const) {
+          for (const card of [...gameState[seat].frontLine, ...gameState[seat].energyLine, ...gameState[seat].event])
+            queueTriggeredAbilities(gameState, seat, card, "attackPhaseEnd");
+        }
+        const scheduled = (gameState.effects?.attackPhaseEndSteps ?? []).filter((s) => s.turn === gameState.turn);
+        if (scheduled.length && gameState.effects) {
+          gameState.effects.attackPhaseEndSteps = (gameState.effects.attackPhaseEndSteps ?? []).filter((s) => s.turn !== gameState.turn);
+          for (const entry of scheduled)
+            gameState.effects.queue.push({ sourceInstanceId: entry.sourceId, controllerId: entry.controllerId, abilityIndex: -1, ability: {}, steps: [...entry.steps], selected: [], saved: {}, did: false });
+        }
+        resolveAbilityQueue(gameState);
+        if (gameState.effects?.pending) {
+          gameState.effects.advanceAfterEffects = true;
+          return { ok: true, gameState, events: [] };
+        }
+      }
       nextPhase(gameState);
+      resolveStartOfAttackPhase(gameState);
+
+      if (gameState.gamePhase.startsWith("end") && !previousPhase.startsWith("end")) {
+        resolveStartOfEndPhase(gameState);
+        if (gameState.effects?.pending) {
+          return { ok: true, gameState, events: [] };
+        }
+      }
 
       const drawPhaseResolved = resolveTurnDraw(gameState);
 

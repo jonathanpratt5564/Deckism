@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { MAX_DECKS } from "../../shared/src/deckLimits.ts";
 
 export function createDeckRouter(service, requireAuth) {
   const router = Router();
@@ -19,7 +18,7 @@ export function createDeckRouter(service, requireAuth) {
   };
 
   router.get("/", handle("Could not load decks.", async (req, res) => {
-    res.json({ decks: await service.listDecks(req.user.id), maxDecks: MAX_DECKS });
+    res.json({ decks: await service.listDecks(req.user.id) });
   }));
   router.get("/:id", handle("Could not load deck.", async (req, res) => {
     res.json({ deck: await service.getDeck(req.user.id, req.params.id) });

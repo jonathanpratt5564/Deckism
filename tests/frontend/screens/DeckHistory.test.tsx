@@ -395,13 +395,13 @@ describe("deck builder history acceptance criteria in the GUI", () => {
     expect(count()).toHaveTextContent("3");
     expect(screen.getByText("3 / 50")).toBeInTheDocument();
     expect(screen.getByRole("status", { name: "Deck validation" })).toHaveTextContent("Expected 50 main-deck cards; found 3.");
-    expect(screen.getByText(/Main deck · 3 cards/)).toBeInTheDocument();
+    expect(screen.getByRole("listitem", { name: "Character: 3 cards, 100%" })).toBeInTheDocument();
     expect(save()).toBeEnabled();
     await user.click(undo());
     expect(count()).toHaveTextContent("2");
     expect(screen.getByText("2 / 50")).toBeInTheDocument();
     expect(screen.getByRole("status", { name: "Deck validation" })).toHaveTextContent("Expected 50 main-deck cards; found 2.");
-    expect(screen.getByText(/Main deck · 2 cards/)).toBeInTheDocument();
+    expect(screen.getByRole("listitem", { name: "Character: 2 cards, 100%" })).toBeInTheDocument();
     expect(save()).toBeDisabled(); expect(undo()).toBeDisabled(); expect(redo()).toBeEnabled();
     await user.click(redo());
     expect(count()).toHaveTextContent("3"); expect(save()).toBeEnabled(); expect(redo()).toBeDisabled();

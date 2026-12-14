@@ -70,13 +70,16 @@ function BarChart({
 export default function DeckAnalytics({
   entries,
   defaultOpen = false,
+  open: controlledOpen,
   onOpenChange,
 }: {
   entries: DeckEntry[];
   defaultOpen?: boolean;
+  open?: boolean;
   onOpenChange?: (open: boolean) => void; // tells the page when the panel opens or closes
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+  const open = controlledOpen ?? uncontrolledOpen;
   const panelId = useId();
   const stats = useMemo(() => analyzeDeck(entries), [entries]);
   return (
@@ -87,8 +90,9 @@ export default function DeckAnalytics({
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => {
-          setOpen(!open);
-          onOpenChange?.(!open);
+          const nextOpen = !open;
+          if (controlledOpen === undefined) setUncontrolledOpen(nextOpen);
+          onOpenChange?.(nextOpen);
         }}
       >
         <span>DECK ANALYTICS</span>
@@ -102,11 +106,13 @@ export default function DeckAnalytics({
             </p>
           ) : (
             <>
-              <p className="analytics-note">
-                Main deck · {stats.totalCards} cards. Every copy is counted.
-                {stats.unknownCards > 0 &&
-                  ` ${stats.unknownCards} card${stats.unknownCards === 1 ? " isn't" : "s aren't"} recognized and only appear under card types.`}
-              </p>
+              {stats.unknownCards > 0 && (
+                <p className="analytics-note">
+                  {stats.unknownCards} card
+                  {stats.unknownCards === 1 ? " isn't" : "s aren't"} recognized
+                  and only appear under card types.
+                </p>
+              )}
               <dl className="analytics-stats">
                 <div>
                   <dt>AVG ENERGY COST</dt>

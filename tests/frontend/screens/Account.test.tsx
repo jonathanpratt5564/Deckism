@@ -402,4 +402,49 @@ describe("Account profile customization", () => {
       screen.queryByLabelText("Profile display case"),
     ).not.toBeInTheDocument();
   });
+
+  it("shows a card preview popup when hovering favorite card and showcase deck card options", async () => {
+    apiFetchMock.mockImplementation(async (path: string) => {
+      if (path === "/decks") {
+        return {
+          json: async () => ({
+            decks: [{ id: "deck-1", name: "My Sukuna", cards: [{ cardId: "JJK-1-036", quantity: 4 }], apCardIds: [] }],
+          }),
+        };
+      }
+      if (path.startsWith("/profile/statistics")) {
+        return { json: async () => ({ matchesPlayed: 0, wins: 0, losses: 0, winRate: 0 }) };
+      }
+      if (path.startsWith("/profile/match-history")) {
+        return { json: async () => ({ matches: [] }) };
+      }
+      return profileResponse({
+        username: "CardMaster",
+        description: "Building a new deck.",
+        avatarId: "avatar-default",
+        bannerId: "banner-default",
+      });
+    });
+    const user = userEvent.setup();
+    renderAccount();
+    await screen.findByRole("heading", { name: "CardMaster" });
+    await user.click(screen.getByRole("button", { name: "EDIT PROFILE" }));
+
+    // Open favorite card picker and hover a searched card option
+    await user.click(screen.getByRole("button", { name: /FAVORITE CARD/i }));
+    await user.type(screen.getByLabelText("Search favorite card"), "JJK-1-038");
+    const yujiOption = screen.getByRole("button", { name: /Yuji Itadori.*JJK-1-038/ });
+    await user.hover(yujiOption);
+    expect(screen.getByRole("tooltip", { name: "Yuji Itadori preview" })).toBeInTheDocument();
+
+    // Select favorite card
+    await user.click(yujiOption);
+    expect(screen.queryByRole("tooltip", { name: "Yuji Itadori preview" })).not.toBeInTheDocument();
+
+    // Pick a favorite deck and hover a showcase card checkbox option
+    await user.selectOptions(screen.getByLabelText("FAVORITE DECK"), "deck-1");
+    const showcaseLabel = screen.getByLabelText("Kiyotaka Ijichi").closest("label")!;
+    await user.hover(showcaseLabel);
+    expect(screen.getByRole("tooltip", { name: "Kiyotaka Ijichi preview" })).toBeInTheDocument();
+  });
 });

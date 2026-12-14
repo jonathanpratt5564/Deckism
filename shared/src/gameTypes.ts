@@ -13,6 +13,7 @@ export interface PlayerState {
   removal: CardInstance[]; // cards removed fromk play permanently
   event: CardInstance[]; // place for event card to exist
   ap: CardInstance[]; // action points, used to play cards
+  maxHandSize?: number;
 
   opponent: PlayerState; // stores the opponent
 }

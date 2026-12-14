@@ -224,6 +224,9 @@ describe('engine phase progression', () => {
     it('prompts the player to discard to removal when advancing from end phase with > 8 cards', () => {
       const game = createTestGame()
       game.gamePhase = 'endFirstPlayer'
+      const nextDraw = createCharacter("next-draw")
+      nextDraw.location = game.player2.deck
+      game.player2.deck.push(nextDraw)
       for (let i = 0; i < 11; i++) {
         const card = createCharacter(`card-${i}`)
         card.location = game.player1.hand

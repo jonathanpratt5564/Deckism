@@ -1,7 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import PackOpening from "../components/PackOpening";
-import { RARITIES, rarityLabel, typeLabel } from "../lib/cosmetics";
+import {
+  COSMETIC_TABS,
+  RARITIES,
+  filterCosmetics,
+  rarityLabel,
+  typeLabel,
+  type CosmeticType,
+  type Rarity,
+} from "../lib/cosmetics";
 import {
   fetchPacks,
   openPack,
@@ -11,7 +19,8 @@ import {
   type PackItem,
   type PulledCard,
 } from "../lib/gacha";
-import "../components/CosmeticInventory.css"; // rarity colors
+import { fetchPointsBalance } from "../lib/points";
+import "../components/CosmeticInventory.css"; // rarity colors & foil
 import "./Gacha.css";
 
 function ItemTile({
@@ -44,6 +53,7 @@ function ItemTile({
           <span className="foil" aria-hidden="true" />
         )}
         {item.isFeatured && <span className="gacha-rate-up">RATE UP</span>}
+        {item.gachaOnly && <span className="gacha-only-tag">GACHA ONLY</span>}
       </div>
       <span className="gacha-item-name">{item.name}</span>
       <span className="gacha-item-meta">
@@ -59,7 +69,11 @@ function ItemTile({
 export default function Gacha({ openingSpeed = 1 }: { openingSpeed?: number }) {
   const navigate = useNavigate();
   const [packs, setPacks] = useState<GachaPack[] | null>(null);
+  const [pointsBalance, setPointsBalance] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [prizeSearch, setPrizeSearch] = useState("");
+  const [prizeType, setPrizeType] = useState<CosmeticType | "all">("all");
+  const [prizeRarity, setPrizeRarity] = useState<Rarity | "all">("all");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   // `pull` counts openings so "Open again" always restarts the animation.
@@ -72,9 +86,15 @@ export default function Gacha({ openingSpeed = 1 }: { openingSpeed?: number }) {
 
   useEffect(() => {
     let isCurrent = true;
-    fetchPacks()
-      .then((list) => {
-        if (isCurrent) setPacks(list);
+    Promise.all([
+      fetchPacks(),
+      fetchPointsBalance().catch(() => null),
+    ])
+      .then(([list, balance]) => {
+        if (isCurrent) {
+          setPacks(list);
+          setPointsBalance(balance);
+        }
       })
       .catch((loadError: unknown) => {
         if (isCurrent)
@@ -110,6 +130,9 @@ export default function Gacha({ openingSpeed = 1 }: { openingSpeed?: number }) {
         count,
         cards: result.cards,
       }));
+      fetchPointsBalance()
+        .then((balance) => setPointsBalance(balance))
+        .catch(() => {});
     } catch (openError) {
       setOpening(null);
       setError(
@@ -123,12 +146,47 @@ export default function Gacha({ openingSpeed = 1 }: { openingSpeed?: number }) {
   }
 
   const featuredItems = pack?.items.filter((item) => item.isFeatured) ?? [];
+  const filteredPrizes = useMemo(() => {
+    if (!pack) return [];
+    return filterCosmetics(pack.items, {
+      type: prizeType,
+      rarity: prizeRarity,
+      query: prizeSearch,
+    });
+  }, [pack, prizeType, prizeRarity, prizeSearch]);
   const pityLeft = pack ? pack.pity.limit - pack.pity.count : 0;
 
   return (
     <main className="gacha">
+      <button className="back-link" type="button" onClick={() => navigate("/")}>
+        ← Home
+      </button>
       <header className="gacha-header">
         <h1>GACHA</h1>
+        <div className="gacha-topbar">
+          <div
+            className="gacha-points"
+            aria-label={`Current schmeckles balance: ${pointsBalance ?? "loading"}`}
+          >
+            <span className="points-coin" aria-hidden="true">S</span>
+            <span>{pointsBalance?.toLocaleString() ?? "—"}</span>
+            <span className="gacha-points-label">SCHMECKLES</span>
+          </div>
+          <button
+            className="gacha-btn gacha-nav-btn"
+            type="button"
+            onClick={() => navigate("/store")}
+          >
+            STORE
+          </button>
+          <button
+            className="gacha-btn gacha-nav-btn"
+            type="button"
+            onClick={() => navigate("/inventory")}
+          >
+            INVENTORY
+          </button>
+        </div>
       </header>
 
       {error && (
@@ -231,20 +289,27 @@ export default function Gacha({ openingSpeed = 1 }: { openingSpeed?: number }) {
             </div>
 
             <div className="gacha-open">
-              {pack.pullSizes.map((count) => (
-                <button
-                  key={count}
-                  type="button"
-                  className={"gacha-btn" + (count === 10 ? " primary" : "")}
-                  disabled={busy}
-                  onClick={() => void open(pack, count)}
-                >
-                  OPEN {count}
-                  <span className="gacha-cost">
-                    {pack.cost > 0 ? `${pack.cost * count} S` : "FREE"}
-                  </span>
-                </button>
-              ))}
+              {pack.pullSizes.map((count) => {
+                const totalCost = pack.cost * count;
+                const unaffordable =
+                  pointsBalance !== null && totalCost > 0 && pointsBalance < totalCost;
+                return (
+                  <button
+                    key={count}
+                    type="button"
+                    className={"gacha-btn" + (count === 10 ? " primary" : "")}
+                    disabled={busy || unaffordable}
+                    onClick={() => void open(pack, count)}
+                  >
+                    OPEN {count}{" "}
+                    <span className="gacha-cost">
+                      {totalCost > 0
+                        ? `${totalCost.toLocaleString()} S${unaffordable ? " · Not enough" : ""}`
+                        : "FREE"}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
             <details className="gacha-rates">
@@ -284,52 +349,88 @@ export default function Gacha({ openingSpeed = 1 }: { openingSpeed?: number }) {
             </details>
 
             <section className="gacha-contents" aria-label="Possible prizes">
-              <h3>POSSIBLE PRIZES</h3>
-              {RARITIES.slice()
-                .reverse()
-                .filter((rarity) =>
-                  pack.items.some((item) => item.rarity === rarity),
-                )
-                .map((rarity) => (
-                  <div key={rarity} className={`gacha-tier rarity-${rarity}`}>
-                    <h4>
-                      <span className="gacha-item-rarity">
-                        {rarityLabel(rarity)}
-                      </span>
-                      <span className="gacha-tier-odds">
-                        {percent(pack.odds[rarity] ?? 0)}
-                      </span>
-                    </h4>
-                    <ul className="gacha-items">
-                      {pack.items
-                        .filter((item) => item.rarity === rarity)
-                        .map((item) => (
-                          <ItemTile key={item.id} item={item} />
-                        ))}
-                    </ul>
-                  </div>
-                ))}
+              <div className="gacha-contents-header">
+                <h3>POSSIBLE PRIZES</h3>
+                <div className="inv-controls gacha-prize-controls">
+                  <label className="gacha-search-field">
+                    SEARCH
+                    <input
+                      type="search"
+                      aria-label="Search prizes"
+                      placeholder="Search prizes..."
+                      value={prizeSearch}
+                      onChange={(event) => setPrizeSearch(event.target.value)}
+                    />
+                  </label>
+                  <label>
+                    TYPE
+                    <select
+                      aria-label="Filter prizes by type"
+                      value={prizeType}
+                      onChange={(event) =>
+                        setPrizeType(event.target.value as CosmeticType | "all")
+                      }
+                    >
+                      <option value="all">All types</option>
+                      {COSMETIC_TABS.map((entry) => (
+                        <option key={entry.type} value={entry.type}>
+                          {entry.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    RARITY
+                    <select
+                      aria-label="Filter prizes by rarity"
+                      value={prizeRarity}
+                      onChange={(event) =>
+                        setPrizeRarity(event.target.value as Rarity | "all")
+                      }
+                    >
+                      <option value="all">All rarities</option>
+                      {RARITIES.map((value) => (
+                        <option key={value} value={value}>
+                          {rarityLabel(value)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              </div>
+
+              {filteredPrizes.length === 0 ? (
+                <p className="gacha-note">No prizes match those filters.</p>
+              ) : (
+                RARITIES.slice()
+                  .reverse()
+                  .filter((rarity) =>
+                    filteredPrizes.some((item) => item.rarity === rarity),
+                  )
+                  .map((rarity) => (
+                    <div key={rarity} className={`gacha-tier rarity-${rarity}`}>
+                      <h4>
+                        <span className="gacha-item-rarity">
+                          {rarityLabel(rarity)}
+                        </span>
+                        <span className="gacha-tier-odds">
+                          {percent(pack.odds[rarity] ?? 0)}
+                        </span>
+                      </h4>
+                      <ul className="gacha-items">
+                        {filteredPrizes
+                          .filter((item) => item.rarity === rarity)
+                          .map((item) => (
+                            <ItemTile key={item.id} item={item} />
+                          ))}
+                      </ul>
+                    </div>
+                  ))
+              )}
             </section>
           </section>
         </>
       )}
-
-      <div className="gacha-nav">
-        <button
-          className="gacha-btn"
-          type="button"
-          onClick={() => navigate("/store")}
-        >
-          STORE
-        </button>
-        <button
-          className="gacha-btn"
-          type="button"
-          onClick={() => navigate("/inventory")}
-        >
-          INVENTORY
-        </button>
-      </div>
 
       {opening && (
         <PackOpening
@@ -338,7 +439,12 @@ export default function Gacha({ openingSpeed = 1 }: { openingSpeed?: number }) {
           featured={opening.pack.kind === "featured"}
           cards={opening.cards}
           speed={openingSpeed}
-          canOpenAgain={!busy}
+          canOpenAgain={
+            !busy &&
+            (pointsBalance === null ||
+              opening.pack.cost * opening.count === 0 ||
+              pointsBalance >= opening.pack.cost * opening.count)
+          }
           onClose={() => setOpening(null)}
           onOpenAgain={() => void open(opening.pack, opening.count)}
         />

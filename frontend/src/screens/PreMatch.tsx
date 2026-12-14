@@ -1,39 +1,18 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { cardsById } from "../../../shared/src/cards";
 import type { Deck } from "../../../shared/src/deck";
 import type { SavedDeck } from "../../../shared/src/savedDeck";
 import { getDeckStatus } from "../../../shared/src/savedDeck";
 import type { PreMatchState } from "../../../shared/src/match";
-import { jjkBlueSukunaStarterDeck } from "../../../shared/src/starterDecks/jjkBlueSukunaStarterDeck";
-import CardPreview from "../components/CardPreview";
+import { starterDecks } from "../../../shared/src/starterDecks/index";
+import DeckContentsPreview from "../components/DeckContentsPreview";
 import { apiFetch } from "../lib/api";
 import { usePublicProfiles } from "../lib/publicProfile";
 import { socket, type MatchReply, type ServerMatchState } from "../lib/socket";
 import "./PreMatch.css";
 
 export function ReadyDeckContents({ deck }: { deck: Deck }) {
-  const actionPoints = new Map<string, number>();
-  for (const id of deck.apCardIds) actionPoints.set(id, (actionPoints.get(id) ?? 0) + 1);
-  const renderCard = (cardId: string, quantity: number) => (
-    <li key={cardId}>
-      <CardPreview card={cardsById[cardId] ?? { id: cardId, name: cardId, type: "Card", color: null }}>
-        <span>Quantity {quantity}</span>
-      </CardPreview>
-    </li>
-  );
-  return (
-    <div className="ready-deck-contents">
-      <h3>Main deck</h3>
-      {deck.cards.length ? (
-        <ul aria-label="Main deck">{deck.cards.map(({ cardId, quantity }) => renderCard(cardId, quantity))}</ul>
-      ) : <p>No main deck cards.</p>}
-      <h3>Action point cards</h3>
-      {actionPoints.size ? (
-        <ul aria-label="Action point cards">{[...actionPoints].map(([id, quantity]) => renderCard(id, quantity))}</ul>
-      ) : <p>No action point cards.</p>}
-    </div>
-  );
+  return <DeckContentsPreview deck={deck} />;
 }
 
 export default function PreMatch({ viewerId }: { viewerId: string }) {
@@ -115,7 +94,7 @@ export default function PreMatch({ viewerId }: { viewerId: string }) {
 
   const me = state?.players.find((player) => player.id === viewerId);
   const inspected = state?.players.find((player) => player.id === inspection);
-  const options = [jjkBlueSukunaStarterDeck, ...decks];
+  const options = [...starterDecks, ...decks];
   return (
     <main className="ready-screen">
       <header>
@@ -162,7 +141,21 @@ export default function PreMatch({ viewerId }: { viewerId: string }) {
                 onChange={(event) => send("match:readySelect", { deckId: event.target.value })}>
                 <option value="" disabled>Select a deck</option>
                 {me.deck && !options.some((deck) => deck.id === me.deck?.id) && <option value={me.deck.id}>{me.deck.name}</option>}
-                {options.map((deck) => <option key={deck.id} value={deck.id}>{deck.name} · {getDeckStatus(deck)}</option>)}
+                {decks.length > 0 && (
+                  <optgroup label="Your decks">
+                    {decks.map((deck) => {
+                      const status = getDeckStatus(deck);
+                      return (
+                        <option key={deck.id} value={deck.id}>
+                          {status === "Complete" ? deck.name : `${deck.name} · ${status}`}
+                        </option>
+                      );
+                    })}
+                  </optgroup>
+                )}
+                <optgroup label="Starter decks">
+                  {starterDecks.map((deck) => <option key={deck.id} value={deck.id}>{deck.name}</option>)}
+                </optgroup>
               </select>
             </label>
             <button type="button" className={me.ready ? undefined : "btn-primary"} disabled={busy || !connected}

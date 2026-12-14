@@ -1,0 +1,29 @@
+.deck-inspection-panel {
+  padding: 1.15rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-1);
+}
+
+.deck-inspection-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.deck-inspection-header h2 {
+  font: 600 var(--fs-xl)/1.15 var(--font-display);
+}
+
+.ready-deck-contents h3 {
+  margin: 16px 0 8px;
+}
+
+.ready-deck-contents ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 135px), 1fr));
+  list-style: none;
+  gap: 10px;
+}

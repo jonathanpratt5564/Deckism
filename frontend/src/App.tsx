@@ -4,6 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 import { signOut } from "./lib/auth";
 import { socket } from "./lib/socket";
+import { setSessionAccessToken } from "./lib/api";
 
 import Login from "./screens/Login";
 import Home from "./screens/Home";
@@ -82,6 +83,7 @@ function App() {
   }, []);
 
   useEffect(() => {
+    setSessionAccessToken(session?.access_token ?? null);
     //Only connect the lobby socket while a signed-in session exists.
     if (loading || !session) {
       socket.disconnect();
@@ -119,8 +121,9 @@ function App() {
       <Route path="/decks/:id/view" element={<DeckViewer source="own" />} />
       <Route path="/players/:id/deck" element={<DeckViewer source="profile" />} />
       <Route path="/cards" element={<Cards key={session.user.id} />} />
+      <Route path="/match" element={<Navigate to="/lobbies" replace />} />
       <Route
-        path="/match/:matchId?"
+        path="/match/:matchId"
         element={<Match viewerId={session.user.id} />}
       />
       <Route path="/replay/:matchId" element={<Replay />} />

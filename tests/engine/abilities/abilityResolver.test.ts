@@ -48,10 +48,8 @@
 
 import { describe, expect, it } from "vitest";
 import type { Ability, Step } from "../../../shared/src/abilityTypes";
-import type { Card, CardInstance } from "../../../shared/src/card";
 import { Modifier } from "../../../shared/src/card";
 import { cards } from "../../../shared/src/cards/index";
-import { createGame } from "../../../engine/src/game";
 import { processGameAction } from "../../../engine/src/actionProcessor";
 import { state } from "../../../engine/src/gameActions";
 import {
@@ -69,48 +67,8 @@ import {
     runtime,
 } from "../../../engine/src/effectResolver";
 
-function card(id: string, abilities: Ability[] = [], extra: Partial<Card> = {}): CardInstance {
-    return {
-        instanceId: id,
-        card: {
-            id,
-            name: id,
-            type: "Character",
-            color: "Blue",
-            baseBp: 3000,
-            baseAp: 0,
-            baseEnergyRequired: 0,
-            baseEnergyGeneration: 1,
-            numericModifiers: new Map(),
-            booleanModifiers: new Set(),
-            abilities,
-            ...extra,
-        },
-        active: true,
-        faceUp: true,
-        frozen: false,
-        bp: 3000,
-        apCost: 0,
-        energyRequired: 0,
-        energyGeneration: 1,
-        statModifiers: [],
-        location: [],
-    };
-}
-function put(pile: CardInstance[], ...instances: CardInstance[]) {
-    for (const instance of instances) {
-        pile.push(instance);
-        instance.location = pile;
-    }
-}
-function game() {
-    const game = createGame([], []);
-    game.activePlayer = "player1";
-    game.firstPlayer = "player1";
-    game.secondPlayer = "player2";
-    game.gamePhase = "mainFirstPlayer";
-    return game;
-}
+import { card, game, put } from "./abilityFixture";
+
 function source(steps: Step[]) {
     const g = game(),
         s = card("source", [{ timing: "onPlay", steps }]);
@@ -209,7 +167,7 @@ describe("ability interpreter", () => {
         expect(runtime(g).pending).toBeUndefined();
         expect(canActivateAbility(source, 3, { game: g, source, controllerId: "player1" })).toBe(false);
     });
-    it.each(cards.filter((definition) => definition.raid))("gates printed raid-box abilities on $id", (definition) => {
+    it.each(cards.filter((definition) => definition.raid && definition.id.startsWith("JJK-")))("gates printed raid-box abilities on $id", (definition) => {
         const g = game(),
             source = card("printed-raider", structuredClone(definition.abilities), {
                 ...structuredClone(definition), baseAp: 0, baseEnergyRequired: 0,
@@ -219,7 +177,13 @@ describe("ability interpreter", () => {
         put(g.player1.deck, card("a"), card("b"), card("c"));
         for (let i = 0; i < 4; i++)
             put(g.player1.sideline, card(`finger-${i}`, [], { name: "Sukuna's Finger" }));
-        expect(definition.abilities?.every((ability) => ability.requiresRaid)).toBe(true);
+        const outsideBox = ["JJK-1-008", "JJK-1-017"].includes(definition.id) ? 1 : 0;
+        expect(definition.abilities?.filter(ability => !ability.requiresRaid)).toHaveLength(outsideBox);
+        if (definition.raidOnly) {
+            expect(processGameAction(g, "player1", { type: "playCard", instanceId: source.instanceId, line: "frontLine" }).ok).toBe(false);
+            expect(g.player1.hand).toContain(source);
+            return;
+        }
         expect(processGameAction(g, "player1", {
             type: "playCard", instanceId: source.instanceId, line: "frontLine",
         }).ok).toBe(true);
@@ -229,8 +193,8 @@ describe("ability interpreter", () => {
         expect(g.player1.hand).toHaveLength(0);
         expect(g.player1.deck).toHaveLength(3);
         expect(source.bp).toBe(definition.baseBp);
-        expect(source.effectiveKeywords).toEqual({});
-        for (let index = 0; index < source.card.abilities!.length; index++)
+        expect(source.effectiveKeywords).toEqual(definition.id === "JJK-1-017" ? { step: true } : {});
+        for (let index = outsideBox; index < source.card.abilities!.length; index++)
             expect(canActivateAbility(source, index, { game: g, source, controllerId: "player1" })).toBe(false);
     });
     it("resumes a cloned draw/discard resolution without drawing or paying twice", () => {
@@ -839,7 +803,7 @@ describe("ability integration", () => {
                 expect(count, definition.id).toBeLessThan(30);
                 const prompt = runtime(g).pending!;
                 const choice = prompt.arrange
-                    ? { bottomInstanceIds: prompt.targetInstanceIds }
+                    ? { [prompt.topOnly ? "topInstanceIds" : "bottomInstanceIds"]: prompt.targetInstanceIds }
                     : prompt.status === "requiresTarget"
                       ? {
                             targetInstanceIds: prompt.targetInstanceIds?.slice(

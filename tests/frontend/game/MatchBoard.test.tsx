@@ -56,12 +56,14 @@ const allOff: Partial<GameSettings> = {
   confirmEndTurn: false,
   confirmAttack: false,
   confirmPlayCard: false,
+  confirmConcede: false,
 };
 
 function renderBoard(
   phase: string,
   settings: Partial<GameSettings>,
   legal: LegalGameActions = noActions,
+  board = view(phase),
 ) {
   const onAction = vi.fn();
   const onConcede = vi.fn();
@@ -75,7 +77,7 @@ function renderBoard(
       }}
     >
       <MatchBoard
-        view={view(phase)}
+        view={board}
         legal={legal}
         canAct
         onAction={onAction}
@@ -87,6 +89,22 @@ function renderBoard(
 }
 
 afterEach(() => vi.useRealTimers());
+
+it("inspects and reorders only the local player's hidden cards", async () => {
+  const board = view("mainFirstPlayer");
+  const stack = { underCount: 2, privateUnder: [
+    { instanceId: "first", cardId: "KGR-1-022" }, { instanceId: "second", cardId: "KGR-1-023" },
+  ] };
+  board.you.frontLine = [{ ...attacker, ...stack }];
+  board.opponent.frontLine = [{ ...target, ...stack }];
+  const { user } = renderBoard(board.phase, allOff, noActions, board);
+  await user.click(screen.getByRole("button", { name: /Select .*JJK-1-063.*front line/ }));
+  await user.click(screen.getByText(/Inspect 2 face-down/));
+  await user.click(screen.getByText("Move up"));
+  expect(screen.getAllByText(/Sazanami - KGR/)[0]).toHaveTextContent("KGR-1-023");
+  await user.hover(screen.getByRole("button", { name: /Select .*JJK-2-007.*front line/ }));
+  expect(screen.queryByText(/Inspect 2 face-down/)).toBeNull();
+});
 
 it("opens the sidebar log preview before opening the full log", async () => {
   const { user } = renderBoard("mainFirstPlayer", allOff);
@@ -206,8 +224,8 @@ describe("match confirmation prompts", () => {
     expect(onAction).toHaveBeenCalledWith({ type: "attack", instanceId: "a1", targetInstanceId: "target" });
   });
 
-  it("always confirms a concede, even with every prompt turned off", async () => {
-    const { user, onConcede } = renderBoard("mainFirstPlayer", allOff, {
+  it("confirms a concede when confirmConcede is on, and concedes immediately when off", async () => {
+    const { user, onConcede } = renderBoard("mainFirstPlayer", { ...allOff, confirmConcede: true }, {
       ...noActions,
       moves: ["x"],
     });
@@ -220,6 +238,14 @@ describe("match confirmation prompts", () => {
       screen.getAllByRole("button", { name: "Concede" }).at(-1)!,
     );
     expect(onConcede).toHaveBeenCalledTimes(1);
+
+    const off = renderBoard("mainFirstPlayer", allOff, {
+      ...noActions,
+      moves: ["x"],
+    });
+    await off.user.click(screen.getAllByRole("button", { name: "Concede" }).at(-1)!);
+    expect(screen.queryByRole("dialog", { name: "Concede match" })).not.toBeInTheDocument();
+    expect(off.onConcede).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -295,5 +321,49 @@ describe("tutorial during a match", () => {
     expect(
       screen.queryByRole("dialog", { name: "How to play" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("movement preferences on a full board", () => {
+  for (const autoPhase of [true, false]) {
+    it.each(["front", "energy"])(`offers a move into a full %s line with autoPhase=${autoPhase}`, (line) => {
+      vi.useFakeTimers();
+      const board = view("moveFirstPlayer");
+      const full = Array.from({length: 4}, (_, i) => ({...attacker, instanceId: "full-" + i}));
+      const step = {...attacker, cardId: "KMY-1-016", instanceId: "step"};
+      board.you.frontLine = line === "front" ? full : [step];
+      board.you.energyLine = line === "energy" ? full : [step];
+      const { onAction } = renderBoard(board.phase, {...allOff, autoPhase}, {...noActions, moves: ["step"]}, board);
+      act(() => vi.advanceTimersByTime(1000));
+      expect(onAction).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", {name: /Select .*KMY-1-016/}));
+      fireEvent.click(screen.getByRole("button", {name: `Move to ${line} line`}));
+      expect(onAction).toHaveBeenCalledExactlyOnceWith({
+        type: line === "front" ? "moveToFront" : "moveToEnergy",
+        instanceId: "step",
+      });
+    });
+  }
+});
+
+describe("viewing sideline and removal", () => {
+  it("opens removal modal with the same controls as sideline", async () => {
+    const board = view("mainFirstPlayer");
+    board.you.removal = [{ instanceId: "rem-1", cardId: "JJK-1-038" }];
+    board.you.removalCount = 1;
+    board.opponent.removal = [];
+    board.opponent.removalCount = 0;
+    const { user } = renderBoard("mainFirstPlayer", allOff, noActions, board);
+
+    await user.click(screen.getByRole("button", { name: "View You removal (1 cards)" }));
+    const youDialog = screen.getByRole("dialog", { name: "You removal" });
+    expect(within(youDialog).getByText("You Removal (1)")).toBeInTheDocument();
+    expect(within(youDialog).getByText("Yuji Itadori")).toBeInTheDocument();
+    await user.click(within(youDialog).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog", { name: "You removal" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "View Rival removal (0 cards)" }));
+    const rivalDialog = screen.getByRole("dialog", { name: "Rival removal" });
+    expect(within(rivalDialog).getByText("No cards in the removal.")).toBeInTheDocument();
   });
 });

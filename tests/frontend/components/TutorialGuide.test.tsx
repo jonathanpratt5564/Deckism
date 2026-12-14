@@ -29,8 +29,9 @@ describe("tutorial", () => {
       expect(screen.getByText(area.text)).toBeInTheDocument();
     });
     // Clicking an area on the diagram highlights its explanation.
-    await user.click(within(diagram).getByRole("button", { name: /Combat Area/ }));
-    expect(screen.getByRole("button", { name: /Combat Area.*between both boards/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText(/Combat Area/)).not.toBeInTheDocument();
+    await user.click(within(diagram).getAllByRole("button", { name: /Energy Line/ })[0]);
+    expect(screen.getByRole("button", { name: /Energy Line.*generating Energy/ })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("moves between sections with Next, Back and the section tabs", async () => {
@@ -60,6 +61,8 @@ describe("tutorial", () => {
     expect(phases.map((item) => item.querySelector("strong")?.textContent)).toEqual([
       "Draw Phase", "Movement Phase", "Main Phase", "Attack Phase", "End Phase",
     ]);
+    expect(screen.getByText(/reaches 0 Life/i)).toBeInTheDocument();
+    expect(screen.getByText(/automatic win condition/i)).toBeInTheDocument();
   });
 
   it("searches the glossary by term or definition and links to the official rules in a new tab", async () => {

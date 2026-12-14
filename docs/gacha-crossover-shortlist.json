@@ -8,8 +8,8 @@
   ],
   "tierCounts": {
     "legendary": 8,
-    "epic": 16,
-    "rare": 24,
+    "epic": 15,
+    "rare": 19,
     "common": 32
   },
   "items": [
@@ -18,7 +18,7 @@
       "name": "The Honored One",
       "series": "Jujutsu Kaisen",
       "rarity": "legendary",
-      "type": "banner",
+      "type": "avatar",
       "sourceKind": "manga panel",
       "sourceUrl": "https://www.viz.com/shonenjump/chapters/jujutsu-kaisen",
       "assetBrief": "Chapter 75. Gojo suspended above Toji, with the sky left in frame.",
@@ -111,7 +111,7 @@
     },
     {
       "slug": "jujutsu-kaisen-unlimited-void",
-      "name": "Unlimited Void",
+      "name": "Jogo's Beheading",
       "series": "Jujutsu Kaisen",
       "rarity": "epic",
       "type": "banner",
@@ -120,18 +120,6 @@
       "assetBrief": "Episode 7. Gojo reveals his eyes inside Unlimited Void.",
       "imageCandidateUrl": "https://pbs.twimg.com/media/EmwkqJ7UUAEJ3WV.jpg",
       "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/banner/jujutsu-kaisen-unlimited-void-b4f0e7c4d6a7.webp"
-    },
-    {
-      "slug": "jujutsu-kaisen-black-flash-debut",
-      "name": "Black Flash Debut",
-      "series": "Jujutsu Kaisen",
-      "rarity": "epic",
-      "type": "card_back",
-      "sourceKind": "anime still",
-      "sourceUrl": "https://jujutsukaisen.jp/episodes/",
-      "assetBrief": "Episode 19. Yuji lands his first Black Flash against Hanami.",
-      "imageCandidateUrl": "https://livedoor.blogimg.jp/ponpokonwes/imgs/a/b/ab9180cc.jpg",
-      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/card_back/jujutsu-kaisen-black-flash-debut-c92500b4b66b.webp"
     },
     {
       "slug": "jujutsu-kaisen-malevolent-shrine",
@@ -145,18 +133,6 @@
       "imageCandidateUrl": "https://static.deltiasgaming.com/2025/03/Sukunas-Domain-Expansion-against-Mahoraga.jpg",
       "imageSourceUrl": "https://deltiasgaming.com/jujutsu-kaisen-domain-expansion-explained-sukunas-malevolent-shrine/",
       "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/board/jujutsu-kaisen-malevolent-shrine-bee262e3a9d4.webp"
-    },
-    {
-      "slug": "jujutsu-kaisen-resonance",
-      "name": "Resonance",
-      "series": "Jujutsu Kaisen",
-      "rarity": "epic",
-      "type": "banner",
-      "sourceKind": "anime still",
-      "sourceUrl": "https://jujutsukaisen.jp/episodes/index_2nd.php",
-      "assetBrief": "Episode 43. Nobara drives a nail into Mahito's double.",
-      "imageCandidateUrl": "https://cdn.shopify.com/s/files/1/0400/9767/7479/files/Jujutsu_Kaisen_Nobaras_Resonance_Mahito.png?v=1719256651",
-      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/banner/jujutsu-kaisen-resonance-4504d26beed9.webp"
     },
     {
       "slug": "tokyo-ghoul-kaneki-awakens",
@@ -259,19 +235,6 @@
       "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/board/blue-lock-chigiri-breaks-free-75e995a92131.webp"
     },
     {
-      "slug": "blue-lock-bachira-s-monster",
-      "name": "Bachira's Monster",
-      "series": "Blue Lock",
-      "rarity": "epic",
-      "type": "card_back",
-      "sourceKind": "anime still",
-      "sourceUrl": "https://tv.bluelock-pr.com/tv1st/",
-      "assetBrief": "Season 1 episode 22. Bachira's solo dribble during the Second Selection.",
-      "imageCandidateUrl": "https://i0.wp.com/quotetheanime.com/wp-content/uploads/2022/12/Bachiras-Monster.jpg",
-      "imageSourceUrl": "https://quotetheanime.com/blue-lock/who-is-the-monster-inside-bachira/",
-      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/card_back/blue-lock-bachira-s-monster-7d3dcd5f1e5f.webp"
-    },
-    {
       "slug": "one-piece-i-want-to-live",
       "name": "I Want to Live",
       "series": "One Piece",
@@ -324,7 +287,7 @@
       "slug": "jujutsu-kaisen-toji-returns",
       "name": "Toji Returns",
       "series": "Jujutsu Kaisen",
-      "rarity": "rare",
+      "rarity": "epic",
       "type": "avatar",
       "sourceKind": "anime still",
       "sourceUrl": "https://jujutsukaisen.jp/episodes/index_2nd.php",
@@ -477,19 +440,6 @@
       "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/solo-leveling-red-gate-igris-8315c3c1208c.webp"
     },
     {
-      "slug": "solo-leveling-cha-hae-in-on-jeju",
-      "name": "Cha Hae-In on Jeju",
-      "series": "Solo Leveling",
-      "rarity": "rare",
-      "type": "avatar",
-      "sourceKind": "anime still",
-      "sourceUrl": "https://sololeveling-anime.net/story/",
-      "assetBrief": "Jeju Island arc. Cha Hae-In poised with her sword.",
-      "imageCandidateUrl": "https://static.deltiasgaming.com/2025/03/Cha-Hae-Ins-swordplay-against-Ant-Qeen.jpg",
-      "imageSourceUrl": "https://deltiasgaming.com/how-powerful-is-cha-hae-in-in-solo-leveling/",
-      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/solo-leveling-cha-hae-in-on-jeju-5fc4bda0aa27.webp"
-    },
-    {
       "slug": "blue-lock-barou-s-villain-turn",
       "name": "Barou's Villain Turn",
       "series": "Blue Lock",
@@ -529,19 +479,6 @@
       "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/card_back/blue-lock-gagamaru-s-save-c1ba2692311f.webp"
     },
     {
-      "slug": "blue-lock-the-blue-lock-facility",
-      "name": "The Blue Lock Facility",
-      "series": "Blue Lock",
-      "rarity": "rare",
-      "type": "board",
-      "sourceKind": "anime still",
-      "sourceUrl": "https://tv.bluelock-pr.com/tv1st/",
-      "assetBrief": "Opening episodes. Pick a symmetry-heavy shot of the indoor training facility.",
-      "imageCandidateUrl": "https://pic.bstarstatic.com/ugc/892f5a99b0f5e30a3d785bc03f534585.jpg",
-      "imageSourceUrl": "https://www.bilibili.tv/en/video/2043178762",
-      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/board/blue-lock-the-blue-lock-facility-75ac4383c6c4.webp"
-    },
-    {
       "slug": "blue-lock-shidou-s-bicycle-kick",
       "name": "Shidou's Bicycle Kick",
       "series": "Blue Lock",
@@ -558,7 +495,7 @@
       "slug": "one-piece-walk-to-arlong-park",
       "name": "Walk to Arlong Park",
       "series": "One Piece",
-      "rarity": "rare",
+      "rarity": "epic",
       "type": "banner",
       "sourceKind": "anime still",
       "sourceUrl": "https://one-piece.com/story/index.html",
@@ -605,19 +542,6 @@
       "imageCandidateUrl": "https://imgsrv.crunchyroll.com/cdn-cgi/image/fit%3Dcontain%2Cformat%3Dauto%2Cquality%3D70%2Cwidth%3D1200%2Cheight%3D675/catalog/crunchyroll/0aa193c6d18bde16ee565d2bcfbaebef.png",
       "imageSourceUrl": "https://www.crunchyroll.com/watch/GY751D906/ace-and-luffy-hot-emotions-and-brotherly-bonds",
       "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/card_back/one-piece-ace-s-fire-fist-9655919456b5.webp"
-    },
-    {
-      "slug": "one-piece-shanks-stops-the-war",
-      "name": "Shanks Stops the War",
-      "series": "One Piece",
-      "rarity": "rare",
-      "type": "avatar",
-      "sourceKind": "anime still",
-      "sourceUrl": "https://one-piece.com/story/index.html",
-      "assetBrief": "Marineford arc. Shanks draws his sword as he intervenes.",
-      "imageCandidateUrl": "https://image.idntimes.com/post/20250718/20055181_e1bca078-5a44-424a-8bcd-4779c6a73b96.jpg",
-      "imageSourceUrl": "https://duniaku.idntimes.com/anime-manga/one-piece/dampak-besar-shanks-pada-sejarah-dunia-one-piece-00-rgfzd-659slh",
-      "liveImageUrl": "https://tzvparzxniyjcpognaqm.supabase.co/storage/v1/object/public/cosmetics/crossover/avatar/one-piece-shanks-stops-the-war-870e2282e0fa.webp"
     },
     {
       "slug": "jujutsu-kaisen-yuji-itadori",

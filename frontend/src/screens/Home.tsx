@@ -1,12 +1,11 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { cardsById } from "../../../shared/src/cards/index";
 import { getPlayableDeckErrors, type SavedDeck } from "../../../shared/src/savedDeck";
-import { jjkBlueSukunaStarterDeck } from "../../../shared/src/starterDecks/jjkBlueSukunaStarterDeck";
+import { findStarterDeck, getStarterDeckCoverCardId, isStarterDeckId, type StarterDeck } from "../../../shared/src/starterDecks/index";
 import { apiFetch, cardImageUrl } from "../lib/api";
 import { useGameSettings } from "../lib/gameSettings";
 import type { MatchHistoryItem } from "../lib/matchSummary";
-import { fetchPointsBalance } from "../lib/points";
 import TutorialOffer from "../components/TutorialOffer";
 import "./Home.css";
 
@@ -34,9 +33,41 @@ type MenuItem = typeof menuGroups[number][number];
 
 type HomeProfile = {
     username: string;
+    points_balance?: number;
     avatar?: { image_url: string } | null;
-    rank?: { name: string | null } | null;
+    banner?: { image_url: string } | null;
+    rank?: { name: string | null; imageUrl?: string | null } | null;
 };
+
+const HOME_PROFILE_CACHE_KEY = "deckism-home-profile";
+
+function readCachedHomeProfile(): HomeProfile | null {
+    try {
+        const raw = sessionStorage.getItem(HOME_PROFILE_CACHE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw) as unknown;
+        if (typeof parsed === "object" && parsed !== null && "username" in parsed && typeof (parsed as HomeProfile).username === "string") {
+            return parsed as HomeProfile;
+        }
+        return null;
+    } catch {
+        return null;
+    }
+}
+
+function writeCachedHomeProfile(profile: HomeProfile) {
+    try {
+        sessionStorage.setItem(HOME_PROFILE_CACHE_KEY, JSON.stringify({
+            username: profile.username,
+            points_balance: profile.points_balance,
+            avatar: profile.avatar ?? null,
+            banner: profile.banner ?? null,
+            rank: profile.rank ?? null,
+        }));
+    } catch {
+        // Ignore storage quota / privacy mode failures.
+    }
+}
 
 function Home({ onLogout }: { onLogout: () => void }) {
     const navigate = useNavigate();
@@ -44,9 +75,9 @@ function Home({ onLogout }: { onLogout: () => void }) {
         () => sessionStorage.getItem("deckism-splash-seen") !== "true",
     );
     const [activeItem, setActiveItem] = useState<MenuItem>(playItem);
-    const [pointsBalance, setPointsBalance] = useState<number | null>(null);
-    const [profile, setProfile] = useState<HomeProfile | null>(null);
-    const [selectedDeck, setSelectedDeck] = useState<SavedDeck | typeof jjkBlueSukunaStarterDeck | null>(null);
+    const [profile, setProfile] = useState<HomeProfile | null>(() => readCachedHomeProfile());
+    const [pointsBalance, setPointsBalance] = useState<number | null>(() => readCachedHomeProfile()?.points_balance ?? null);
+    const [selectedDeck, setSelectedDeck] = useState<SavedDeck | StarterDeck | null>(null);
     const [recentMatches, setRecentMatches] = useState<MatchHistoryItem[] | null>(null);
     const { settings, loaded, updateSettings } = useGameSettings();
 
@@ -64,12 +95,18 @@ function Home({ onLogout }: { onLogout: () => void }) {
             if (!signal.aborted) console.error("Could not load main menu data:", error);
         }
 
-        fetchPointsBalance()
-            .then((balance) => { if (!signal.aborted) setPointsBalance(balance); })
-            .catch(report);
-        apiFetch("/profile", { signal })
+        apiFetch("/profile?summary=1", { signal })
             .then((response) => response.json())
-            .then((data: HomeProfile) => { if (!signal.aborted) setProfile(data); })
+            .then((data: HomeProfile) => {
+                if (signal.aborted) return;
+                if (typeof data?.username === "string") {
+                    setProfile(data);
+                    writeCachedHomeProfile(data);
+                }
+                if (typeof data?.points_balance === "number") {
+                    setPointsBalance(data.points_balance);
+                }
+            })
             .catch(report);
         apiFetch("/profile/match-history?limit=5", { signal })
             .then((response) => response.json())
@@ -81,8 +118,9 @@ function Home({ onLogout }: { onLogout: () => void }) {
             .then((response) => response.json())
             .then(async ({ selectedDeckId }: { selectedDeckId: string | null }) => {
                 if (signal.aborted || !selectedDeckId) return;
-                if (selectedDeckId === jjkBlueSukunaStarterDeck.id) {
-                    setSelectedDeck(jjkBlueSukunaStarterDeck);
+                const starterDeck = findStarterDeck(selectedDeckId);
+                if (starterDeck) {
+                    setSelectedDeck(starterDeck);
                     return;
                 }
                 const response = await apiFetch("/decks", { signal });
@@ -108,13 +146,18 @@ function Home({ onLogout }: { onLogout: () => void }) {
     function openItem(item: MenuItem) {
         if (item.art === "logout") {
             sessionStorage.removeItem("deckism-splash-seen");
+            sessionStorage.removeItem(HOME_PROFILE_CACHE_KEY);
             onLogout();
             return;
         }
         navigate(item.path);
     }
 
-    const deckCoverId = selectedDeck?.cards.find(({ cardId }) => cardsById[cardId]?.imageUrl)?.cardId;
+    const preferredCoverId = selectedDeck && isStarterDeckId(selectedDeck.id)
+        ? getStarterDeckCoverCardId(selectedDeck)
+        : undefined;
+    const deckCoverId = (preferredCoverId && cardsById[preferredCoverId]?.imageUrl ? preferredCoverId : undefined)
+        ?? selectedDeck?.cards.find(({ cardId }) => cardsById[cardId]?.imageUrl)?.cardId;
 
     return (
         <main className="home">
@@ -159,9 +202,30 @@ function Home({ onLogout }: { onLogout: () => void }) {
                     <section className="home-stage" aria-label="Featured menu art">
                         <div key={activeItem.art} className="home-stage-art" data-art={activeItem.art} aria-hidden="true" />
                         <header className="home-account-bar">
-                            <button type="button" className="home-account-chip" onClick={() => navigate("/account")}>
-                                {profile?.avatar?.image_url && <img src={profile.avatar.image_url} alt="" />}
-                                <span>{profile?.username || "Profile"}{profile?.rank?.name && <small>{profile.rank.name}</small>}</span>
+                            <button
+                                type="button"
+                                className={`home-account-chip${profile?.banner?.image_url ? " has-banner" : ""}`}
+                                style={
+                                    profile?.banner?.image_url
+                                        ? {
+                                              backgroundImage: `linear-gradient(90deg, rgba(16, 12, 18, 0.88), rgba(16, 12, 18, 0.45)), url("${profile.banner.image_url}")`,
+                                          }
+                                        : undefined
+                                }
+                                onClick={() => navigate("/account")}
+                            >
+                                {profile?.avatar?.image_url && <img className="home-account-avatar" src={profile.avatar.image_url} alt="" />}
+                                <span className="home-account-text">
+                                    <strong>{profile?.username || "Profile"}</strong>
+                                    {profile?.rank?.name && (
+                                        <small className="home-account-rank">
+                                            {profile.rank.imageUrl && (
+                                                <img className="home-account-rank-icon" src={profile.rank.imageUrl} alt="" />
+                                            )}
+                                            <span>{profile.rank.name}</span>
+                                        </small>
+                                    )}
+                                </span>
                             </button>
                         </header>
                         <div className="home-stage-content">

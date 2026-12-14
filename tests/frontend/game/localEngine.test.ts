@@ -143,7 +143,9 @@ describe("practice ability integration", () => {
         view.phase = "mainSecondPlayer";
         view.yourTurn = false;
         const event = view.opponent.hand.find((card) => card.cardId === "JJK-1-067")!;
-        const result = checked(playCard(view, event.instanceId));
+        const played = checked(playCard(view, event.instanceId));
+        expect(played.pending).toBeTruthy();
+        const result = checked(submitChoice(played.view, played.pending!, { targetInstanceIds: [] }));
         expect(result.pending).toBeNull();
         expect(
             result.view.engineState!.player2.sideline.some(

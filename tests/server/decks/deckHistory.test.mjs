@@ -15,7 +15,7 @@
 // - Hides history and rejects restoration by another account, even with known IDs.
 // - Retains saved versions and restored current contents across fresh service/account sessions.
 // - Retains current contents and usable history after exporting and reopening the actual database.
-// - Restores at full deck capacity without allocating a new slot or consuming another deck.
+// - Restores in a large collection without allocating a new slot or consuming another deck.
 // - Uses deterministic ID ordering for versions with the same archive timestamp.
 // - Lists only the requested deck's history even when the account owns several decks with versions.
 // - Does not copy source history when duplicating a deck and cascades history on deletion.
@@ -246,12 +246,12 @@ describe("deck history acceptance criteria: real persistence and authenticated A
     } finally { await reopened.close(); }
   }, 20000);
 
-  it("restores at full deck capacity without allocating a new slot or consuming another deck", async () => {
+  it("restores in a large collection without allocating a new slot or consuming another deck", async () => {
     const { saved, version } = await seeded();
-    for (let i = 1; i < 10; i++) await service.createDeck(ownerId, { name: `Deck ${i}` });
+    for (let i = 1; i < 15; i++) await service.createDeck(ownerId, { name: `Deck ${i}` });
     const restored = await service.restoreVersion(ownerId, saved.id, version.id, { confirm: true });
     expect(restored.slot).toBe(saved.slot);
-    expect(await service.listDecks(ownerId)).toHaveLength(10);
+    expect(await service.listDecks(ownerId)).toHaveLength(15);
     expect(await service.listVersions(ownerId, saved.id)).toHaveLength(2);
   });
 
@@ -289,7 +289,7 @@ describe("deck history acceptance criteria: real persistence and authenticated A
     const history = await service.listVersions(ownerId, saved.id);
     await pg.exec("BEGIN");
     try {
-      await pg.query("UPDATE decks SET name='Must roll back', slot=11 WHERE id=$1", [saved.id]);
+      await pg.query("UPDATE decks SET name='Must roll back', slot=0 WHERE id=$1", [saved.id]);
       throw new Error("Expected slot constraint to reject update");
     } catch (error) {
       expect(error.code).toBe("23514");

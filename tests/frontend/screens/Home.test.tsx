@@ -8,6 +8,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { apiFetch } from "../../../frontend/src/lib/api";
 import Home from "../../../frontend/src/screens/Home";
 import { DEFAULT_GAME_SETTINGS, SettingsContext } from "../../../frontend/src/lib/gameSettings";
 
@@ -40,7 +41,10 @@ function renderHome({ tutorialSeen, loaded = true }: { tutorialSeen: boolean; lo
   return { user: userEvent.setup(), updateSettings };
 }
 
-beforeEach(() => sessionStorage.setItem("deckism-splash-seen", "true"));
+beforeEach(() => {
+  sessionStorage.clear();
+  sessionStorage.setItem("deckism-splash-seen", "true");
+});
 
 describe("tutorial on Home", () => {
   it("offers the tutorial on first login and starts it", async () => {
@@ -84,5 +88,48 @@ describe("illustrated menu", () => {
     const { user } = renderHome({ tutorialSeen: true });
     await user.click(screen.getByRole("button", { name: new RegExp(`^${mode}$`, "i") }));
     expect(screen.getByText(`Quick queue ${mode}`)).toBeInTheDocument();
+  });
+
+  it("renders the equipped banner and rank icon on the home profile chip", async () => {
+    vi.mocked(apiFetch).mockImplementation(async (path: string) => ({
+      json: async () => {
+        if (path.startsWith("/profile")) {
+          return {
+            username: "PerfectCell",
+            avatar: { image_url: "https://cdn.test/avatar.png" },
+            banner: { image_url: "https://cdn.test/banner.png" },
+            rank: { name: "Obsidian", imageUrl: "https://cdn.test/obsidian.svg" },
+          };
+        }
+        return path === "/game-deck" ? { selectedDeckId: null } : {};
+      },
+    }) as Response);
+
+    renderHome({ tutorialSeen: true });
+    const chip = await screen.findByRole("button", { name: /PerfectCell/ });
+    expect(chip).toHaveClass("has-banner");
+    expect(chip.getAttribute("style")).toContain("https://cdn.test/banner.png");
+    expect(screen.getByText("Obsidian")).toBeInTheDocument();
+    const imgs = chip.querySelectorAll("img");
+    expect(imgs).toHaveLength(2);
+    expect(imgs[0]).toHaveAttribute("src", "https://cdn.test/avatar.png");
+    expect(imgs[1]).toHaveAttribute("src", "https://cdn.test/obsidian.svg");
+  });
+
+  it("renders cached profile immediately on reload before network refresh completes", () => {
+    sessionStorage.setItem("deckism-home-profile", JSON.stringify({
+      username: "CachedAce",
+      points_balance: 420,
+      avatar: { image_url: "https://cdn.test/cached-avatar.png" },
+      banner: { image_url: "https://cdn.test/cached-banner.png" },
+      rank: { name: "Diamond", imageUrl: "https://cdn.test/diamond.svg" },
+    }));
+    vi.mocked(apiFetch).mockImplementation(() => new Promise(() => {}));
+
+    renderHome({ tutorialSeen: true });
+    const chip = screen.getByRole("button", { name: /CachedAce/ });
+    expect(chip).toHaveClass("has-banner");
+    expect(screen.getByText("Diamond")).toBeInTheDocument();
+    expect(screen.getByLabelText("420 schmeckles")).toBeInTheDocument();
   });
 });

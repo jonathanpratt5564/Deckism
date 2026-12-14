@@ -2,7 +2,7 @@
 // - Each slider changes only its own channel.
 // - Mutes and unmutes one channel at a time.
 // - Turns confirmation prompts and automatic phase change on and off.
-// - Always keeps the concede confirmation on.
+// - Turns confirmation prompts (including concede) and automatic phase change on and off.
 
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -48,10 +48,18 @@ describe("sound and gameplay settings", () => {
     expect(updateSettings).toHaveBeenLastCalledWith({ autoPhase: true });
   });
 
-  it("always keeps the concede confirmation on", () => {
-    renderPanel();
+  it("allows turning the concede confirmation on and off", async () => {
+    const { user, updateSettings } = renderPanel();
     const concede = screen.getByRole("checkbox", { name: /Concede/ });
     expect(concede).toBeChecked();
-    expect(concede).toBeDisabled();
+    expect(concede).toBeEnabled();
+    await user.click(concede);
+    expect(updateSettings).toHaveBeenLastCalledWith({ confirmConcede: false });
+
+    const { user: offUser, updateSettings: offUpdate } = renderPanel({ confirmConcede: false });
+    const offConcede = screen.getAllByRole("checkbox", { name: /Concede/ }).at(-1)!;
+    expect(offConcede).not.toBeChecked();
+    await offUser.click(offConcede);
+    expect(offUpdate).toHaveBeenLastCalledWith({ confirmConcede: true });
   });
 });

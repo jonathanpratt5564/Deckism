@@ -4,8 +4,8 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-content: start;
   align-items: end;
-  gap: 1.25rem 1rem;
-  width: min(72rem, 100%);
+  gap: 1.1rem 1rem;
+  width: min(74rem, 100%);
   margin: 0 auto;
   padding: 4.5rem var(--page-pad) 4rem;
   color: var(--text-1);
@@ -53,10 +53,43 @@
   letter-spacing: var(--track-caps);
 }
 
-.store-gacha-button {
+.store-gacha-button,
+.store-nav-button {
   min-height: 2.5rem;
-  border-color: var(--red);
   font-size: var(--fs-sm);
+  letter-spacing: var(--track-caps);
+}
+.store-gacha-button {
+  border-color: var(--red);
+}
+
+.store-tabs {
+  margin-top: 0.15rem;
+}
+
+.store-controls {
+  align-items: flex-end;
+  margin: 0;
+}
+
+.store-search-field {
+  flex: 1 1 14rem;
+}
+.store-search-field input {
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg-1);
+  color: var(--text-1);
+  font: 400 var(--fs-sm) var(--font-body);
+}
+
+.store-reset-button {
+  min-height: 2.25rem;
+  padding: 0.4rem 0.85rem;
+  font-size: var(--fs-xs);
   letter-spacing: var(--track-caps);
 }
 
@@ -72,6 +105,17 @@
   grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
   gap: 0.75rem;
   list-style: none;
+}
+
+.store-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 2rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-1);
 }
 
 /* Each item carries its rarity as the top edge of the frame. */
@@ -106,6 +150,7 @@
 .store-item.is-unavailable .store-item-art { filter: grayscale(1); opacity: 0.55; }
 
 .store-item-art {
+  position: relative;
   display: grid;
   width: 100%;
   height: 8rem;
@@ -146,17 +191,32 @@
   background: var(--bg-1);
   color: var(--text-2);
   font-size: var(--fs-sm);
+  box-shadow: inset 0 3px 0 var(--rarity, var(--border));
 }
 .store-preview h2 { color: var(--text-1); font: 600 var(--fs-xl)/1.15 var(--font-display); }
+.store-preview-art {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--r);
+  background: var(--bg-2);
+}
 .store-preview img,
-.store-preview-fallback { width: 100%; max-height: 20rem; border-radius: var(--r); object-fit: contain; background: var(--bg-2); }
+.store-preview-fallback { width: 100%; max-height: 20rem; display: block; object-fit: contain; background: var(--bg-2); }
 .store-preview-fallback { display: grid; min-height: 12rem; place-items: center; color: var(--text-2); font-size: 4rem; }
+.store-preview-price { color: var(--gold); font: 600 var(--fs-md) var(--font-display); }
 .store-buy-button { width: 100%; min-height: 2.75rem; font-size: var(--fs-md); font-weight: 600; letter-spacing: var(--track-caps); }
 .store-error { color: var(--red-text); }
+.store-feedback { color: var(--win); font-size: var(--fs-sm); }
+
+.store-catalog {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
 
 @media (max-width: 760px) {
   .store-screen { grid-template-columns: 1fr; }
   .store-topbar { justify-content: flex-start; }
   .store-layout { grid-template-columns: 1fr; }
-  .store-preview { position: static; }
 }
