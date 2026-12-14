@@ -302,4 +302,31 @@ describe("Kagurabachi",()=>{
         expect(chihiro.stackedInstances ?? []).toHaveLength(0);
         expect(g.player2.deck).toContain(topDeck);
     });
+
+    it("mills an Iai event with Chihiro (KGR-1-015) and casts it for free after discarding 2", () => {
+        const g = game(), chihiro = k(15), iaiEvent = k(39), d1 = k(4), d2 = k(5), opp = card("opp", [], { type: "Character", baseBp: 1500 });
+        put(g.player1.frontLine, chihiro);
+        put(g.player2.frontLine, opp);
+        put(g.player1.hand, d1, d2);
+        put(g.player1.deck, iaiEvent);
+        resolveCardEffects(g, "player1", chihiro, "whenAttacking");
+        choose(g, "yes");
+        choose(g, "yes");
+        pick(g, d1, d2);
+        pick(g, opp);
+        expect(g.player1.sideline).toEqual(expect.arrayContaining([d1, d2, iaiEvent]));
+        expect(g.player2.sideline).toContain(opp);
+    });
+
+    it("reveals a Tou card under Kyora (KGR-1-001) and plays it active onto frontLine", () => {
+        const g = game(), kyora = k(1), tou = k(22);
+        put(g.player1.frontLine, kyora);
+        put(g.player1.ap, card("ap", [], { type: "AP" }));
+        store(kyora, tou);
+        main(g, kyora, 1);
+        pick(g, tou);
+        choose(g, "frontLine");
+        expect(g.player1.frontLine).toContain(tou);
+        expect(tou.active).toBe(true);
+    });
 });

@@ -3643,8 +3643,8 @@ export function executeStep(
             const host = hosts.find(c => c.stackedInstances?.includes(card))!;
             const choices = [{id:"hand",label:"Take into hand and ready Kyora"}];
             if (card.card.traits?.includes("Tou")) {
-                if (canPlaceOnFrontLine(player,card)) choices.push({id:"frontLine",label:"Play active on front line"});
-                if (player.energyLine.length < 4) choices.push({id:"energyLine",label:"Play active on energy line"});
+                if (canPlaceOnFrontLine(player,card) && !card.card.cannotPlayToFrontLine) choices.push({id:"frontLine",label:"Play active on front line"});
+                if (player.energyLine.length < 4 && !card.card.cannotPlayToEnergyLine) choices.push({id:"energyLine",label:"Play active on energy line"});
             }
             if (!choice) return result(execution,{status:"requiresChoice",message:"Reveal " + card.card.name, publicReveal:true,
                 revealedCards:[{instanceId:card.instanceId,cardId:card.card.id}],choices,choiceController:context.controllerId});
@@ -3656,6 +3656,7 @@ export function executeStep(
                 card.playedTurn = context.game.turn;
                 card.playedFromAbilityTurn = context.game.turn;
                 card.playedFromAbilitySourceType = "Character";
+                notifyCardPlayed(card, context.controllerId, context.game);
                 queueTriggeredAbilities(context.game,context.controllerId,card,"onPlay");
             } else {
                 takeUnder(host,card,player.hand);

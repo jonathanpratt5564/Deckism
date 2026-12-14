@@ -112,7 +112,6 @@ it("shows the whole looked-at group but only enables eligible picks", async () =
     expect(screen.getByRole("img", { name: "Shoko Ieiri" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Select Shoko/ })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: /Select Sukuna's Finger/ }));
-    await user.click(screen.getByRole("button", { name: "Confirm selection" }));
     expect(submit).toHaveBeenCalledWith({ targetInstanceIds: ["finger"] });
 });
 it("shows a Continue action for a search with no legal picks", async () => {
@@ -149,7 +148,7 @@ it("uses board-controlled selections when submitting a target choice", async () 
             onSubmit={submit}
         />,
     );
-    await user.click(screen.getByRole("button", { name: "Confirm selection" }));
+    await user.click(screen.getByRole("button", { name: /Select target/ }));
     expect(submit).toHaveBeenCalledWith({ targetInstanceIds: ["target"] });
 });
 
