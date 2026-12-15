@@ -1,23 +1,37 @@
 import { execSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
-const MIN_COMMIT_COUNT = 5
+const COMMIT_COUNT_CUTOFF = '2026-12-08T23:59:59-05:00'
+
+function readStoredCommitCount() {
+  try {
+    const versionFile = fileURLToPath(new URL('./version.json', import.meta.url))
+    const parsed = JSON.parse(readFileSync(versionFile, 'utf8'))
+    if (Number.isInteger(parsed?.commitsAfterDec8) && parsed.commitsAfterDec8 >= 0) {
+      return parsed.commitsAfterDec8
+    }
+  } catch {
+    // Fall back to git count if version.json is missing or invalid.
+  }
+  return 0
+}
 
 function computeAppVersion() {
-  let count = 0
+  let count = readStoredCommitCount()
   try {
     const parsed = Number(
-      execSync('git rev-list --count --after="2026-12-08T23:59:59" HEAD', {
+      execSync(`git rev-list --count --after="${COMMIT_COUNT_CUTOFF}" HEAD`, {
         encoding: 'utf8',
       }).trim(),
     )
-    if (Number.isFinite(parsed) && parsed > 0) count = parsed
+    if (Number.isInteger(parsed) && parsed > count) count = parsed
   } catch {
-    // Fall back when .git metadata is unavailable.
+    // Fall back to frontend/version.json when .git metadata is unavailable.
   }
-  return `v0.1.0${String(Math.max(count, MIN_COMMIT_COUNT)).padStart(4, '0')}`
+  return `v0.1.0${String(count).padStart(4, '0')}`
 }
 
 export default defineConfig({

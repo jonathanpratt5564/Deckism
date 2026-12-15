@@ -1,0 +1,2 @@
+#!/bin/sh
+node scripts/update-version.mjs && git add frontend/version.json
