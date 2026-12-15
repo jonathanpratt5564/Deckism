@@ -89,9 +89,34 @@ function project(view: MatchView, game: GameState): MatchView {
         };
     }
 
+    const combat = game.effects?.combat;
+    let activeAttack: MatchView["activeAttack"];
+    if (combat) {
+        const attackerState = game[combat.controllerId];
+        const defenderState = game[combat.defenderId];
+        const attacker = [...attackerState.frontLine, ...attackerState.energyLine].find(
+            (card) => card.instanceId === combat.attackerId,
+        );
+        if (attacker) {
+            const snipeTarget = combat.snipeTargetId
+                ? defenderState.frontLine.find((card) => card.instanceId === combat.snipeTargetId)
+                : undefined;
+            activeAttack = {
+                side: combat.controllerId === "player1" ? "you" : "opponent",
+                instanceId: attacker.instanceId,
+                cardId: attacker.card.id,
+                bp: attacker.bp,
+                baseBp: attacker.card.baseBp ?? attacker.bp,
+                keywords: attacker.effectiveKeywords,
+                ...(snipeTarget?.card?.name && { snipeTargetName: snipeTarget.card.name }),
+            };
+        }
+    }
+
     return {
         ...view,
         activeEffect,
+        activeAttack,
         engineState: game,
         sidelines: game.player1.sideline.length,
         discards: game.player1.removal.length,

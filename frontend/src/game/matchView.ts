@@ -39,6 +39,7 @@ export interface MatchView {
     actor: "you" | "opponent";
     message: string;
   };
+  activeAttack?: import("../../../shared/src/match").ActiveAttackView;
   engineState?: import("../../../shared/src/gameTypes").GameState;
   turn: number;
   phase: string;

@@ -83,6 +83,21 @@
   padding: 0.25rem 0.6rem;
 }
 
+.match .badge.badge-btn {
+  cursor: pointer;
+}
+
+.match .badge.badge-btn:hover {
+  color: var(--m-text);
+  border-color: var(--m-text-dim);
+}
+
+.match .badge.badge-btn.actionable {
+  color: #ffd6dc;
+  border-color: #ff2640;
+  box-shadow: 0 0 12px rgba(255, 31, 58, 0.85);
+}
+
 .match .phasebar {
   display: flex;
   flex-wrap: wrap;
@@ -241,10 +256,193 @@
 }
 
 .match .band {
+  position: relative;
   display: grid;
   grid-template-columns: 190px 1fr 80px;
   gap: 1rem;
   align-items: center;
+}
+
+.match .attack-cutin {
+  --cutin-accent: #ff2640;
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 186px;
+  z-index: 6;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 2px solid var(--cutin-accent);
+  border-radius: 6px;
+  clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  background: linear-gradient(155deg, rgba(46, 12, 22, 0.96), rgba(14, 11, 18, 0.96) 58%);
+  box-shadow:
+    0 0 0 1px rgba(255, 130, 145, 0.45),
+    0 0 22px rgba(255, 38, 64, 0.65),
+    0 10px 28px rgba(0, 0, 0, 0.72);
+  animation: attack-cutin-in 180ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+.match .attack-cutin.mine {
+  --cutin-accent: #ff3b52;
+}
+
+.match .attack-cutin.opp {
+  --cutin-accent: #ff2640;
+}
+
+.match .attack-cutin-art {
+  position: relative;
+  height: 112px;
+  overflow: hidden;
+  border-bottom: 2px solid var(--cutin-accent);
+}
+
+.match .attack-cutin-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255, 38, 64, 0.14) 0%, transparent 45%, rgba(16, 10, 18, 0.92) 100%);
+}
+
+.match .attack-cutin-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+  transform: scale(1.06);
+}
+
+.match .attack-cutin-body {
+  padding: 0.45rem 0.7rem 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.match .attack-cutin-eyebrow {
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ff8e9b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.match .attack-cutin-name {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--m-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.match .attack-cutin-bp-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  margin-top: 0.08rem;
+}
+
+.match .attack-cutin-bp {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  text-shadow: 0 0 14px rgba(255, 59, 82, 0.55);
+}
+
+.match .attack-cutin-bp.up {
+  color: #66ffaa;
+  text-shadow: 0 0 14px rgba(102, 255, 170, 0.6);
+}
+
+.match .attack-cutin-bp.down {
+  color: #ff6678;
+  text-shadow: 0 0 14px rgba(255, 59, 82, 0.75);
+}
+
+.match .attack-cutin-unit {
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--m-text-dim);
+}
+
+.match .attack-cutin-delta-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.68rem;
+}
+
+.match .attack-cutin-delta {
+  font-family: var(--font-display);
+  font-weight: 700;
+  padding: 0.08rem 0.35rem;
+  border-radius: 3px;
+}
+
+.match .attack-cutin-delta.up {
+  color: #0b2416;
+  background: #66ffaa;
+}
+
+.match .attack-cutin-delta.down {
+  color: #2b070c;
+  background: #ff6678;
+}
+
+.match .attack-cutin-base {
+  color: var(--m-text-dim);
+}
+
+.match .attack-cutin-mods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.2rem;
+}
+
+.match .attack-cutin-chip {
+  font-family: var(--font-display);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 0.1rem 0.35rem;
+  border-radius: 3px;
+  color: #ffe8ec;
+  background: rgba(255, 38, 64, 0.28);
+  border: 1px solid rgba(255, 92, 112, 0.7);
+}
+
+@keyframes attack-cutin-in {
+  from {
+    opacity: 0;
+    transform: translate(28px, -50%) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, -50%) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .match .attack-cutin {
+    animation: none;
+  }
 }
 
 .match .pinfo {
@@ -786,9 +984,78 @@
 .match .mslot.actionable,
 .match .mslot.armed,
 .match .hcard.actionable {
-  outline: 2px solid #ff3b52;
+  position: relative;
+  z-index: 4;
+  border-color: #ff2640;
+  outline: 3px solid #ff1f3a;
   outline-offset: 2px;
-  box-shadow: 0 0 12px rgba(255, 59, 82, 0.75);
+  box-shadow:
+    0 0 0 2px rgba(255, 130, 145, 0.92),
+    0 0 14px 3px rgba(255, 31, 58, 0.95),
+    0 0 30px 8px rgba(255, 0, 40, 0.78),
+    0 0 54px 14px rgba(185, 0, 30, 0.5),
+    inset 0 0 18px rgba(255, 35, 65, 0.65);
+  animation: armed-red-glow 1.15s ease-in-out infinite;
+}
+
+.match .mslot.armed.rested {
+  opacity: 0.92;
+}
+
+.match .mslot.actionable::before,
+.match .mslot.armed::before,
+.match .hcard.actionable::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  box-shadow: inset 0 0 18px 2px rgba(255, 24, 52, 0.78);
+  animation: armed-red-inner 1.15s ease-in-out infinite;
+}
+
+@keyframes armed-red-glow {
+  0%, 100% {
+    outline-color: #ff1f3a;
+    box-shadow:
+      0 0 0 2px rgba(255, 120, 136, 0.85),
+      0 0 14px 3px rgba(255, 31, 58, 0.9),
+      0 0 28px 7px rgba(255, 0, 40, 0.7),
+      0 0 48px 12px rgba(185, 0, 30, 0.45),
+      inset 0 0 16px rgba(255, 35, 65, 0.6);
+    filter: saturate(1.08) brightness(1.03);
+  }
+  50% {
+    outline-color: #ff6b7c;
+    box-shadow:
+      0 0 0 2px rgba(255, 200, 208, 0.98),
+      0 0 20px 6px rgba(255, 38, 64, 1),
+      0 0 42px 13px rgba(255, 0, 40, 0.92),
+      0 0 72px 20px rgba(210, 0, 32, 0.68),
+      inset 0 0 26px rgba(255, 50, 78, 0.85);
+    filter: saturate(1.18) brightness(1.1);
+  }
+}
+
+@keyframes armed-red-inner {
+  0%, 100% {
+    box-shadow: inset 0 0 14px 1px rgba(255, 24, 52, 0.65);
+  }
+  50% {
+    box-shadow: inset 0 0 26px 4px rgba(255, 45, 70, 0.95);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .match .mslot.actionable,
+  .match .mslot.armed,
+  .match .hcard.actionable,
+  .match .mslot.actionable::before,
+  .match .mslot.armed::before,
+  .match .hcard.actionable::before {
+    animation: none;
+  }
 }
 
 .match .panel.card-action-preview {

@@ -367,6 +367,26 @@ describe("viewing sideline and removal", () => {
     const rivalDialog = screen.getByRole("dialog", { name: "Rival removal" });
     expect(within(rivalDialog).getByText("No cards in the removal.")).toBeInTheDocument();
   });
+
+  it("opens sideline and removal modals when clicking the top-right Sideline and Removal badges", async () => {
+    const board = view("mainFirstPlayer");
+    board.you.sideline = [{ instanceId: "side-1", cardId: "SLG-1-030" }];
+    board.you.sidelineCount = 1;
+    board.you.removal = [{ instanceId: "rem-1", cardId: "JJK-1-038" }];
+    board.you.removalCount = 1;
+    const { user } = renderBoard("mainFirstPlayer", allOff, noActions, board);
+
+    await user.click(screen.getByRole("button", { name: "Sideline 1" }));
+    const sidelineDialog = screen.getByRole("dialog", { name: "You sideline" });
+    expect(within(sidelineDialog).getByText("You Sideline (1)")).toBeInTheDocument();
+    expect(within(sidelineDialog).getByText("Shadow Soldiers")).toBeInTheDocument();
+    await user.click(within(sidelineDialog).getByRole("button", { name: "Close" }));
+
+    await user.click(screen.getByRole("button", { name: "Removal 1" }));
+    const removalDialog = screen.getByRole("dialog", { name: "You removal" });
+    expect(within(removalDialog).getByText("You Removal (1)")).toBeInTheDocument();
+    expect(within(removalDialog).getByText("Yuji Itadori")).toBeInTheDocument();
+  });
 });
 
 describe("effect prompts and center banner", () => {
@@ -567,5 +587,34 @@ describe("effect prompts and center banner", () => {
     expect(
       screen.getByText("Granted: When Attacking ready (Once Per Turn)"),
     ).toBeInTheDocument();
+  });
+
+  it("shows an attacker cut-in in the attacker's band with enlarged BP and modifiers", () => {
+    const board = view("attackFirstPlayer");
+    board.activeAttack = {
+      side: "opponent",
+      instanceId: "opp-atk",
+      cardId: "KGR-1-060",
+      bp: 6000,
+      baseBp: 4000,
+      keywords: { impact: 1, doubleAttack: true },
+      snipeTargetName: "Yuji Itadori",
+    };
+    renderBoard("attackFirstPlayer", allOff, noActions, board);
+
+    const oppBoard = screen.getByRole("group", { name: "Rival board" });
+    const cutin = within(oppBoard).getByRole("status", { name: "Attacking card cut-in" });
+    expect(within(cutin).getByText("SNIPE → Yuji Itadori")).toBeInTheDocument();
+    expect(within(cutin).getByText("Chihiro Rokuhira")).toBeInTheDocument();
+    expect(within(cutin).getByText("6000")).toBeInTheDocument();
+    expect(within(cutin).getByText("+2000")).toBeInTheDocument();
+    expect(within(cutin).getByText("Base 4000")).toBeInTheDocument();
+    expect(within(cutin).getByText("Impact 1")).toBeInTheDocument();
+    expect(within(cutin).getByText("Double Attack")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("group", { name: "You board" })).queryByRole("status", {
+        name: "Attacking card cut-in",
+      }),
+    ).not.toBeInTheDocument();
   });
 });

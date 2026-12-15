@@ -98,6 +98,7 @@ export interface MatchGameView {
     actor: "you" | "opponent";
     message: string;
   };
+  activeAttack?: ActiveAttackView;
   pendingEffect?: import("./effectTypes").EffectResolution;
   availableAbilities?: {
     instanceId: string;
@@ -142,6 +143,18 @@ export interface MatchGameView {
     removal?: { instanceId: string; cardId: string }[];
     removalCount: number;
   };
+}
+
+export interface ActiveAttackView {
+  side: "you" | "opponent";
+  instanceId: string;
+  cardId: string;
+  bp: number;
+  baseBp: number;
+  keywords?: Partial<
+    Record<import("./abilityTypes").KeywordName, number | boolean>
+  >;
+  snipeTargetName?: string;
 }
 
 export interface MatchCardView {

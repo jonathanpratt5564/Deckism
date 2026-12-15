@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cardsById } from "../../../shared/src/cards/index";
 import { cardImageUrl } from "../lib/api";
-import type { LegalGameActions, MatchAction } from "../../../shared/src/match";
+import type { ActiveAttackView, LegalGameActions, MatchAction } from "../../../shared/src/match";
 import type { LifeReveal } from "../../../shared/src/effectTypes";
 import type {
   MatchView,
@@ -301,6 +301,59 @@ function Profile({
   );
 }
 
+function AttackCutIn({
+  attack,
+  mine,
+}: {
+  attack: ActiveAttackView;
+  mine: boolean;
+}) {
+  const card = cardsById[attack.cardId];
+  const name = card?.name ?? attack.cardId;
+  const delta = attack.bp - attack.baseBp;
+  const bpClass = delta > 0 ? " up" : delta < 0 ? " down" : "";
+  const modifiers = keywordLabels(attack.keywords);
+  return (
+    <aside
+      key={`${attack.instanceId}-${attack.bp}`}
+      className={`attack-cutin${mine ? " mine" : " opp"}`}
+      role="status"
+      aria-label="Attacking card cut-in"
+    >
+      <div className="attack-cutin-art">
+        <CardArt cardId={attack.cardId} className="attack-cutin-img" />
+      </div>
+      <div className="attack-cutin-body">
+        <div className="attack-cutin-eyebrow">
+          {attack.snipeTargetName ? `SNIPE → ${attack.snipeTargetName}` : "ATTACKING"}
+        </div>
+        <div className="attack-cutin-name">{name}</div>
+        <div className="attack-cutin-bp-row">
+          <span className={`attack-cutin-bp${bpClass}`}>{attack.bp}</span>
+          <span className="attack-cutin-unit">BP</span>
+        </div>
+        {delta !== 0 && (
+          <div className="attack-cutin-delta-row">
+            <span className={`attack-cutin-delta${bpClass}`}>
+              {delta > 0 ? `+${delta}` : delta}
+            </span>
+            <span className="attack-cutin-base">Base {attack.baseBp}</span>
+          </div>
+        )}
+        {modifiers.length > 0 && (
+          <div className="attack-cutin-mods">
+            {modifiers.map((label) => (
+              <span key={label} className="attack-cutin-chip">
+                {label}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}
+
 function Band({
   side,
   mine,
@@ -308,6 +361,7 @@ function Band({
   look,
   hl,
   sidelineActionable,
+  activeAttack,
   onCard,
   onHover,
   onDrop,
@@ -320,6 +374,7 @@ function Band({
   look?: PlayerLook;
   hl: Highlights;
   sidelineActionable?: boolean;
+  activeAttack?: ActiveAttackView;
   onCard: (slot: SlotView) => void;
   onHover: Hover;
   onDrop: (line: Line) => void;
@@ -395,6 +450,8 @@ function Band({
       >
         <div className="big">{side.deckCount}</div>DECK
       </div>
+
+      {activeAttack && <AttackCutIn attack={activeAttack} mine={mine} />}
     </div>
   );
 }
@@ -624,6 +681,13 @@ export function MatchBoard({
   const selectedMover = legal.moves.includes(selected ?? "");
   const fullDestination = selectedMover && activeSide[moveDestination].length >= 4;
   const ordinaryActions = canAct && !waitingForEffect && !prompt && !completed;
+  const ownSidelineCount = view.you.sidelineCount ?? view.sidelines;
+  const ownRemovalCount = view.you.removalCount ?? view.discards;
+  const ownSidelineActionable =
+    ordinaryActions &&
+    legal.abilities.some((ability) =>
+      view.you.sideline?.some((card) => card.instanceId === ability.instanceId),
+    );
   const attack = ordinaryActions ? legal.attacks.find((action) => action.instanceId === selected) : undefined;
   const sourceAbilities = ordinaryActions ? legal.abilities.filter((ability) => ability.instanceId === selected) : [];
   const reviewedTarget = attack?.snipeTargetIds.find((id) => id === snipeTarget);
@@ -904,8 +968,20 @@ export function MatchBoard({
           >
             How to play
           </button>
-          <span className="badge">Sidelines {view.sidelines}</span>
-          <span className="badge">Discards {view.discards}</span>
+          <button
+            type="button"
+            className={`badge badge-btn${ownSidelineActionable ? " actionable" : ""}`}
+            onClick={() => setPileView({ side: "you", zone: "sideline" })}
+          >
+            Sideline {ownSidelineCount}
+          </button>
+          <button
+            type="button"
+            className="badge badge-btn"
+            onClick={() => setPileView({ side: "you", zone: "removal" })}
+          >
+            Removal {ownRemovalCount}
+          </button>
           {status && (
             <span className="badge" role="status">
               {status}
@@ -951,6 +1027,7 @@ export function MatchBoard({
               canControl={controlOpponent}
               look={looks?.opponent}
               hl={hl}
+              activeAttack={view.activeAttack?.side === "opponent" ? view.activeAttack : undefined}
               onCard={clickBoard}
               onHover={setHovered}
               onDrop={drop}
@@ -986,7 +1063,8 @@ export function MatchBoard({
               canControl={!controlOpponent}
               look={looks?.you}
               hl={hl}
-              sidelineActionable={ordinaryActions && legal.abilities.some((ability) => view.you.sideline?.some((card) => card.instanceId === ability.instanceId))}
+              sidelineActionable={ownSidelineActionable}
+              activeAttack={view.activeAttack?.side === "you" ? view.activeAttack : undefined}
               onCard={clickBoard}
               onHover={setHovered}
               onDrop={drop}

@@ -437,6 +437,36 @@ export class MatchService {
       };
     }
 
+    const combat = match.gameState.effects?.combat;
+    let activeAttack;
+    if (combat) {
+      const attackerState = match.gameState[combat.controllerId];
+      const defenderState = match.gameState[combat.defenderId];
+      const attacker = [
+        ...(attackerState?.frontLine ?? []),
+        ...(attackerState?.energyLine ?? []),
+      ].find((card) => card.instanceId === combat.attackerId);
+      if (attacker) {
+        const snipeTarget = combat.snipeTargetId
+          ? (defenderState?.frontLine ?? []).find(
+              (card) => card.instanceId === combat.snipeTargetId,
+            )
+          : undefined;
+        activeAttack = {
+          side:
+            combat.controllerId === player.enginePlayerId ? "you" : "opponent",
+          instanceId: attacker.instanceId,
+          cardId: attacker.card.id,
+          bp: attacker.bp,
+          baseBp: attacker.card.baseBp ?? attacker.bp,
+          keywords: attacker.effectiveKeywords,
+          ...(snipeTarget?.card?.name && {
+            snipeTargetName: snipeTarget.card.name,
+          }),
+        };
+      }
+    }
+
     return {
       // Only explicit public reveals cross seats. Never include private choice IDs.
       ...(match.gameState.effects?.pending?.publicReveal && {
@@ -450,6 +480,7 @@ export class MatchService {
           ? structuredClone(match.gameState.effects.pending)
           : undefined,
       activeEffect,
+      activeAttack,
       waitingForEffect: !!match.gameState.effects?.pending,
       legalActions:
         match.status === "completed"
