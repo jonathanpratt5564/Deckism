@@ -213,7 +213,8 @@ export type Step =
     | { do: "grantAbility"; ability: Ability; target?: TargetRef }
     | { do: "discountNonGojo" }
     | { do: "pairedRemoval"; targetKey: string }
-    | { do: "clearSlot"; line: "frontLine" | "energyLine"; side?: Side }
+    | { do: "clearSlot"; line: "frontLine" | "energyLine"; side?: Side; enteringId?: string }
+    | { do: "playClearedHandCard"; line: "frontLine" | "energyLine" }
     | { do: "targetPayment"; n: number }
     | { do: "copyMain"; ability: Ability }
     | { do: "lockHand" | "discountNextKen" }

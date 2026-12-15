@@ -639,4 +639,57 @@ describe("effect prompts and center banner", () => {
     expect(within(banner).getByText("Frozen")).toBeInTheDocument();
     expect(banner.querySelector("svg")).not.toBeNull();
   });
+
+  it("offers Play to front/energy line buttons when lines are full", async () => {
+    const board = view("mainFirstPlayer");
+    board.you.frontLine = ["f1", "f2", "f3", "f4"].map((id) => ({
+      instanceId: id,
+      cardId: "JJK-1-038",
+      bp: 3000,
+      gen: 1,
+      active: true,
+    }));
+    board.you.energyLine = ["e1", "e2", "e3", "e4"].map((id) => ({
+      instanceId: id,
+      cardId: "JJK-1-036",
+      bp: 1000,
+      gen: 1,
+      active: true,
+    }));
+    board.you.hand = [
+      { instanceId: "h-new", cardId: "JJK-1-038", bp: 3000, gen: 1, active: true },
+    ];
+    const { user, onAction } = renderBoard(
+      "mainFirstPlayer",
+      allOff,
+      {
+        ...noActions,
+        plays: [
+          {
+            instanceId: "h-new",
+            lines: ["frontLine", "energyLine"],
+            raidTargetIds: [],
+            event: false,
+          },
+        ],
+      },
+      board,
+    );
+
+    await user.click(screen.getByRole("button", { name: /Select Yuji Itadori.*from You hand/i }));
+    await user.click(screen.getByRole("button", { name: "Play to front line" }));
+    expect(onAction).toHaveBeenCalledWith({
+      type: "playCard",
+      instanceId: "h-new",
+      line: "frontLine",
+    });
+
+    await user.click(screen.getByRole("button", { name: /Select Yuji Itadori.*from You hand/i }));
+    await user.click(screen.getByRole("button", { name: "Play to energy line" }));
+    expect(onAction).toHaveBeenCalledWith({
+      type: "playCard",
+      instanceId: "h-new",
+      line: "energyLine",
+    });
+  });
 });

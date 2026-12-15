@@ -11,7 +11,7 @@ import {
   evaluateCondition,
   runtime,
 } from "./effectResolver";
-import { canPlaceOnFrontLine, canMoveInPhase } from "./boardRules";
+import { canPlaceOnFrontLine, canMoveInPhase, frontLineCapacity } from "./boardRules";
 import type { GameState } from "../../shared/src/gameTypes.js";
 import type { MatchAction } from "../../shared/src/match.js";
 import {
@@ -512,10 +512,16 @@ export function processGameAction(
             : target?.location;
     if (!destination)
       return { ok: false, gameState, error: "Choose a line.", events: [] };
-    if (!target && destination === player.frontLine && !canPlaceOnFrontLine(player, card))
-      return { ok: false, gameState, error: "Your front line is full.", events: [] };
-    if (!target && destination === player.energyLine && destination.length >= 4)
-      return { ok: false, gameState, error: "That line is full.", events: [] };
+    if (!target && destination === player.frontLine && frontLineCapacity(player, card) <= 0)
+      return { ok: false, gameState, error: "Your front line cannot hold any characters.", events: [] };
+    if (
+      !target &&
+      destination === player.frontLine &&
+      card.card.minSidelineForFrontLine !== undefined &&
+      !card.baseAbilitiesLostUntil &&
+      player.sideline.length < card.card.minSidelineForFrontLine
+    )
+      return { ok: false, gameState, error: "Your sideline does not meet this card's front line requirement.", events: [] };
     const activeAp = player.ap.filter(
       (entry) => entry.faceUp && entry.active,
     ).length;
@@ -549,7 +555,37 @@ export function processGameAction(
         delete gameState.effects.nextKenDiscount[playerId];
       if (card.card.faceDownTargetDiscount) card.requiresFaceDownTarget = availableEnergy < card.energyRequired;
       if (target) raid(gameState, playerId, card, target);
-      else
+      else if (
+        card.card.type !== "Event" &&
+        (selectedLine === "frontLine"
+          ? !canPlaceOnFrontLine(player, card)
+          : selectedLine === "energyLine"
+            ? player.energyLine.length >= 4
+            : false) &&
+        selectedLine
+      ) {
+        runtime(gameState).queue.push({
+          sourceInstanceId: card.instanceId,
+          controllerId: playerId,
+          abilityIndex: -1,
+          ability: {},
+          steps: [
+            { do: "clearSlot", line: selectedLine, enteringId: card.instanceId },
+            { do: "playClearedHandCard", line: selectedLine },
+          ],
+          selected: [],
+          saved: {},
+          did: false,
+        });
+        resolveAbilityQueue(gameState);
+        return {
+          ok: true,
+          gameState,
+          events: [
+            `Choose a card on your ${selectedLine === "frontLine" ? "front line" : "energy line"} to move to removal for ${card.card.name}.`,
+          ],
+        };
+      } else
         play(card, player.hand, destination, false, {
           game: gameState,
           controllerId: playerId,

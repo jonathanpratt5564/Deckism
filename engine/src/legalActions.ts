@@ -7,7 +7,7 @@ import {
   canDeclareSnipe, evaluateCondition,
   refreshContinuousEffects,
 } from "./effectResolver";
-import { canPlaceOnFrontLine, canMoveInPhase } from "./boardRules";
+import { canMoveInPhase, frontLineCapacity } from "./boardRules";
 
 export function getLegalGameActions(
   game: GameState,
@@ -57,11 +57,19 @@ export function getLegalGameActions(
       )
         continue;
       const lines: ("frontLine" | "energyLine")[] = [];
-      if (source.card.type === "Character" && canPlaceOnFrontLine(player, source) && !source.card.cannotPlayToFrontLine)
+      if (
+        source.card.type === "Character" &&
+        !source.card.cannotPlayToFrontLine &&
+        !(
+          source.card.minSidelineForFrontLine !== undefined &&
+          !source.baseAbilitiesLostUntil &&
+          player.sideline.length < source.card.minSidelineForFrontLine
+        ) &&
+        frontLineCapacity(player, source) > 0
+      )
         lines.push("frontLine");
       if (
         (source.card.type === "Character" || source.card.type === "Field") &&
-        player.energyLine.length < 4 &&
         !source.card.cannotPlayToEnergyLine
       )
         lines.push("energyLine");

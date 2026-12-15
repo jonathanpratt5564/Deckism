@@ -23,7 +23,7 @@ import type {
     PlayerId,
 } from "../../shared/src/effectTypes";
 import { SHARED_TRIGGERS } from "../../shared/src/triggers";
-import { move, state, gameOver } from "./gameActions";
+import { move, play, state, gameOver } from "./gameActions";
 import { canPlaceOnFrontLine, canChangeLine, canSwapLines, canMoveInPhase } from "./boardRules";
 export type { EffectChoice, EffectResolution, PlayerId } from "../../shared/src/effectTypes";
 
@@ -2823,10 +2823,22 @@ export function executeStep(
         case "clearSlot": {
             const id = sideId(step.side ?? "self", context), slotOwner = context.game[id];
             const cards = slotOwner[step.line];
-            if (step.line === "frontLine" ? canPlaceOnFrontLine(slotOwner) : cards.length < 4) break;
+            const entering = step.enteringId ? findInstance(context.game, step.enteringId) : undefined;
+            if (step.line === "frontLine" ? canPlaceOnFrontLine(slotOwner, entering) : cards.length < 4) break;
             const chosen = selectCards(cards, 1, 1, "Choose a card to move to removal to clear a slot", id, context, choice);
             if (!Array.isArray(chosen)) return chosen;
             moveWithEffects(chosen[0], slotOwner.removal, "top", context);
+            break;
+        }
+        case "playClearedHandCard": {
+            const card = context.source;
+            if (!player.hand.includes(card)) break;
+            if (step.line === "frontLine" ? !canPlaceOnFrontLine(player, card) : player.energyLine.length >= 4) break;
+            play(card, player.hand, player[step.line], false, {
+                game: context.game,
+                controllerId: context.controllerId,
+                deferOnPlayQueue: true,
+            });
             break;
         }
         case "targetPayment": {

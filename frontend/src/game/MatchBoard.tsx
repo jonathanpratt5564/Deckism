@@ -688,6 +688,25 @@ export function MatchBoard({
   const moveDestination = activeSide.frontLine.some(card => card.instanceId === selected) ? "energyLine" : "frontLine";
   const selectedMover = legal.moves.includes(selected ?? "");
   const fullDestination = selectedMover && activeSide[moveDestination].length >= 4;
+  const frontCap = Math.max(
+    0,
+    4 -
+      activeSide.frontLine.reduce(
+        (sum, slot) => sum + (cardsById[slot.cardId]?.frontLineCapacityReduction ?? 0),
+        0,
+      ) -
+      (selectedHand && !activeSide.frontLine.some((slot) => slot.instanceId === selectedHand.instanceId)
+        ? cardsById[selectedHand.cardId]?.frontLineCapacityReduction ?? 0
+        : 0),
+  );
+  const playFullLines =
+    play && !play.event
+      ? play.lines.filter((line) =>
+          line === "frontLine"
+            ? activeSide.frontLine.length >= frontCap
+            : activeSide.energyLine.length >= 4,
+        )
+      : [];
   const ordinaryActions = canAct && !waitingForEffect && !prompt && !completed;
   const ownSidelineCount = view.you.sidelineCount ?? view.sidelines;
   const ownRemovalCount = view.you.removalCount ?? view.discards;
@@ -1137,6 +1156,11 @@ export function MatchBoard({
               Move to {moveDestination === "energyLine" ? "energy" : "front"} line
             </button>
           )}
+          {ordinaryActions && playFullLines.map((line) => (
+            <button key={line} className="mbtn primary" onClick={() => drop(line)}>
+              Play to {line === "energyLine" ? "energy" : "front"} line
+            </button>
+          ))}
           {shownPrompt && (
             <fieldset
               disabled={!canAct}

@@ -20,6 +20,7 @@ export interface EffectHandlingContext {
     game: GameState;
     controllerId: PlayerId;
     choice?: EffectChoice;
+    deferOnPlayQueue?: boolean;
 }
 
 // Shuffle
@@ -181,7 +182,12 @@ export function play(
             });
         notifyCardPlayed(card, effectContext.controllerId, effectContext.game);
     }
-    return effectContext ? handleCardEffects(card, "onPlay", effectContext) : [];
+    if (!effectContext) return [];
+    if (effectContext.deferOnPlayQueue) {
+        queueTriggeredAbilities(effectContext.game, effectContext.controllerId, card, "onPlay");
+        return [];
+    }
+    return handleCardEffects(card, "onPlay", effectContext);
 }
 
 // Raid

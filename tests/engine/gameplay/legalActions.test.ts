@@ -83,7 +83,7 @@ describe("authoritative legal interaction options", () => {
         const play = getLegalGameActions(game, "player1").plays.find(
             (play) => play.instanceId === source.instanceId,
         )!;
-        expect(play.lines).toEqual([]);
+        expect(play.lines).toEqual(["frontLine", "energyLine"]);
         expect(play.raidTargetIds.length).toBeGreaterThan(0);
         expect(
             processGameAction(structuredClone(game), "player1", {
@@ -134,5 +134,41 @@ describe("authoritative legal interaction options", () => {
                     instanceId: attack.instanceId,
                 }).ok,
             ).toBe(true);
+    });
+    it("allows playing to a full front or energy line by prompting to send a card in that line to removal", () => {
+        for (const line of ["frontLine", "energyLine"] as const) {
+            const game = createPracticeGame(),
+                player = game.player1;
+            const targetLine = player[line];
+            while (targetLine.length < 4) {
+                const filler = player.deck.find((card) => card.card.type === "Character")!;
+                move(filler, filler.location, targetLine, "top");
+            }
+            const source = player.hand.find((card) => card.card.id === "JJK-1-038")!;
+            const victim = targetLine[0];
+            const res = processGameAction(game, "player1", {
+                type: "playCard",
+                instanceId: source.instanceId,
+                line,
+            });
+            expect(res.ok, line).toBe(true);
+            expect(game.effects?.pending).toMatchObject({
+                status: "requiresTarget",
+                message: "Choose a card to move to removal to clear a slot",
+                targetInstanceIds: targetLine.map((c) => c.instanceId),
+                minimumTargets: 1,
+                maximumTargets: 1,
+            });
+            const resolved = processGameAction(game, "player1", {
+                type: "resolveEffect",
+                choice: { targetInstanceIds: [victim.instanceId] },
+            });
+            expect(resolved.ok, line).toBe(true);
+            expect(player.removal).toContain(victim);
+            expect(player[line]).toContain(source);
+            expect(player[line]).toHaveLength(4);
+            expect(source.playedFromHand).toBe(true);
+            expect(source.playedFromAbilityTurn).toBeUndefined();
+        }
     });
 });
