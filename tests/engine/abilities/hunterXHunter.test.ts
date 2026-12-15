@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { cards, cardsById } from "../../../shared/src/cards/index";
 import { applyHunterXHunterScript } from "../../../shared/src/cards/hunterXHunter";
-import { activateAbility, beginCombat, canActivateAbility, moveWithEffects, refreshContinuousEffects, resolveAbilityQueue, resolveCardEffects, resumeAbilityResolution, runtime } from "../../../engine/src/effectResolver";
+import { activateAbility, beginCombat, canActivateAbility, moveWithEffects, refreshContinuousEffects, resolveAbilityQueue, resolveCardEffects, resolveLifeTrigger, resumeAbilityResolution, runtime } from "../../../engine/src/effectResolver";
 import { card, game, put } from "./abilityFixture";
 
 describe("Hunter x Hunter card effects", () => {
@@ -191,5 +191,29 @@ describe("Hunter x Hunter card effects", () => {
         })).toBe(true);
         activateAbility(g, "player1", killua, 1);
         expect(g.player1.energyLine).toContain(killua);
+    });
+
+    it("rests without freezing on HTR-2-032 (<3 Razor Attack Team) and freezes on Yellow Color triggers HTR-2-007/HTR-2-015", () => {
+        const g = game();
+        const ev = printed("HTR-2-032");
+        const opp = card("opp", [], { baseBp: 4000 });
+        put(g.player1.event, ev);
+        put(g.player2.frontLine, opp);
+        resolveCardEffects(g, "player1", ev, "onPlay");
+        resumeAbilityResolution(g, "player1", { targetInstanceIds: [opp.instanceId] });
+        expect(opp.active).toBe(false);
+        expect(opp.frozen).toBe(false);
+
+        for (const id of ["HTR-2-007", "HTR-2-015"]) {
+            const tg = game();
+            const lifeCard = printed(id);
+            const target = card("target");
+            put(tg.player1.life, lifeCard);
+            put(tg.player2.frontLine, target);
+            resolveLifeTrigger(tg, "player1", lifeCard);
+            resumeAbilityResolution(tg, "player1", { targetInstanceIds: [target.instanceId] });
+            expect(target.active, id).toBe(false);
+            expect(target.frozen, id).toBe(true);
+        }
     });
 });

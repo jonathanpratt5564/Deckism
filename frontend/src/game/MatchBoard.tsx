@@ -1,5 +1,6 @@
 // One interaction surface for practice, casual, ranked and private matches.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Snowflake } from "lucide-react";
 import { cardsById } from "../../../shared/src/cards/index";
 import { cardImageUrl } from "../lib/api";
 import type { ActiveAttackView, LegalGameActions, MatchAction } from "../../../shared/src/match";
@@ -90,6 +91,7 @@ function CardSlot({
   else if (hl.movableIds.includes(slot.instanceId)) cls += " movable";
   else if (hl.actionableIds.includes(slot.instanceId)) cls += " actionable";
   if (slot.armedEffects?.length) cls += " armed";
+  if (slot.frozen) cls += " frozen";
   if (hl.targeting) {
     if (hl.pickedIds.includes(slot.instanceId)) cls += " picked";
     else if (hl.targetIds.includes(slot.instanceId)) cls += " target";
@@ -117,6 +119,12 @@ function CardSlot({
       {!!slot.underCount && <span style={{ position: "absolute", top: 2, right: 2, zIndex: 2, background: "#171a29", color: "white", padding: "2px 5px", borderRadius: 5, fontSize: 11 }}>
         {slot.underCount} under
       </span>}
+      {slot.frozen && (
+        <span className="frozen-banner" aria-label="Frozen">
+          <Snowflake size={12} strokeWidth={2.4} aria-hidden="true" />
+          <span>Frozen</span>
+        </span>
+      )}
       {keywords.length > 0 && (
         <span className="kw-banner" title={keywords.join(", ")}>
           {keywords.map((label) => {

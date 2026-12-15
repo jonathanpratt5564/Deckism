@@ -1862,6 +1862,66 @@
   padding-inline: 0.6rem;
 }
 
+.match .mslot.frozen {
+  position: relative;
+  border-color: #5ee0ff;
+}
+
+.match .mslot.frozen:not(.actionable) {
+  z-index: 3;
+  outline: 2px solid #5ee0ff;
+  outline-offset: 2px;
+  box-shadow:
+    0 0 12px 2px rgba(77, 216, 255, 0.72),
+    0 0 26px 6px rgba(34, 150, 220, 0.45);
+  animation: none;
+  filter: saturate(0.92);
+}
+
+.match .mslot.frozen:not(.actionable)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  box-shadow: inset 0 0 16px 2px rgba(100, 225, 255, 0.55);
+  background: linear-gradient(180deg, rgba(110, 225, 255, 0.16), rgba(40, 120, 185, 0.12));
+  animation: none;
+}
+
+.match .mslot.frozen.rested {
+  opacity: 0.85;
+}
+
+.match .frozen-banner {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid #8be8ff;
+  background: linear-gradient(135deg, rgba(14, 52, 84, 0.94), rgba(10, 32, 56, 0.94));
+  color: #dff9ff;
+  font-family: var(--font-display);
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 0 10px rgba(77, 216, 255, 0.55);
+}
+
+.match .mslot.rested .frozen-banner {
+  top: 23px;
+}
+
 .match .kw-banner {
   position: absolute;
   left: 0;

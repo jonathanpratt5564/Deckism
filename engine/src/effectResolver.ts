@@ -781,6 +781,8 @@ export function getArmedEffects(
     });
     if (card.bounceAtBattleEnd) pushUnique("Returns to hand at end of battle");
     if (card.readyLockedBy?.length) pushUnique("Cannot become active while lock remains");
+    if (card.heldThroughAttack) pushUnique("Frozen: stays resting until end of owner's next attack phase");
+    if (card.heldByFront?.length) pushUnique("Frozen: stays resting while locking character remains on front line");
     if (card.frozen) pushUnique("Frozen: skips next ready");
     return effects;
 }
@@ -1337,10 +1339,12 @@ export function applyCardAction(
                 if(card.raided && card.stackedInstances?.some(base=>base.faceUp)) uncoverRaidBase({...context,controllerId:owner(context.game,card),source:card}, true);
                 break;
             case "holdWhileFront":
+                if (card.active && card.effectiveKeywords?.resistRestAndBounce && owner(context.game, card) !== context.controllerId) break;
                 if(context.game[context.controllerId].frontLine.includes(context.source))
                     (card.heldByFront??=[]).push(context.source.instanceId);
                 break;
             case "holdThroughAttack":
+                if (card.effectiveKeywords?.resistRestAndBounce && owner(context.game, card) !== context.controllerId) break;
                 card.heldThroughAttack=true;
                 // Apply the same rest protections and triggers as a normal rest effect.
                 applyCardAction([card],{action:"rest"},context);
@@ -1366,6 +1370,7 @@ export function applyCardAction(
                 card.bounceAtBattleEnd = true;
                 break;
             case "stayStuck":
+                if (card.active && card.effectiveKeywords?.resistRestAndBounce && owner(context.game, card) !== context.controllerId) break;
                 state(card, "frozen");
                 break;
             case "suppressTurnAbilities":
@@ -1380,7 +1385,10 @@ export function applyCardAction(
                 moveWithEffects(card, player.sideline, "top", context);
                 break;
             case "toRemoval": moveWithEffects(card, player.removal, "top", context); break;
-            case "lockReady": (card.readyLockedBy ??= []).push(context.source.instanceId); break;
+            case "lockReady":
+                if (card.active && card.effectiveKeywords?.resistRestAndBounce && owner(context.game, card) !== context.controllerId) break;
+                (card.readyLockedBy ??= []).push(context.source.instanceId);
+                break;
             case "copyMains": {
                 const mains = (card.card.abilities ?? []).filter(a => a.timing === "main");
                 if (context.source.grantedAbilities?.turn !== context.game.turn) context.source.grantedAbilities = { turn: context.game.turn, abilities: [] };

@@ -617,4 +617,26 @@ describe("effect prompts and center banner", () => {
       }),
     ).not.toBeInTheDocument();
   });
+
+  it("displays a Frozen banner with snowflake icon on frozen cards", () => {
+    const board = view("mainFirstPlayer");
+    board.opponent.frontLine = [
+      {
+        instanceId: "frz-1",
+        cardId: "BLC-1-001",
+        bp: 2000,
+        gen: 1,
+        active: false,
+        frozen: true,
+        armedEffects: ["Frozen: stays resting until end of owner's next attack phase"],
+      },
+    ];
+    renderBoard("mainFirstPlayer", allOff, noActions, board);
+
+    const cardBtn = screen.getByRole("button", { name: /BLC-1-001.*on the front line/i });
+    expect(cardBtn).toHaveClass("frozen");
+    const banner = within(cardBtn).getByLabelText("Frozen");
+    expect(within(banner).getByText("Frozen")).toBeInTheDocument();
+    expect(banner.querySelector("svg")).not.toBeNull();
+  });
 });

@@ -405,7 +405,6 @@ function Match({ viewerId }: { viewerId?: string }) {
           </p>
         )}
       <div className="prompt-actions">
-        <button className="mbtn" onClick={() => navigate(`/replay/${matchId}`)}>View replay</button>
         <button className="mbtn" onClick={() => navigate(`/matches/${matchId}`)}>Match summary</button>
         {serverMatch?.matchType !== "tournament" && (
           <button

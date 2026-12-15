@@ -393,9 +393,16 @@ export class MatchService {
           ownerId,
           cardInstance,
         );
+        const frozen = Boolean(
+          cardInstance.frozen ||
+          cardInstance.heldThroughAttack ||
+          cardInstance.heldByFront?.length ||
+          cardInstance.readyLockedBy?.length,
+        );
         return {
           ...underView(stackedInstances, own),
           ...(armedEffects.length && { armedEffects }),
+          ...(frozen && { frozen: true }),
           apCost,
           energyRequired,
           keywords: effectiveKeywords,

@@ -189,4 +189,14 @@ describe("Demon Slayer (KMY)", () => {
     answer(g3, { option: "yes" });
     expect(g3.player2.energyLine).toContain(akaza);
   });
+
+  it("rests and freezes an active target for Muichiro Tokito (KMY-1-024)", () => {
+    const g = game();
+    const opp = card("opp");
+    put(g.player2.frontLine, opp);
+    enter(g, kmy(24, "mui24", "1"));
+    answer(g, { targetInstanceIds: [opp.instanceId] });
+    expect(opp.active).toBe(false);
+    expect(opp.frozen).toBe(true);
+  });
 });

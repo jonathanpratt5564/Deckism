@@ -36,10 +36,17 @@ function project(view: MatchView, game: GameState): MatchView {
         includeArmed = false,
     ): SlotView => {
         const armedEffects = includeArmed ? getArmedEffects(game, ownerId, card) : [];
+        const frozen = includeArmed && Boolean(
+            card.frozen ||
+            card.heldThroughAttack ||
+            card.heldByFront?.length ||
+            card.readyLockedBy?.length,
+        );
         return {
             underCount: card.stackedInstances?.filter(c => !c.faceUp).length,
             privateUnder: card.stackedInstances?.filter(c => !c.faceUp).map(c => ({ instanceId: c.instanceId, cardId: c.card.id })),
             ...(armedEffects.length && { armedEffects }),
+            ...(frozen && { frozen: true }),
             instanceId: card.instanceId,
             cardId: card.card.id,
             bp: card.bp,

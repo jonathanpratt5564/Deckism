@@ -6,6 +6,7 @@ import type { EffectChoice } from "../../../shared/src/effectTypes";
 import {
     activateAbility,
     applyCardAction,
+    getArmedEffects,
     refreshContinuousEffects,
     resolveCardEffects,
     resolveLifeTrigger,
@@ -571,5 +572,87 @@ describe("Bleach", () => {
         enter(g, bl(suffix));
         expect(runtime(g).pending).toBeUndefined();
         expect([ap1, ap2, ap3].filter((a) => a.active)).toHaveLength(2);
+    });
+    it("clears Toshiro's holdThroughAttack when an empty attack phase is skipped and surfaces lock status", () => {
+        const g = game();
+        g.round = 2;
+        g.turn = 3;
+        const target = bl(1);
+        put(g.player2.frontLine, target);
+        for (let i = 0; i < 6; i++) {
+            put(g.player1.deck, bl(1, `d1-${i}`));
+            put(g.player2.deck, bl(1, `d2-${i}`));
+        }
+        for (let i = 0; i < 3; i++) {
+            put(g.player1.ap, card(`ap1-${i}`, [], { type: "AP" }));
+            put(g.player2.ap, card(`ap2-${i}`, [], { type: "AP" }));
+        }
+        enter(g, bl(85));
+        pick(g, target);
+        expect(target.active).toBe(false);
+        expect(target.heldThroughAttack).toBe(true);
+        expect(getArmedEffects(g, "player2", target)).toContain(
+            "Frozen: stays resting until end of owner's next attack phase",
+        );
+
+        while (g.gamePhase !== "mainSecondPlayer") {
+            expect(processGameAction(g, g.activePlayer, { type: "advancePhase" }).ok).toBe(true);
+        }
+        expect(target.active).toBe(false);
+        expect(target.heldThroughAttack).toBe(true);
+
+        // No active attackers: mainSecondPlayer skips straight to endSecondPlayer.
+        expect(processGameAction(g, "player2", { type: "advancePhase" }).ok).toBe(true);
+        expect(g.gamePhase).toBe("endSecondPlayer");
+        expect(target.heldThroughAttack).toBeUndefined();
+
+        expect(processGameAction(g, "player2", { type: "advancePhase" }).ok).toBe(true);
+        expect(g.activePlayer).toBe("player1");
+        expect(target.active).toBe(true);
+    });
+    it("does not apply Toshiro's holdThroughAttack or stayStuck to an active Sajin (resistRestAndBounce)", () => {
+        const g = game();
+        const sajin = bl(265);
+        put(g.player2.frontLine, sajin);
+        enter(g, bl(85));
+        pick(g, sajin);
+        expect(sajin.active).toBe(true);
+        expect(sajin.heldThroughAttack).toBeUndefined();
+
+        enter(g, bl(96));
+        pick(g, sajin);
+        expect(sajin.active).toBe(true);
+        expect(sajin.frozen).toBe(false);
+    });
+    it("consumes overlapping frozen flags when holdThroughAttack blocks Start Phase ready", () => {
+        const g = game();
+        g.round = 2;
+        g.turn = 3;
+        const target = bl(1);
+        target.active = false;
+        target.frozen = true;
+        put(g.player2.frontLine, target);
+        for (let i = 0; i < 6; i++) {
+            put(g.player1.deck, bl(1, `d1-${i}`));
+            put(g.player2.deck, bl(1, `d2-${i}`));
+        }
+        for (let i = 0; i < 3; i++) {
+            put(g.player1.ap, card(`ap1-${i}`, [], { type: "AP" }));
+            put(g.player2.ap, card(`ap2-${i}`, [], { type: "AP" }));
+        }
+        enter(g, bl(85));
+        pick(g, target);
+        while (g.gamePhase !== "mainSecondPlayer") {
+            expect(processGameAction(g, g.activePlayer, { type: "advancePhase" }).ok).toBe(true);
+        }
+        expect(target.active).toBe(false);
+        expect(target.frozen).toBe(false);
+        expect(target.heldThroughAttack).toBe(true);
+
+        while (g.activePlayer !== "player1") {
+            expect(processGameAction(g, g.activePlayer, { type: "advancePhase" }).ok).toBe(true);
+        }
+        expect(target.active).toBe(true);
+        expect(target.heldThroughAttack).toBeUndefined();
     });
 });

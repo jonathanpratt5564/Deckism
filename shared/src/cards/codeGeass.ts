@@ -512,7 +512,7 @@ const TABLES: Record<number, SeriesCardMeta> = {
       ],
       25: [onAttack([act({ ref: "all", side: "opponent", zones: ["frontLine"], filter: { ...unit, bp: { min: 1000 } } }, { action: "bp", n: -500, duration: "turn" })])],
       26: [
-        onPlay([selectOppFront(unit, 0, 1), stayStuck]),
+        onPlay([selectOppFront(unit, 0, 1), act(SELECTED, { action: "rest" }), stayStuck]),
         mainAbility([tap], actOppFront(undefined, { action: "rest" }, 1, 1), { condition: front }),
       ],
       27: [
@@ -546,7 +546,7 @@ const TABLES: Record<number, SeriesCardMeta> = {
       34: [onPlay([modes(1, [
         mode("Switch an opponent's front-line character to resting", [
           selectOppFront(unit, 0, 1),
-          { do: "if", cond: hasField("Rolo Lamperouge", "Vincent (Rolo Fighter)"), then: [stayStuck, draw(1)], else: [act(SELECTED, { action: "rest" })] },
+          { do: "if", cond: hasField("Rolo Lamperouge", "Vincent (Rolo Fighter)"), then: [act(SELECTED, { action: "rest" }), stayStuck, draw(1)], else: [act(SELECTED, { action: "rest" })] },
         ]),
         mode("Sideline a resting character on your opponent's front line", actOppFront(undefined, { action: "sideline" }, 0, 1, { state: "rested" })),
       ])])],

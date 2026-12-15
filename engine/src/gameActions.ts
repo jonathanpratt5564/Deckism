@@ -319,7 +319,10 @@ export function state(
 ): void {
     switch (newState) {
         case "active":
-            if(card.heldThroughAttack || card.heldByFront?.length)return;
+            if (card.heldThroughAttack || card.heldByFront?.length) {
+                card.frozen = false;
+                return;
+            }
             if (card.frozen) {
                 card.frozen = false;
                 return;
@@ -350,11 +353,15 @@ function readyPlayerCards(player: PlayerState): void {
     for (const card of player.energyLine) {
         if (!card.active && !card.readyLockedBy) {
             state(card, "active");
+        } else if (card.readyLockedBy) {
+            card.frozen = false;
         }
     }
     for (const card of player.frontLine) {
         if (!card.active && !card.readyLockedBy) {
             state(card, "active");
+        } else if (card.readyLockedBy) {
+            card.frozen = false;
         }
     }
     for (const card of player.ap) {

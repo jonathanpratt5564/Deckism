@@ -79,9 +79,12 @@ function resolveTurnDraw(game: GameState): boolean {
 
 function resolveStartOfEndPhase(game: GameState): void {
   if (!game.gamePhase.startsWith("end")) return;
+  const playerId = game.activePlayer;
+  // Also clears heldThroughAttack when main -> end skips an empty attack phase.
+  for (const card of [...game[playerId].frontLine, ...game[playerId].energyLine])
+    delete card.heldThroughAttack;
   resolveEndOfPhaseStart(game);
   if (game.effects?.pending) return;
-  const playerId = game.activePlayer;
   for (const card of [...game[playerId].frontLine, ...game[playerId].energyLine])
     queueTriggeredAbilities(game, playerId, card, "endPhaseStart");
   for (const card of game[playerId].hand)

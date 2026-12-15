@@ -19,10 +19,12 @@ import {
     costs,
     countCond,
     drawCards,
+    freeze,
     ifDid,
     mainAbility,
     may,
     onPlay,
+    onTrigger,
     playsActive,
     recoverFromSideline,
     sideline,
@@ -733,7 +735,7 @@ const scripts: Record<string, Ability[]> = {
         oppFront({ types: ["Character"], bp: { max: 5000 } }, 1, 1, "Choose a character to rest or sideline", "chosen"),
         { do: "if", cond: countCond(affinity("Razor Attack Team"), ">=", 3), then: [
             act({ ref: "saved", key: "chosen" }, { action: "sideline" }),
-        ], else: [act({ ref: "saved", key: "chosen" }, { action: "stayStuck" })] },
+        ], else: [act({ ref: "saved", key: "chosen" }, { action: "rest" })] },
         { do: "if", cond: has("Hisoka", ["frontLine"]), then: [{ do: "suppressOpponentBlockEffects" }] },
     ])],
     "HTR-2-033": [onPlay([
@@ -1054,6 +1056,9 @@ export function applyHunterXHunterScript(card: Card): Card {
         card.implemented = true;
     }
     card.abilities = [...(scripts[card.id] ?? [])];
+    if (card.id === "HTR-2-007" || card.id === "HTR-2-015") {
+        card.abilities.push(onTrigger([oppFront({ types: ["Character"] }, 1, 1), ...freeze]));
+    }
     card.implemented = true;
     return card;
 }

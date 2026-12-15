@@ -153,4 +153,27 @@ describe("Code Geass (CGH)", () => {
     answer(g3, { targetInstanceIds: [opp3k.instanceId] });
     expect(g3.player2.sideline).toContain(opp3k);
   });
+
+  it("rests and freezes active targets for CGH-2-026 and CGH-2-034", () => {
+    const g1 = game();
+    const opp1 = card("opp1");
+    put(g1.player2.frontLine, opp1);
+    enter(g1, cgh(26, "rolo26", "2"));
+    answer(g1, { targetInstanceIds: [opp1.instanceId] });
+    expect(opp1.active).toBe(false);
+    expect(opp1.frozen).toBe(true);
+
+    const g2 = game();
+    const rolo = cgh(26, "roloField", "2");
+    const opp2 = card("opp2");
+    put(g2.player1.frontLine, rolo);
+    put(g2.player2.frontLine, opp2);
+    put(g2.player1.deck, card("draw"));
+    enter(g2, cgh(34, "geass34", "2"));
+    answer(g2, { option: "0" });
+    answer(g2, { targetInstanceIds: [opp2.instanceId] });
+    expect(opp2.active).toBe(false);
+    expect(opp2.frozen).toBe(true);
+    expect(g2.player1.hand).toHaveLength(1);
+  });
 });

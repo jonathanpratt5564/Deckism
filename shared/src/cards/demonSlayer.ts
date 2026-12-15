@@ -268,7 +268,7 @@ const TABLES: Record<number, SeriesCardMeta> = {
       22: [],
       23: kmyOpponentColorDiscount("Purple", "Red"),
       24: [
-        onPlay([selectOppFront(unit, 0, 1), stayStuck]),
+        onPlay([selectOppFront(unit, 0, 1), act(SELECTED, { action: "rest" }), stayStuck]),
         onSidelined(actOppFront(undefined, { action: "rest" })),
       ],
       25: [onAttack([draw(1)])],
