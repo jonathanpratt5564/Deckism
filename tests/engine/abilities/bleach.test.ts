@@ -559,4 +559,17 @@ describe("Bleach", () => {
         if (n === 84) expect(g.player1.energyLine[0]).toBe(c);
         if (n === 214) expect(g.player2.hand[0]).toBe(c);
     });
+    it.each(["1-029", "1-066", "1-100", "2-049"])("auto-activates 2 rested AP cards without prompting for Final event BLC-%s", (suffix) => {
+        const g = game();
+        const ap1 = card("ap1", [], { type: "AP" });
+        const ap2 = card("ap2", [], { type: "AP" });
+        const ap3 = card("ap3", [], { type: "AP" });
+        ap1.active = false;
+        ap2.active = false;
+        ap3.active = false;
+        put(g.player1.ap, ap1, ap2, ap3);
+        enter(g, bl(suffix));
+        expect(runtime(g).pending).toBeUndefined();
+        expect([ap1, ap2, ap3].filter((a) => a.active)).toHaveLength(2);
+    });
 });

@@ -96,7 +96,7 @@ const key = (
     duration: Duration = "turn",
 ) => act(target, { action: "keyword", k, v, duration });
 const ap: Step = { do: "apActivate", n: 1, choose: true, min: 0 },
-    final = onPlay([{ ...ap, n: 2 }]);
+    final = onPlay([{ do: "apActivate", n: 2 }]);
 const battery = main([A.selfEnergyGen, A.selfSidelineAtEndOfMain], [tap]);
 const generator: Ability = { condition: A.selfIsActive, mods: [A.energyGen()] };
 const cheap = (condition: Condition): Ability => ({

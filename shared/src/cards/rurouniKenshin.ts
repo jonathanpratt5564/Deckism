@@ -544,6 +544,26 @@ export function applyRurouniKenshinScript(card: Card): Card {
         return card;
     }
     const index = number.padStart(3, "0");
+    const baseBpOverrides: Record<string, number> = {
+        "008": 5000,
+        "010": 3000,
+        "011": 4000,
+        "015": 2000,
+        "018": 4000,
+        "019": 3000,
+        "038": 2500,
+        "040": 4000,
+        "043": 3000,
+        "046": 3000,
+        "050": 4000,
+        "076": 3000,
+        "077": 4000,
+        "093": 3000,
+        "105": 4000,
+    };
+    if (card.baseBp === undefined && baseBpOverrides[index] !== undefined) {
+        card.baseBp = baseBpOverrides[index];
+    }
     const abilities = scripts[index];
     if (!abilities) return card;
     const traits = metadata[index];

@@ -102,7 +102,7 @@ const key = (
 ) => act(target, { action: "keyword", k, v, duration });
 const add = (k: "impact" | "damage") => act(SELECTED, { action: "keyword", k, v: 1, add: true, duration: "turn" });
 const ap: Step = { do: "apActivate", n: 1, choose: true, min: 0 },
-    final = onPlay([{ ...ap, n: 2 }]);
+    final = onPlay([{ do: "apActivate", n: 2 }]);
 const battery = main([A.selfEnergyGen, A.selfSidelineAtEndOfMain], [tap]);
 const generator: Ability = { condition: A.selfIsActive, mods: [A.energyGen()] };
 const colorCost = (condition?: Condition): Ability => ({

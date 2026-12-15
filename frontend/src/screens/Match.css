@@ -784,6 +784,7 @@
 }
 
 .match .mslot.actionable,
+.match .mslot.armed,
 .match .hcard.actionable {
   outline: 2px solid #ff3b52;
   outline-offset: 2px;
@@ -853,6 +854,29 @@
 
 .match .card-action-controls .mbtn.primary:hover:not(:disabled) {
   filter: brightness(1.16);
+}
+
+.match .inspect-armed {
+  clear: both;
+  margin-top: 0.55rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #ff3b52;
+  border-radius: var(--m-radius);
+  background: rgba(255, 59, 82, 0.14);
+  color: #ffd6dc;
+  font-size: 0.75rem;
+}
+
+.match .inspect-armed strong {
+  display: block;
+  margin-bottom: 0.2rem;
+  color: #ff8e9b;
+  letter-spacing: 0.02em;
+}
+
+.match .inspect-armed ul {
+  margin: 0;
+  padding-left: 1rem;
 }
 
 .match .inspect-under {

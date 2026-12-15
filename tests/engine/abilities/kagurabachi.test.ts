@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cards, cardsById, isCardPlayable } from "../../../shared/src/cards/index";
 import type { CardInstance } from "../../../shared/src/card";
-import { activateAbility, canRaidTarget, moveWithEffects, refreshContinuousEffects, 
+import { activateAbility, canRaidTarget, getArmedEffects, moveWithEffects, refreshContinuousEffects, 
     resolveCardEffects, resumeAbilityResolution, runtime } from "../../../engine/src/effectResolver";
 import { getLegalGameActions } from "../../../engine/src/legalActions";
 import { card, game, put } from "./abilityFixture";
@@ -328,5 +328,36 @@ describe("Kagurabachi",()=>{
         choose(g, "frontLine");
         expect(g.player1.frontLine).toContain(tou);
         expect(tou.active).toBe(true);
+    });
+
+    it("tracks Chihiro Raid (KGR-1-060) armed red-glow state from discard payment through sideline resolution", () => {
+        const g = game();
+        const chihiro = k(60);
+        const discard = k(45);
+        const enemy = card("enemy", [], { type: "Character", baseBp: 4000 });
+        put(g.player1.frontLine, chihiro);
+        put(g.player1.hand, discard);
+        put(g.player2.frontLine, enemy);
+        refreshContinuousEffects(g);
+
+        expect(getArmedEffects(g, "player1", chihiro)).toEqual([]);
+
+        run(g, chihiro);
+        choose(g, "yes");
+        pick(g, discard);
+
+        expect(g.player1.sideline).toContain(discard);
+        expect(getArmedEffects(g, "player1", chihiro)).toContain(
+            "Granted: When Attacking ready (Once Per Turn)",
+        );
+
+        resolveCardEffects(g, "player1", chihiro, "whenAttacking");
+        expect(runtime(g).pending?.status).toBe("requiresTarget");
+        expect(getArmedEffects(g, "player1", chihiro)).toContain("Effect resolving");
+
+        pick(g, enemy);
+        expect(g.player2.sideline).toContain(enemy);
+        expect(runtime(g).pending).toBeUndefined();
+        expect(getArmedEffects(g, "player1", chihiro)).toEqual([]);
     });
 });

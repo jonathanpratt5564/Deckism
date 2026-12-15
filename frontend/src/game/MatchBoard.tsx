@@ -89,6 +89,7 @@ function CardSlot({
   if (hl.selectedId === slot.instanceId) cls += " selected";
   else if (hl.movableIds.includes(slot.instanceId)) cls += " movable";
   else if (hl.actionableIds.includes(slot.instanceId)) cls += " actionable";
+  if (slot.armedEffects?.length) cls += " armed";
   if (hl.targeting) {
     if (hl.pickedIds.includes(slot.instanceId)) cls += " picked";
     else if (hl.targetIds.includes(slot.instanceId)) cls += " target";
@@ -1117,6 +1118,16 @@ export function MatchBoard({
                   </span>
                   <span>Energy generation {inspected.gen}</span>
                 </div>
+                {!!inspected.armedEffects?.length && (
+                  <div className="inspect-armed" role="status">
+                    <strong>Active / Ready Effects</strong>
+                    <ul>
+                      {inspected.armedEffects.map((effect) => (
+                        <li key={effect}>{effect}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 {definition.abilityText && definition.abilityText !== "-" && (
                   <p className="inspect-effect">{definition.abilityText}</p>
                 )}

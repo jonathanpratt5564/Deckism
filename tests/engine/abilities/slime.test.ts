@@ -582,4 +582,17 @@ describe("That Time I Got Reincarnated as a Slime", () => {
         if (n === 70) expect(g.player1.energyLine[0]).toBe(target);
         if (n === 232) expect(g.player1.frontLine[0]).toBe(target);
     });
+    it.each(["1-030", "1-062", "1-096", "2-056"])("auto-activates 2 rested AP cards without prompting for Final event TSK-%s", (suffix) => {
+        const g = game();
+        const ap1 = card("ap1", [], { type: "AP" });
+        const ap2 = card("ap2", [], { type: "AP" });
+        const ap3 = card("ap3", [], { type: "AP" });
+        ap1.active = false;
+        ap2.active = false;
+        ap3.active = false;
+        put(g.player1.ap, ap1, ap2, ap3);
+        enter(g, sl(suffix));
+        expect(runtime(g).pending).toBeUndefined();
+        expect([ap1, ap2, ap3].filter((a) => a.active)).toHaveLength(2);
+    });
 });

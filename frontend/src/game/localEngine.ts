@@ -1,4 +1,4 @@
-import { totalEnergy } from "../../../engine/src/effectResolver";
+import { totalEnergy, getArmedEffects } from "../../../engine/src/effectResolver";
 // Practice mode uses the same ability interpreter and action validation as online play.
 import type { CardInstance } from "../../../shared/src/card";
 import type { GameState } from "../../../shared/src/gameTypes";
@@ -30,29 +30,37 @@ function gameFor(view: MatchView): GameState {
     return view.engineState;
 }
 function project(view: MatchView, game: GameState): MatchView {
-    const slot = (card: CardInstance): SlotView => ({
-        underCount: card.stackedInstances?.filter(c => !c.faceUp).length,
-        privateUnder: card.stackedInstances?.filter(c => !c.faceUp).map(c => ({ instanceId: c.instanceId, cardId: c.card.id })),
-        instanceId: card.instanceId,
-        cardId: card.card.id,
-        bp: card.bp,
-        gen: card.energyGeneration,
-        active: card.active,
-        apCost: card.apCost,
-        energyRequired: card.energyRequired,
-        keywords: card.effectiveKeywords,
-        cannotAttack: card.cannotAttack,
-    });
+    const slot = (
+        card: CardInstance,
+        ownerId: "player1" | "player2",
+        includeArmed = false,
+    ): SlotView => {
+        const armedEffects = includeArmed ? getArmedEffects(game, ownerId, card) : [];
+        return {
+            underCount: card.stackedInstances?.filter(c => !c.faceUp).length,
+            privateUnder: card.stackedInstances?.filter(c => !c.faceUp).map(c => ({ instanceId: c.instanceId, cardId: c.card.id })),
+            ...(armedEffects.length && { armedEffects }),
+            instanceId: card.instanceId,
+            cardId: card.card.id,
+            bp: card.bp,
+            gen: card.energyGeneration,
+            active: card.active,
+            apCost: card.apCost,
+            energyRequired: card.energyRequired,
+            keywords: card.effectiveKeywords,
+            cannotAttack: card.cannotAttack,
+        };
+    };
     const side = (id: "player1" | "player2", previous: SideView): SideView => {
         const player = game[id];
         return {
             ...previous,
-            hand: player.hand.map(slot),
+            hand: player.hand.map((card) => slot(card, id, false)),
             handCount: player.hand.length,
             deckCount: player.deck.length,
             lifeCount: player.life.length,
-            frontLine: player.frontLine.map(slot),
-            energyLine: player.energyLine.map(slot),
+            frontLine: player.frontLine.map((card) => slot(card, id, true)),
+            energyLine: player.energyLine.map((card) => slot(card, id, true)),
             ap: player.ap.map(({ card, faceUp, active }) => ({
                 faceUp,
                 active,

@@ -1,6 +1,7 @@
 // Interpret the shared ability data. Choices pause a serializable queue, so completed steps never replay.
 import type {
     Ability,
+    AbilityTiming,
     CardAction,
     CardFilter,
     Condition,
@@ -666,6 +667,122 @@ export function availableAbilities(source: CardInstance, turn: number): Ability[
             .filter(ability => ability.timing === "onPlay" || ability.timing === "whenAttacking")
         : [];
     return [...printed, ...copied, ...granted, ...delayed, ...raidBaseAbilities];
+}
+const ARMED_TIMING_LABELS: Partial<Record<AbilityTiming, string>> = {
+    whenAttacking: "When Attacking ready",
+    whenBlocked: "When Blocked ready",
+    whenUnblocked: "When Unblocked ready",
+    whenAttacksAndWins: "When winning battle ready",
+    whenAttacksAndLoses: "When losing battle ready",
+    whenBlocking: "When Blocking ready",
+    whenSidelined: "When Sidelined ready",
+    attackPhaseStart: "Attack Phase start ready",
+    attackPhaseEnd: "Attack Phase end ready",
+    endPhaseStart: "End Phase start ready",
+    turnStart: "Turn start ready",
+    enemyAttacking: "When opponent attacks ready",
+    opponentAttackEnd: "After opponent attack ready",
+    allyAttacking: "When ally attacks ready",
+    allyAttackEnd: "After ally attacks ready",
+    allyWins: "When ally wins battle ready",
+    allyLosesBattle: "When ally loses battle ready",
+};
+const ATTACK_TRIGGER_TIMINGS = new Set<AbilityTiming>([
+    "whenAttacking",
+    "whenBlocked",
+    "whenUnblocked",
+    "whenAttacksAndWins",
+    "whenAttacksAndLoses",
+]);
+export function getArmedEffects(
+    game: GameState,
+    controllerId: PlayerId,
+    card: CardInstance,
+): string[] {
+    const player = game[controllerId];
+    const inFront = player.frontLine.includes(card);
+    const inEnergy = player.energyLine.includes(card);
+    if (!inFront && !inEnergy) return [];
+    const effects: string[] = [];
+    const pushUnique = (label: string) => {
+        if (label && !effects.includes(label)) effects.push(label);
+    };
+    const printed = card.baseAbilitiesLostUntil
+        ? (card.card.abilities ?? []).filter(a => a.timing === "trigger")
+        : card.card.abilities ?? [];
+    const copiedCount = card.copiedMain?.turn === game.turn ? 1 : 0;
+    const grantedCount = card.grantedAbilities?.turn === game.turn ? card.grantedAbilities.abilities.length : 0;
+    const delayedCount = card.attackEndEffect ? 1 : 0;
+    const grantedStart = printed.length + copiedCount;
+    const delayedStart = grantedStart + grantedCount;
+    const delayedEnd = delayedStart + delayedCount;
+    const context = { game, controllerId, source: card };
+    const pending = game.effects?.pending;
+    if (pending && pending.abilityIndex >= 0 && pending.sourceInstanceId === card.instanceId) {
+        pushUnique("Effect resolving");
+    }
+    const queue = game.effects?.queue ?? [];
+    if (queue.some(item => item.sourceInstanceId === card.instanceId && item.abilityIndex >= 0)) {
+        pushUnique("Effect queued");
+    }
+    const abilities = availableAbilities(card, game.turn);
+    const canAttackNow =
+        game.activePlayer === controllerId &&
+        card.active &&
+        !card.cannotAttack &&
+        (inFront || Boolean(card.effectiveKeywords?.attackFromEnergy));
+    abilities.forEach((ability, index) => {
+        if (!ability.timing) return;
+        const isGranted = index >= grantedStart && index < delayedStart;
+        const isDelayed = index >= delayedStart && index < delayedEnd;
+        if (isDelayed) {
+            pushUnique(
+                card.attackEndEffect?.effect === "return"
+                    ? "Returns to hand after opponent's attack"
+                    : "Uncovers top card after opponent's attack",
+            );
+            return;
+        }
+        if (ability.timing === "main" || ability.timing === "attackPhase" || ability.timing === "trigger" || ability.timing === "onPlay") {
+            return;
+        }
+        const labelBase = ARMED_TIMING_LABELS[ability.timing];
+        if (!labelBase) return;
+        if (!canActivateAbility(card, index, context)) return;
+        if (isGranted) {
+            if (ATTACK_TRIGGER_TIMINGS.has(ability.timing) && !canAttackNow) return;
+            if (ability.timing === "whenBlocking" && (!card.active || !inFront)) return;
+            const suffix = ability.oncePerTurn ? " (Once Per Turn)" : "";
+            pushUnique(`Granted: ${labelBase}${suffix}`);
+            return;
+        }
+        if (
+            !ability.condition &&
+            ability.timing !== "attackPhaseStart" &&
+            ability.timing !== "attackPhaseEnd" &&
+            ability.timing !== "endPhaseStart" &&
+            ability.timing !== "turnStart" &&
+            ability.timing !== "enemyAttacking"
+        ) {
+            return;
+        }
+        if (ATTACK_TRIGGER_TIMINGS.has(ability.timing) && !canAttackNow) return;
+        if (ability.timing === "whenBlocking" && (!card.active || !inFront)) return;
+        if (
+            (ability.timing === "attackPhaseStart" ||
+                ability.timing === "attackPhaseEnd" ||
+                ability.timing === "endPhaseStart" ||
+                ability.timing === "turnStart") &&
+            game.activePlayer !== controllerId &&
+            ability.turn !== "opponent"
+        ) return;
+        if (ability.timing === "enemyAttacking" && game.activePlayer === controllerId) return;
+        pushUnique(labelBase);
+    });
+    if (card.bounceAtBattleEnd) pushUnique("Returns to hand at end of battle");
+    if (card.readyLockedBy?.length) pushUnique("Cannot become active while lock remains");
+    if (card.frozen) pushUnique("Frozen: skips next ready");
+    return effects;
 }
 function usageKey(source: CardInstance, ability: Ability, index: number, id: PlayerId) {
     return ability.namedOnce ? id + ":" + source.card.name + ":" + ability.timing : source.instanceId + ":" + index;

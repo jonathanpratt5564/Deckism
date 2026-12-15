@@ -333,4 +333,47 @@ describe("Attack on Titan card support", () => {
         resolveAbilityQueue(g);
         expect(levi.effectiveKeywords?.snipe).toBe(true);
     });
+
+    it("restores verified baseBp values for every AOT character with +/- printed BP", () => {
+        const expected: Record<string, number> = {
+            "AOT-1-004": 1500,
+            "AOT-1-008": 2500,
+            "AOT-1-009": 3000,
+            "AOT-1-010": 4000,
+            "AOT-1-011": 4000,
+            "AOT-1-013": 3000,
+            "AOT-1-021": 2500,
+            "AOT-1-024": 3000,
+            "AOT-1-036": 3000,
+            "AOT-1-038": 4000,
+            "AOT-1-047": 2500,
+            "AOT-1-059": 3000,
+            "AOT-1-081": 3500,
+            "AOT-1-082": 3000,
+            "AOT-1-086": 3000,
+            "AOT-1-088": 3500,
+            "AOT-1-091": 3000,
+            "AOT-1-093": 4000,
+            "AOT-1-106": 3000,
+            "AOT-1-111": 3500,
+            "AOT-2-005": 2000,
+            "AOT-2-006": 2500,
+            "AOT-2-007": 4000,
+            "AOT-2-009": 4000,
+            "AOT-2-019": 4000,
+            "AOT-2-027": 2500,
+            "AOT-2-041": 3000,
+            "AOT-2-042": 4000,
+            "AOT-2-046": 2000,
+            "AOT-2-050": 2000,
+            "AOT-2-056": 4000,
+            "AOT-2-060": 4000,
+            "AOT-2-072": 4000,
+        };
+        for (const [id, bp] of Object.entries(expected)) {
+            expect(cardsById[id]?.baseBp, id).toBe(bp);
+        }
+        const missing = cards.filter((c) => c.id.startsWith("AOT-") && c.type === "Character" && !(c.baseBp && c.baseBp > 0));
+        expect(missing.map((c) => c.id)).toEqual([]);
+    });
 });

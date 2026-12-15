@@ -1,4 +1,4 @@
-import { totalEnergy } from "../../engine/src/effectResolver.ts";
+import { totalEnergy, getArmedEffects } from "../../engine/src/effectResolver.ts";
 import { isStarterDeckId } from "../../shared/src/starterDecks/index.ts";
 import { getLegalGameActions } from "../../engine/src/legalActions.ts";
 import { calculateMatchReward } from "./matchRewards.ts";
@@ -370,14 +370,13 @@ export class MatchService {
       player.enginePlayerId,
     );
     const ownState = match.gameState[player.enginePlayerId];
-    const opponentState =
-      match.gameState[
-        player.enginePlayerId === "player1" ? "player2" : "player1"
-      ];
+    const opponentPlayerId =
+      player.enginePlayerId === "player1" ? "player2" : "player1";
+    const opponentState = match.gameState[opponentPlayerId];
     const opponent = match.players.find((entry) => entry.id !== player.id);
-    const toBoardView = (cards, own = false) =>
-      cards.map(
-        ({
+    const toBoardView = (cards, ownerId, own = false) =>
+      cards.map((cardInstance) => {
+        const {
           instanceId,
           stackedInstances,
           card,
@@ -388,8 +387,15 @@ export class MatchService {
           cannotAttack,
           apCost,
           energyRequired,
-        }) => ({
+        } = cardInstance;
+        const armedEffects = getArmedEffects(
+          match.gameState,
+          ownerId,
+          cardInstance,
+        );
+        return {
           ...underView(stackedInstances, own),
+          ...(armedEffects.length && { armedEffects }),
           apCost,
           energyRequired,
           keywords: effectiveKeywords,
@@ -399,8 +405,8 @@ export class MatchService {
           bp,
           gen: energyGeneration,
           active,
-        }),
-      );
+        };
+      });
     const energyTotals = (player) => ({ energyActive: totalEnergy(player, true), energyTotal: totalEnergy(player) });
 
     const pending = match.gameState.effects?.pending;
@@ -491,8 +497,8 @@ export class MatchService {
         deckCount: ownState.deck.length,
         lifeCount: ownState.life.length,
         ap: toApView(ownState.ap),
-        frontLine: toBoardView(ownState.frontLine, true),
-        energyLine: toBoardView(ownState.energyLine, true),
+        frontLine: toBoardView(ownState.frontLine, player.enginePlayerId, true),
+        energyLine: toBoardView(ownState.energyLine, player.enginePlayerId, true),
         ...energyTotals(ownState),
         sideline: ownState.sideline.map((card) => ({
           instanceId: card.instanceId,
@@ -511,8 +517,8 @@ export class MatchService {
         deckCount: opponentState.deck.length,
         lifeCount: opponentState.life.length,
         ap: toApView(opponentState.ap),
-        frontLine: toBoardView(opponentState.frontLine),
-        energyLine: toBoardView(opponentState.energyLine),
+        frontLine: toBoardView(opponentState.frontLine, opponentPlayerId),
+        energyLine: toBoardView(opponentState.energyLine, opponentPlayerId),
         ...energyTotals(opponentState),
         sideline: opponentState.sideline.map((card) => ({
           instanceId: card.instanceId,

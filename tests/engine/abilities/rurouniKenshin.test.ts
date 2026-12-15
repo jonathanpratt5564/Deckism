@@ -186,4 +186,29 @@ describe("Rurouni Kenshin card effects", () => {
         expect(g.player1.sideline).toContain(shikijo);
         expect(g.player1.hand).not.toContain(aoshi);
     });
+
+    it("restores verified baseBp values for every RNK character with +/- printed BP", () => {
+        const expected: Record<string, number> = {
+            "RNK-1-008": 5000,
+            "RNK-1-010": 3000,
+            "RNK-1-011": 4000,
+            "RNK-1-015": 2000,
+            "RNK-1-018": 4000,
+            "RNK-1-019": 3000,
+            "RNK-1-038": 2500,
+            "RNK-1-040": 4000,
+            "RNK-1-043": 3000,
+            "RNK-1-046": 3000,
+            "RNK-1-050": 4000,
+            "RNK-1-076": 3000,
+            "RNK-1-077": 4000,
+            "RNK-1-093": 3000,
+            "RNK-1-105": 4000,
+        };
+        for (const [id, bp] of Object.entries(expected)) {
+            expect(cardsById[id]?.baseBp, id).toBe(bp);
+        }
+        const missing = cards.filter((c) => c.id.startsWith("RNK-") && c.type === "Character" && !(c.baseBp && c.baseBp > 0));
+        expect(missing.map((c) => c.id)).toEqual([]);
+    });
 });

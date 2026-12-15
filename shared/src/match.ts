@@ -147,6 +147,7 @@ export interface MatchGameView {
 export interface MatchCardView {
   underCount?: number;
   privateUnder?: { instanceId: string; cardId: string }[];
+  armedEffects?: string[];
   apCost?: number;
   energyRequired?: number;
   keywords?: Partial<

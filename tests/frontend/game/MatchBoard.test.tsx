@@ -543,4 +543,29 @@ describe("effect prompts and center banner", () => {
       abilityIndex: 0,
     });
   });
+
+  it("highlights cards with armedEffects in red and lists them in Card Inspect", async () => {
+    const board = view("mainFirstPlayer");
+    board.you.frontLine = [
+      {
+        instanceId: "chihiro-1",
+        cardId: "KGR-1-060",
+        bp: 4000,
+        gen: 1,
+        active: true,
+        armedEffects: ["Granted: When Attacking ready (Once Per Turn)"],
+      },
+    ];
+    const { user } = renderBoard("mainFirstPlayer", allOff, noActions, board);
+
+    const chihiroBtn = screen.getByRole("button", {
+      name: /Select Chihiro Rokuhira \(KGR-1-060\) on the front line/,
+    });
+    expect(chihiroBtn).toHaveClass("armed");
+    await user.hover(chihiroBtn);
+    expect(screen.getByText("Active / Ready Effects")).toBeInTheDocument();
+    expect(
+      screen.getByText("Granted: When Attacking ready (Once Per Turn)"),
+    ).toBeInTheDocument();
+  });
 });

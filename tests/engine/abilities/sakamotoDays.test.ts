@@ -214,7 +214,7 @@ describe("Sakamoto Days card effects", () => {
 
         activateAbility(g, "player1", lu, 0);
 
-        expect(lu.bp).toBe(5000);
+        expect(lu.bp).toBe(4000);
         expect(lu.effectiveKeywords?.doubleAttack).toBe(true);
         expect(g.player1.hand).toHaveLength(0);
     });
@@ -613,5 +613,27 @@ describe("Sakamoto Days card effects", () => {
         });
         expect(blocked.ok).toBe(false);
         expect(allowed.ok).toBe(true);
+    });
+
+    it("restores verified baseBp values for every SMD character with +/- printed BP", () => {
+        const expected: Record<string, number> = {
+            "SMD-1-003": 3500,
+            "SMD-1-015": 3000,
+            "SMD-1-022": 2000,
+            "SMD-1-026": 4000,
+            "SMD-1-028": 1000,
+            "SMD-1-031": 2000,
+            "SMD-1-044": 3000,
+            "SMD-1-046": 4000,
+            "SMD-1-048": 3000,
+            "SMD-1-064": 2000,
+            "SMD-1-066": 3000,
+            "SMD-1-067": 2000,
+        };
+        for (const [id, bp] of Object.entries(expected)) {
+            expect(cardsById[id]?.baseBp, id).toBe(bp);
+        }
+        const missing = cards.filter((c) => c.id.startsWith("SMD-") && c.type === "Character" && !(c.baseBp && c.baseBp > 0));
+        expect(missing.map((c) => c.id)).toEqual([]);
     });
 });

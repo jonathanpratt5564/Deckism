@@ -686,9 +686,27 @@ function traitForCard(card: Card): string[] {
     return [];
 }
 
+const BASE_BP_OVERRIDES: Record<string, number> = {
+    "SMD-1-003": 3500,
+    "SMD-1-015": 3000,
+    "SMD-1-022": 2000,
+    "SMD-1-026": 4000,
+    "SMD-1-028": 1000,
+    "SMD-1-031": 2000,
+    "SMD-1-044": 3000,
+    "SMD-1-046": 4000,
+    "SMD-1-048": 3000,
+    "SMD-1-064": 2000,
+    "SMD-1-066": 3000,
+    "SMD-1-067": 2000,
+};
+
 export function applySakamotoDaysScript(card: Card): Card {
     if (!card.id.startsWith("SMD-")) return card;
     card.implemented = true;
+    if (card.baseBp === undefined && BASE_BP_OVERRIDES[card.id] !== undefined) {
+        card.baseBp = BASE_BP_OVERRIDES[card.id];
+    }
     card.traits = traitForCard(card);
     card.abilities = cardScripts[card.id] ?? [];
     if (card.id === "SMD-1-003") card.booleanModifiers.add(Modifier.DoubleBlock);

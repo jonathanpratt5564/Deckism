@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { cardsById } from "../../../shared/src/cards/index";
+import { cards, cardsById } from "../../../shared/src/cards/index";
 import { card, game, put } from "./abilityFixture";
 import {
     activateAbility,
@@ -31,24 +31,17 @@ for (const id of [
     "AOT-2-033",
     "AOT-2-035",
 ]) {
-    it.each([0, 1, 2])(`${id} allows choosing %i resting AP`, (count) => {
+    it(`${id} automatically activates the first 2 resting AP without prompting`, () => {
         const g = game(),
             source = printed(id);
         put(g.player1.event, source);
-        const ap = ["a", "b", "hidden"].map((name) => card(name, [], { type: "AP" }));
+        const ap = ["a", "b", "c", "hidden"].map((name) => card(name, [], { type: "AP" }));
         for (const c of ap) c.active = false;
-        ap[2].faceUp = false;
+        ap[3].faceUp = false;
         put(g.player1.ap, ...ap);
         resolveCardEffects(g, "player1", source, "onPlay");
-        expect(runtime(g).pending).toMatchObject({
-            targetInstanceIds: ["a", "b"],
-            minimumTargets: 0,
-            maximumTargets: 2,
-        });
-        const targets = ["b", "a"].slice(0, count);
-        resumeAbilityResolution(g, "player1", { targetInstanceIds: targets });
-        expect(ap.map((c) => c.active)).toEqual([count === 2, count >= 1, false]);
         expect(runtime(g).pending).toBeFalsy();
+        expect(ap.map((c) => c.active)).toEqual([true, true, false, false]);
     });
 }
 
@@ -133,4 +126,11 @@ it.each([
         put(g.player1[zone], card("payment-" + i));
     }
     expect(available()).toBe(true);
+});
+
+it("gives every Character in the catalog a positive baseBp", () => {
+    const missing = cards.filter(
+        (c) => c.type === "Character" && !(c.baseBp !== undefined && c.baseBp > 0),
+    );
+    expect(missing.map((c) => c.id)).toEqual([]);
 });
